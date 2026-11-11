@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { ArrowLeft, Timer, Trophy, Zap, Target } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { confirmer } from "./uiConfirm.jsx";
+import { distribuerVainqueursServeur } from "./vainqueursSpeedrun.js";
 
 const C = {
   bg:"#0f0f0f", card:"#1a1a1a", card2:"#141414", border:"#2a2a2a",
@@ -1320,6 +1321,21 @@ export const checkYesterdayScoreurReward = async (joueur, onWin) => {
   // Garde anti-rejouée : une seule distribution par jour (peu importe qui ouvre l'app).
   const today = todayLocal();
   if (localStorage.getItem("dp_scoreur_last_check") === today) return null;
+
+  // v155 : tout se fait dans Supabase, d'un seul bloc (src/vainqueursSpeedrun.js). La garde du
+  // jour n'est posée qu'APRÈS un appel réussi : un échec passager sera retenté.
+  const serveur = await distribuerVainqueursServeur("scoreur", SB_URL, SB_KEY);
+  if (serveur.ok) {
+    localStorage.setItem("dp_scoreur_last_check", today);
+    const w = serveur.res?.scoreur;
+    if (joueur?.id && w && w.joueur_id === joueur.id) {
+      if (onWin) onWin({ pseudo: w.pseudo, drix: 5 });
+      return { drix: 5, label: "🥇 Vainqueur du jour" };
+    }
+    return null;
+  }
+  if (!serveur.absente) return null;
+  // Fonction pas encore installée (SQL pas lancé) : ancienne méthode, inchangée.
   localStorage.setItem("dp_scoreur_last_check", today);
 
   const yest = yesterdayLocal();
