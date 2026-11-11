@@ -9,8 +9,18 @@
 //                         a payé un vainqueur, sinon {} ;
 //   { absente: true }   → la fonction n'existe pas encore (SQL pas lancé) : l'appelant garde
 //                         l'ancienne méthode ;
-//   { ok: false }       → échec passager : on réessaiera à la prochaine ouverture.
-export const distribuerVainqueursServeur = async (kind, sbUrl, sbKey) => {
+//   { ok: false }       → échec : on réessaiera à la prochaine ouverture.
+// Un seul appel à la fois par type sur ce téléphone (démarrage + ouverture de la page Finish
+// au même moment = le même appel partagé).
+const enCours = {};
+export const distribuerVainqueursServeur = (kind, sbUrl, sbKey) => {
+  if (!enCours[kind]) {
+    enCours[kind] = appeler(kind, sbUrl, sbKey).finally(() => { delete enCours[kind]; });
+  }
+  return enCours[kind];
+};
+
+const appeler = async (kind, sbUrl, sbKey) => {
   try {
     const r = await fetch(`${sbUrl}/rest/v1/rpc/distribuer_vainqueurs_speedrun`, {
       method: "POST",
@@ -22,10 +32,14 @@ export const distribuerVainqueursServeur = async (kind, sbUrl, sbKey) => {
       return { ok: true, res: res && typeof res === "object" ? res : {} };
     }
     const corps = await r.json().catch(() => null);
-    // PGRST202 = fonction inconnue de l'API (SQL pas encore lancé)
-    if (r.status === 404 || corps?.code === "PGRST202") return { absente: true };
+    // PGRST202 = fonction inconnue de l'API (SQL pas encore lancé). Seulement ce code : un 404
+    // peut aussi venir d'une erreur DANS la fonction (table inconnue…), et dans ce cas il ne faut
+    // surtout pas relancer l'ancienne méthode, qui n'est pas d'un seul bloc.
+    if (corps?.code === "PGRST202") return { absente: true };
+    console.warn("[speedrun] distribution du vainqueur refusée", kind, r.status, corps?.code, corps?.message);
     return { ok: false };
-  } catch {
+  } catch (e) {
+    console.warn("[speedrun] distribution du vainqueur impossible", kind, e?.message);
     return { ok: false };
   }
 };

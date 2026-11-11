@@ -1327,15 +1327,18 @@ export const checkYesterdayScoreurReward = async (joueur, onWin) => {
   const serveur = await distribuerVainqueursServeur("scoreur", SB_URL, SB_KEY);
   if (serveur.ok) {
     localStorage.setItem("dp_scoreur_last_check", today);
-    const w = serveur.res?.scoreur;
-    if (joueur?.id && w && w.joueur_id === joueur.id) {
+    const gagnants = serveur.res?.gagnants || (serveur.res?.scoreur ? [serveur.res.scoreur] : []);
+    const w = joueur?.id ? gagnants.find((g) => g?.joueur_id === joueur.id) : null;
+    if (w) {
       if (onWin) onWin({ pseudo: w.pseudo, drix: 5 });
       return { drix: 5, label: "🥇 Vainqueur du jour" };
     }
     return null;
   }
   if (!serveur.absente) return null;
-  // Fonction pas encore installée (SQL pas lancé) : ancienne méthode, inchangée.
+  // Fonction pas encore installée (SQL pas lancé) : ancienne méthode, inchangée. On relit la
+  // garde : un autre appel du même téléphone a pu recevoir la même réponse en même temps.
+  if (localStorage.getItem("dp_scoreur_last_check") === today) return null;
   localStorage.setItem("dp_scoreur_last_check", today);
 
   const yest = yesterdayLocal();
