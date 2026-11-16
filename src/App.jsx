@@ -5067,8 +5067,11 @@ const DuelPost =({ p, d, C, cardBase, joueur, likesMap, commentsMap, tempsDepuis
   // Highlights auto à partir des manches
   const manches = d.manches || [];
   const bestFinish = manches.reduce((m, x) => Math.max(m, parseInt(x.winner_finish) || 0), 0);
-  const bestVolee = manches.reduce((m, x) => Math.max(m, parseInt(x.winner_180) ? 180 : 0, x.winner_volee || 0), 0);
-  const all180 = manches.filter(m => parseInt(m.winner_180) > 0).length;
+  const bestVolee = manches.reduce((m, x) => Math.max(m, (parseInt(x.winner_180) || parseInt(x.loser_180)) ? 180 : 0, x.winner_volee || 0), 0);
+  // TOUS les 180 du match : ceux du gagnant de chaque manche ET ceux du perdant, plusieurs
+  // dans une même manche comptant chacun. (Avant : le nombre de manches où le GAGNANT avait
+  // fait au moins un 180 → « 1×180 » pour un bot qui en avait fait 2, dont un en perdant.)
+  const all180 = manches.reduce((s, m) => s + (parseInt(m.winner_180) || 0) + (parseInt(m.loser_180) || 0), 0);
 
   // Phrase IA dynamique
   const analyseIA = (() => {
