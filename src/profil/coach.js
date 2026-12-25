@@ -5,10 +5,23 @@ import { compte, nombre, pourcent } from "./formats.js";
 
 export const MATCHS_MIN = 5, MANCHES_MIN = 5, VOLEES_MIN = 30, FERMETURES_MIN = 6;
 
+// Ce que l'écran écrit : point fort, point à travailler, puis la mesure en toutes lettres
+// (`p` : « tes » pour moi, « ses » pour un autre joueur).
+const TEXTES = {
+  fermeture: { force: "à la fermeture", travail: "les doubles", phrase: (s) => `${pourcent(s.fermeture.taux)} de fermetures réussies (${nombre(s.fermeture.conclues)}\u00a0sur\u00a0${nombre(s.fermeture.essais)})` },
+  scoring: { force: ": le scoring", travail: "le scoring", phrase: (s) => `${nombre(s.moyVolee.valeur, 1)} de moyenne par volée` },
+  maximums: { force: ": les 180", travail: "les 180", phrase: (s) => `${nombre(s.scoring.n180)} fois 180 en ${compte(s.scoring.manches180, "manche")}` },
+  volees26: { force: ": les volées à 26", travail: "les volées à 26", phrase: (s, p) => `${pourcent(s.scoring.taux26)} de ${p} volées font 26` },
+  regularite: { force: ": la régularité", travail: "la régularité", phrase: (s) => `Indice de régularité ${nombre(s.regularite.indice)} sur 100` },
+  premiere: { force: "dès la première manche", travail: "la première manche", phrase: (s) => `${compte(s.premiere.gagnees, "première manche gagnée", "premières manches gagnées")} sur ${nombre(s.premiere.jouees)}` },
+  decisive: { force: "sous pression", travail: "les manches décisives", phrase: (s) => `${compte(s.decisive.gagnees, "manche décisive gagnée", "manches décisives gagnées")} sur ${nombre(s.decisive.jouees)}` },
+  victoires: { force: ": les victoires", travail: "le taux de victoire", phrase: (s) => `${pourcent(s.tauxVictoire)} de victoires sur ${compte(s.matchs, "match")}` },
+};
+
 // Les mesures assez observées pour en dire quelque chose. `marge` de 0 à 1 : distance au seuil.
 const mesures = (s) => {
   const l = [];
-  const ajoute = (m) => l.push(m);
+  const ajoute = (m) => { const t = TEXTES[m.cle]; l.push({ ...m, enForce: t.force, aTravailler: t.travail, phrase: t.phrase(s, "tes"), phraseAutre: t.phrase(s, "ses") }); };
   const f = s.fermeture, sc = s.scoring, moy = s.moyVolee;
   if (f.essais >= FERMETURES_MIN) ajoute({ cle: "fermeture", nom: "Fermeture", valeur: f.taux, bon: 45, faible: 35,
     fait: `${pourcent(f.taux)} de réussite (${nombre(f.conclues)} sur ${nombre(f.essais)})`, objectif: `${pourcent(f.taux)} de réussite en fermeture` });

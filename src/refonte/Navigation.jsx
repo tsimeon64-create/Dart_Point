@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Award, BarChart3, Beer, Bell, Bot, Building2, Calendar, CircleHelp, Clock, Crosshair, Flag, Gamepad2, Gem,
-  House, Info, KeyRound, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareWarning, Plus, Scale, Settings, Ship,
+  House, Info, KeyRound, LogOut, Mail, MapPin, Menu, MessageCircle, MessageSquareWarning, Plus, QrCode, Scale, Settings, Ship,
   Swords, Target, Trophy, User, UserPlus, Users, X, Zap,
 } from "lucide-react";
 import { Logo } from "./Illustration";
@@ -167,8 +167,9 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
 
 // ── EN-TÊTE ────────────────────────────────────────────────────────────────────
 // Partout : logo à gauche, messages, notifications, menu. Sur les écrans de choix du jeu
-// (`onRetour`) : flèche de retour, logo au centre, notifications.
-export const EnTete = ({ onRetour = null, aller, joueur, compteurs, ...menu }) => {
+// (`onRetour`) : flèche de retour, logo au centre, notifications. Sur « Mon profil » (`onQr`) :
+// mon QR code et mes réglages à la place des notifications.
+export const EnTete = ({ onRetour = null, onQr = null, aller, joueur, compteurs, ...menu }) => {
   const [ouvert, setOuvert] = useState(false);
   const boutonMenu = useRef(null);
   const nonLus = compteurs.messages, actu = compteurs.actu;
@@ -196,8 +197,12 @@ export const EnTete = ({ onRetour = null, aller, joueur, compteurs, ...menu }) =
           {onRetour ? (<>
             <button type="button" className="rf-icone" onClick={onRetour} aria-label="Retour"><ArrowLeft size={26} strokeWidth={1.8} aria-hidden="true"/></button>
             {logo}
-            {/* Un visiteur n'a pas de notifications : le menu prend la place de la cloche. */}
-            {cloche || menuBouton}
+            {onQr ? <span className="rf-entete-droite">
+              <button type="button" className="rf-icone" onClick={onQr} aria-label="Mon QR code"><QrCode size={26} strokeWidth={1.8} aria-hidden="true"/></button>
+              <button type="button" className="rf-icone" onClick={() => aller("reglages")} aria-label="Réglages"><Settings size={26} strokeWidth={1.8} aria-hidden="true"/></button>
+            </span>
+              /* Un visiteur n'a pas de notifications : le menu prend la place de la cloche. */
+              : cloche || menuBouton}
           </>) : (<>
             {logo}
             {joueur ? (

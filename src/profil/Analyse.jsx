@@ -1,13 +1,14 @@
 // ── ANALYSE : COACH (moi), SYNTHÈSE TACTIQUE ET FACE-À-FACE (les autres) ───────
-import { Crosshair, Flag, Lightbulb, ShieldAlert, Swords, TrendingUp } from "lucide-react";
-import { Attente, Deplier, Lignes, Panne, Section, Vide } from "./Composants";
+import { useId } from "react";
+import { ChessKnight, ChevronDown, ChevronRight, Crosshair, Flag, Lightbulb, Swords, Target } from "lucide-react";
+import { Decor, Illustration } from "../refonte/Illustration";
+import { Sifflet } from "../refonte/Icones";
+import { Attente, Deplier, Lignes, Panne, Vide } from "./Composants";
 import { ListeMatchs } from "./Historique";
 import { MATCHS_MIN, lireCoach, scoreJoueur, styleDeJeu } from "./coach.js";
 import { composantesDanger, taux } from "./statsJoueur.js";
 import { compte, dateLongue, delai, joursDepuis, nombre, pourcent, signe } from "./formats.js";
 import { useEtatEcran } from "./memoire.js";
-
-const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // Dangerosité : l'indice existant (scoreDanger), expliqué par ses vrais morceaux.
 // Son taux de victoire vient des compteurs de l'appli (comme la liste des bots), qui ne comptent pas
@@ -50,22 +51,26 @@ export const MonCoach = ({ page, joueur, s, analyse, compteurs, setPage }) => {
     </Vide>
   );
   const c = lireCoach(s, joueur.id);
-  return (
-    <Section titre="Mon coach">
-      <ul className="pf-points">
-        {c.force && <li><TrendingUp size={22} aria-hidden="true"/><span><b>Ton point fort : {c.force.nom.toLowerCase()}</b><span>{majuscule(c.force.fait)}.</span></span></li>}
-        {c.priorite && <li><Crosshair size={22} aria-hidden="true"/><span><b>À travailler : {c.priorite.nom.toLowerCase()}</b><span>{majuscule(c.priorite.fait)}.</span></span></li>}
-        {!c.force && !c.priorite && <li><Lightbulb size={22} aria-hidden="true"/><span><b>{c.pret ? "Rien ne se détache pour l'instant" : "Encore trop peu de matchs"}</b><span>{c.pret ? "Ton jeu est équilibré : continue comme ça." : "Joue quelques matchs de plus pour un vrai conseil."}</span></span></li>}
-      </ul>
+  return (<>
+    <section className="pf-carte pf-coach" aria-labelledby="mon-coach">
+      <span className="pf-coach-image" aria-hidden="true"><Decor sizes="700px"/></span>
+      <h2 className="pf-coach-titre" id="mon-coach"><Sifflet/><span>Mon coach</span></h2>
+      <div className="pf-coach-texte">
+        {c.force && <p><b className="pf-fort">Ton point fort {c.force.enForce}</b><span>{c.force.phrase}</span></p>}
+        {c.priorite && <p><b>À travailler : {c.priorite.aTravailler}</b><span>{c.priorite.phrase}</span></p>}
+        {!c.force && !c.priorite && <p><b className="pf-fort">{c.pret ? "Rien ne se détache pour l'instant" : "Encore trop peu de matchs"}</b><span>{c.pret ? "Ton jeu est équilibré : continue comme ça." : "Joue quelques matchs de plus pour un vrai conseil."}</span></p>}
+      </div>
       {/* Le bouton avant l'objectif : il se voit sans défiler sur un téléphone de 390 × 844. */}
-      <button type="button" className="rf-bouton plein" onClick={() => setPage(c.exercice.page)}>{c.exercice.nom}</button>
-      {c.exercice.note && <p className="pf-mini" style={{ marginTop: 6 }}>{c.exercice.note}</p>}
-      {c.objectif && <ul className="pf-points" style={{ marginBottom: 6 }}><li><Flag size={22} aria-hidden="true"/><span><b>Objectif proposé</b><span>{c.objectif}</span></span></li></ul>}
-      <p className="pf-mini" style={{ marginTop: 8 }}>{`Conseils tirés de ${compte(s.matchs, "match")}${s.manches.detaillees ? ` et ${compte(s.manches.detaillees, "manche")}` : ""}. Dernier match ${delai(s.dernier.date) || "à une date inconnue"}.`}</p>
-      <div className="pf-entre" style={{ marginTop: 6 }}><button type="button" className="pf-lien" onClick={() => setPage("profil-stats")}>Voir mes statistiques</button></div>
-      <Deplier titre="Voir l'analyse complète" ouvert={ouvert} onBascule={setOuvert}><Details s={s} analyse={analyse} compteurs={compteurs} drix={joueur.drix ?? 1000} moi/></Deplier>
-    </Section>
-  );
+      <button type="button" className="rf-bouton" onClick={() => setPage(c.exercice.page)}>{c.exercice.nom}</button>
+      <div className="pf-coach-suite">
+        {c.exercice.note && <p>{c.exercice.note}</p>}
+        {c.objectif && <p><b>Objectif proposé.</b> {c.objectif}</p>}
+        <p>{`Conseils tirés de ${compte(s.matchs, "match")}${s.manches.detaillees ? ` et ${compte(s.manches.detaillees, "manche")}` : ""}. Dernier match ${delai(s.dernier.date) || "à une date inconnue"}.`}</p>
+      </div>
+    </section>
+    <button type="button" className="pf-carte pf-large-lien" onClick={() => setPage("profil-stats")}>Voir mes statistiques<ChevronRight size={20} aria-hidden="true"/></button>
+    <div className="pf-carte pf-carte-depli"><Deplier titre="Voir l'analyse complète" ouvert={ouvert} onBascule={setOuvert}><Details s={s} analyse={analyse} compteurs={compteurs} drix={joueur.drix ?? 1000} moi/></Deplier></div>
+  </>);
 };
 
 // ── La fiche d'un autre joueur ─────────────────────────────────────────────────
@@ -84,46 +89,58 @@ export const Synthese = ({ page, joueur, s, analyse, compteurs }) => {
   if (!s.matchs) return s.resetAt > 0 ? <Vide titre="Aucun match depuis sa remise à zéro" texte={`${joueur.pseudo} a remis ses statistiques à zéro le ${dateLongue(s.resetAt)}. L'analyse reprendra à son prochain match.`}/>
     : <Vide titre="Pas encore de match" texte={`L'analyse de ${joueur.pseudo} commencera après son premier match.`}/>;
   const c = lireCoach(s, joueur.id), assez = s.matchs >= MATCHS_MIN, etat = forme(s);
+  const ligne = (Icone, titre, texte) => <li><Icone size={26} strokeWidth={1.8} aria-hidden="true"/><span><b>{titre}</b><span>{texte}</span></span></li>;
   return (
-    <Section titre="Synthèse tactique" note={`Dernier match ${delai(s.dernier.date) || "à une date inconnue"}${s.dernier.date ? ` (${dateLongue(s.dernier.date)})` : ""}`}>
-      {assez
-        ? <p className="pf-note" style={{ margin: "4px 0 0" }}><ShieldAlert size={22} aria-hidden="true" style={{ color: "var(--rf-violet)", alignSelf: "center" }}/><strong>{nombre(analyse.dangerScore)}<small style={{ fontSize: 16 }}> / 100</small></strong><span>Dangerosité · {analyse.dangerLabel}</span></p>
-        : <p className="pf-leg">Trop peu de matchs pour mesurer sa dangerosité : {nombre(s.matchs)} sur les {nombre(MATCHS_MIN)} nécessaires.</p>}
-      <ul className="pf-points">
-        {c.force && <li><TrendingUp size={22} aria-hidden="true"/><span><b>Point fort : {c.force.nom.toLowerCase()}</b><span>{majuscule((c.force.faitAutre || c.force.fait))}.</span></span></li>}
-        {c.priorite && <li><Crosshair size={22} aria-hidden="true"/><span><b>Point à exploiter : {c.priorite.nom.toLowerCase()}</b><span>{majuscule((c.priorite.faitAutre || c.priorite.fait))}.</span></span></li>}
-        {assez && <li><Lightbulb size={22} aria-hidden="true"/><span><b>Conseil</b><span>{c.conseil}</span></span></li>}
-        <li><Flag size={22} aria-hidden="true"/><span><b>{etat.nom}</b><span>{compte(etat.victoires, "victoire")} et {compte(etat.defaites, "défaite")} sur {etat.sur} ({pourcent(etat.taux)}).</span></span></li>
+    <section className="pf-carte pf-danger" aria-label={`Synthèse tactique de ${joueur.pseudo}`}>
+      <span className="pf-danger-image" aria-hidden="true"><Illustration nom="drix" sizes="150px"/></span>
+      {assez ? (<>
+        <h2 className="pf-danger-titre">Dangerosité <span className="pf-danger-note">{nombre(analyse.dangerScore)}<span aria-hidden="true">/</span><span className="rf-cache"> sur </span>100</span></h2>
+        <p className="pf-danger-mot">{analyse.dangerLabel}</p>
+      </>) : (<>
+        <h2 className="pf-danger-titre">Synthèse tactique</h2>
+        <p className="pf-danger-mot">Trop peu de matchs pour mesurer sa dangerosité : {nombre(s.matchs)} sur les {nombre(MATCHS_MIN)} nécessaires.</p>
+      </>)}
+      <ul className="pf-danger-points">
+        {c.force && ligne(Target, `Point fort ${c.force.enForce}`, c.force.phraseAutre)}
+        {c.priorite && ligne(Crosshair, `À exploiter : ${c.priorite.aTravailler}`, c.priorite.phraseAutre)}
+        {assez && ligne(ChessKnight, "Conseil tactique", c.conseil)}
+        {ligne(Flag, etat.nom, `${compte(etat.victoires, "victoire")} et ${compte(etat.defaites, "défaite")} sur ${etat.sur} (${pourcent(etat.taux)}).`)}
       </ul>
+      <p className="pf-mini">Dernier match {delai(s.dernier.date) || "à une date inconnue"}{s.dernier.date ? ` (${dateLongue(s.dernier.date)})` : ""}</p>
       {assez && <Deplier titre="Voir l'analyse complète" ouvert={ouvert} onBascule={setOuvert}><Details s={s} analyse={analyse} compteurs={compteurs} drix={joueur.drix ?? 1000}/></Deplier>}
-    </Section>
+    </section>
   );
 };
 
+// Une ligne qui s'ouvre. Le bilan est déplié d'office quand on a déjà joué ensemble.
 export const FaceAFace = ({ page, moi, joueur, lecture, face, variations, onDefier, setPage }) => {
-  const [ouvert, setOuvert] = useEtatEcran(page, "face", false);
+  const [ouvert, setOuvert] = useEtatEcran(page, "face", false), [choix, setChoix] = useEtatEcran(page, "face-ligne", null), zone = useId();
   if (lecture.etat === "charge") return <Attente hauteurs={[130]} texte="Chargement de votre face-à-face…"/>;
   if (lecture.etat === "erreur") return <Panne texte="Impossible de charger votre face-à-face." onReessayer={lecture.relire}/>;
-  if (!face.matchs) return (
-    <Vide titre="Vous n'avez pas encore joué ensemble" texte="Votre bilan apparaîtra ici après votre premier match."><button type="button" className="rf-bouton contour" onClick={onDefier}><Swords size={18} aria-hidden="true"/>Défier {joueur.pseudo}</button></Vide>
-  );
-  const der = face.vues[0], drix = variations ? face.ids.reduce((a, id) => a + (variations[id] || 0), 0) : null;
+  const deplie = choix ?? face.matchs > 0, der = face.vues[0], drix = variations ? face.ids.reduce((a, id) => a + (variations[id] || 0), 0) : null;
   return (
-    <Section titre="Votre face-à-face" note={`${compte(face.matchs, "match")} entre vous, sur tout l'historique`}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", textAlign: "center", gap: 10, margin: "4px 0 6px" }}>
-        <div><strong style={{ fontSize: 32, lineHeight: 1.1 }}>{nombre(face.victoires)}</strong><p className="pf-leg">{moi.pseudo}</p></div>
-        <Swords size={24} aria-hidden="true" style={{ color: "var(--rf-violet)" }}/>
-        <div><strong style={{ fontSize: 32, lineHeight: 1.1 }}>{nombre(face.defaites)}</strong><p className="pf-leg" style={{ overflowWrap: "anywhere" }}>{joueur.pseudo}</p></div>
+    <section className="pf-carte pf-face">
+      <h2><button type="button" className="pf-face-ligne" aria-expanded={deplie} aria-controls={zone} onClick={() => setChoix(!deplie)}>
+        <span className="pf-face-image" aria-hidden="true"><Decor sizes="420px"/></span>
+        <span className="pf-face-titre"><b>Face-à-face</b><span>{face.matchs ? `${compte(face.victoires, "victoire")} pour toi, ${nombre(face.defaites)} pour ${joueur.pseudo}` : "Aucun duel ensemble"}</span></span>
+        <ChevronDown size={24} aria-hidden="true"/>
+      </button></h2>
+      <div id={zone} hidden={!deplie} className="pf-face-suite">
+        {!face.matchs ? (<>
+          <p className="pf-leg">Votre bilan apparaîtra ici après votre premier match.</p>
+          <button type="button" className="rf-bouton contour" onClick={onDefier}><Swords size={18} aria-hidden="true"/>Défier {joueur.pseudo}</button>
+        </>) : (<>
+          <Lignes lignes={[
+            ["Dernier match", `${der.gagne ? "Gagné" : "Perdu"} ${nombre(der.moi)} – ${nombre(der.lui)}`, delai(der.date)],
+            ["Moyennes entre vous", face.maMoyenne != null && face.saMoyenne != null && `${nombre(face.maMoyenne, 1)} contre ${nombre(face.saMoyenne, 1)}`, "la tienne, puis la sienne, par match"],
+            ["Tes DRIX sur vos matchs", drix != null && `${signe(drix)} DRIX`],
+            ["Ta plus large victoire", face.plusLarge && `${nombre(face.plusLarge.moi)} – ${nombre(face.plusLarge.lui)}`],
+          ]}/>
+          <Deplier titre={face.matchs > 1 ? `Voir vos ${nombre(face.matchs)} matchs` : "Voir votre match"} ouvert={ouvert} onBascule={setOuvert}>
+            <div className="pf-col"><ListeMatchs page={page} cle="face" vues={face.vues} variations={variations} setPage={setPage}/></div>
+          </Deplier>
+        </>)}
       </div>
-      <Lignes lignes={[
-        ["Dernier match", `${der.gagne ? "Gagné" : "Perdu"} ${nombre(der.moi)} – ${nombre(der.lui)}`, delai(der.date)],
-        ["Moyennes entre vous", face.maMoyenne != null && face.saMoyenne != null && `${nombre(face.maMoyenne, 1)} contre ${nombre(face.saMoyenne, 1)}`, "la tienne, puis la sienne, par match"],
-        ["Tes DRIX sur vos matchs", drix != null && `${signe(drix)} DRIX`],
-        ["Ta plus large victoire", face.plusLarge && `${nombre(face.plusLarge.moi)} – ${nombre(face.plusLarge.lui)}`],
-      ]}/>
-      <Deplier titre={face.matchs > 1 ? `Voir vos ${nombre(face.matchs)} matchs` : "Voir votre match"} ouvert={ouvert} onBascule={setOuvert}>
-        <div className="pf-col"><ListeMatchs page={page} cle="face" vues={face.vues} variations={variations} setPage={setPage}/></div>
-      </Deplier>
-    </Section>
+    </section>
   );
 };

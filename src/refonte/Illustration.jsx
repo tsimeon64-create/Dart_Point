@@ -24,6 +24,12 @@ export const Logo = ({ className = "" }) => (
     srcSet="/refonte/logo-400.webp 400w, /refonte/logo-800.webp 800w" sizes="190px" src="/refonte/logo-400.webp"/>
 );
 
+// Le même pub, en décor discret d'une carte (voile sombre posé par la feuille de style).
+export const Decor = ({ className, sizes = "480px" }) => (
+  <img className={className} alt="" aria-hidden="true" width={1983} height={793} decoding="async" loading="lazy" sizes={sizes}
+    srcSet="/refonte/banniere-800.webp 800w, /refonte/banniere-1200.webp 1200w" src="/refonte/banniere-800.webp"/>
+);
+
 // Bannière du pub : chargée en priorité (voir aussi le <link rel="preload"> d'index.html,
 // dont `imagesrcset` et `imagesizes` doivent rester identiques à ceux d'ici).
 export const Banniere = () => (

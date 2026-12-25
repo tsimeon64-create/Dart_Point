@@ -53,10 +53,14 @@ button.rf-carte:active { transform: scale(.985); }
   position: sticky; top: 0; z-index: 200; background: var(--rf-fond);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
-.rf-entete-rang { display: flex; align-items: center; gap: 2px; max-width: 1040px; height: 58px; margin: 0 auto; padding: 0 6px 0 16px; }
+.rf-entete-rang { position: relative; display: flex; align-items: center; gap: 2px; max-width: 1040px; height: 58px; margin: 0 auto; padding: 0 6px 0 16px; }
 .rf-entete-jeux .rf-entete-rang { padding: 0 6px; justify-content: space-between; }
 .rf-entete button.rf-lien-logo { display: flex; align-items: center; min-width: 0; min-height: 44px; padding: 0; margin-right: auto; background: none; border: 0; border-radius: 8px; cursor: pointer; }
 .rf-entete-jeux button.rf-lien-logo { margin: 0; }
+/* Deux boutons à droite (« Mon profil ») : le logo reste au centre de l'écran. */
+.rf-entete-droite { display: flex; }
+.rf-entete-jeux .rf-entete-rang:has(.rf-entete-droite) .rf-lien-logo { position: absolute; left: 50%; transform: translateX(-50%); }
+.rf-entete-rang:has(.rf-entete-droite) .rf-logo { width: clamp(112px, 42vw, 190px); }
 .rf-logo { display: block; width: clamp(128px, 46vw, 190px); height: auto; }
 .rf-icone {
   position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center;

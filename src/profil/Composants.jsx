@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Camera, ChevronDown, X } from "lucide-react";
 import { getDrixProgression, getDrixTitre } from "../AppJoueurs";
 import { initiales } from "../refonte/Avatar";
+import { Decor, Illustration } from "../refonte/Illustration";
 import { borne, texteProgression, texteRang } from "./statsJoueur.js";
 import { VIDE, compte, dateCourte, dateLongue, nombre, pourcent } from "./formats.js";
 import { inscrireFenetre } from "./memoire.js";
@@ -143,35 +144,47 @@ export const AvatarRang = ({ joueur, grand = false, onPhoto = null }) => {
 // « Euskal Dardoa · Larressore (64) » : rien d'orphelin quand une partie manque.
 export const lieuEcrit = (joueur, carto, club) => [club, joueur?.ville ? `${joueur.ville.trim()}${carto?.departement ? ` (${carto.departement})` : ""}` : ""].filter(Boolean).join(" · ");
 
-export const Identite = ({ joueur, carto, club, rang, matchs, progression = false, onPhoto = null, children }) => {
-  const drix = joueur.drix ?? 1000, { titre } = getDrixTitre(drix), lieu = lieuEcrit(joueur, carto, club), p = getDrixProgression(drix);
+// Barre épaisse : le pourcentage s'écrit dans la partie remplie, ou juste après quand elle est trop courte.
+const Jauge = ({ p }) => {
+  const pct = Math.round(borne(p.pct)), dedans = pct >= 16;
+  return (<>
+    <div className="pf-jauge" role="progressbar" aria-label="Progression dans la catégorie" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={texteProgression(p)}>
+      <span style={{ width: `${pct}%` }}>{dedans && pourcent(pct)}</span>{!dedans && <i>{pourcent(pct)}</i>}</div>
+    <p className="pf-leg pf-encore">{p?.prochain ? <>Encore {nombre(p.restant)} DRIX pour passer <b>{p.prochain.titre}</b></> : texteProgression(p)}</p>
+  </>);
+};
+
+// La carte d'identité, la même pour moi et pour un autre joueur : qui, son niveau, ses quatre chiffres.
+// `coin` : bouton en haut à droite. `sousNom` : ligne sous le club. `sousDrix` : écart avec moi.
+export const Identite = ({ joueur, carto, club, rang, matchs, progression = false, onPhoto = null, coin = null, sousNom = null, sousDrix = null, children }) => {
+  const drix = joueur.drix ?? 1000, { titre } = getDrixTitre(drix), lieu = lieuEcrit(joueur, carto, club);
   const place = rang === undefined ? "Classement…" : rang === null ? null : matchs === 0 && rang.provisoire ? "Non classé" : texteRang(rang);
   return (
-    <div className="pf-carte">
+    <div className="pf-carte pf-identite">
+      <Decor className="pf-decor"/>
+      {coin && <div className="pf-coin">{coin}</div>}
       <div className="pf-qui">
         <AvatarRang joueur={joueur} grand onPhoto={onPhoto}/>
-        <div style={{ minWidth: 0 }}><h1 className="pf-pseudo">{joueur.pseudo}</h1>{lieu && <p className="pf-club">{lieu}</p>}</div>
+        <div className="pf-qui-texte"><h1 className="pf-pseudo">{joueur.pseudo}</h1><p className="pf-grade">{titre}</p>{lieu && <p className="pf-club">{lieu}</p>}{sousNom}</div>
       </div>
       <div className="pf-niveau">
         <p className="pf-drix"><strong>{nombre(drix)}</strong> DRIX</p>
-        <p className="pf-rang">{titre}{place && <> · {place}</>}</p>
+        {place && <p className="pf-rang"><Illustration nom="tournoi" sizes="34px"/><span>{place}</span></p>}
+        {sousDrix && <p className="pf-ecart">{sousDrix}</p>}
       </div>
-      {progression && (<>
-        <div className="pf-jauge" role="progressbar" aria-label="Progression dans la catégorie" aria-valuemin={0} aria-valuemax={100} aria-valuenow={borne(p.pct)} aria-valuetext={texteProgression(p)}>
-          <span style={{ width: `${borne(p.pct)}%` }}/></div>
-        <p className="pf-leg">{texteProgression(p)}</p>
-      </>)}
+      {progression && <Jauge p={getDrixProgression(drix)}/>}
       {children}
     </div>
   );
 };
 
+// Les quatre chiffres, dans la carte d'identité. La petite ligne dit sur quoi ils sont calculés.
 export const Indicateurs = ({ s }) => {
   const m = s.moyVolee;
   const cases = [["Matchs", nombre(s.matchs)], ["Victoires", pourcent(s.tauxVictoire)], ["Moy. / volée", m ? nombre(m.valeur, 1) : VIDE], ["Meilleur finish", nombre(s.fermeture.meilleur)]];
   return (
-    <div className="pf-carte pf-indic-bloc" style={{ padding: "0 0 10px" }}>
-      <dl className="pf-indic" style={{ margin: 0 }}>{cases.map(([nom, v]) => <div key={nom}><dt>{nom}</dt><dd>{v}</dd></div>)}</dl>
+    <div className="pf-indic-bloc">
+      <dl className="pf-indic">{cases.map(([nom, v]) => <div key={nom}><dt>{nom}</dt><dd>{v}</dd></div>)}</dl>
       <p className="pf-mini pf-indic-note">{s.matchs === 0 ? (s.resetAt > 0 ? `Aucun match depuis la remise à zéro du ${dateLongue(s.resetAt)}.` : "Les chiffres arrivent après le premier match.")
         : <>{compte(s.victoires, "victoire")}, {compte(s.defaites, "défaite")} · {m ? `moyenne sur ${compte(m.sur, m.unite)}` : "moyenne pas encore mesurée"}{s.resetAt > 0 && ` · depuis la remise à zéro du ${dateLongue(s.resetAt)}`}</>}</p>
     </div>
@@ -183,21 +196,23 @@ export const Pastille = ({ gagne }) => <span className={`pf-vd ${gagne ? "v" : "
 // « Du 3 nov. au 14 nov. 2026 » : les pastilles se lisent dans cet ordre, de gauche à droite.
 const periodeEcrite = (de, a) => {
   if (!de || !a) return "Le plus récent à droite";
-  const debut = dateCourte(de), fin = dateCourte(a), an = ` ${new Date(a).getFullYear()}`;
-  return debut === fin ? `Le ${fin}` : `Du ${debut.endsWith(an) ? debut.slice(0, -an.length) : debut} au ${fin}`;
+  const debut = dateCourte(de), fin = dateCourte(a), an = ` ${new Date(a).getFullYear()}`, cetteAnnee = new Date(a).getFullYear() === new Date().getFullYear();
+  const sans = (t) => (t.endsWith(an) ? t.slice(0, -an.length) : t), bout = cetteAnnee ? sans(fin) : fin;   // l'année en cours va sans dire
+  return debut === fin ? `Le ${bout}` : `Du ${sans(debut)} au ${bout}`;
 };
-export const DerniersResultats = ({ s }) => {
+// `carte` : posée seule (fiche d'un autre joueur) ou dans la carte d'identité (la mienne).
+export const DerniersResultats = ({ s, carte = false }) => {
   const n = s.cinq.length;
   if (!n) return null;
   return (
-    <div className="pf-carte pf-derniers">
-      <div><h2 className="pf-h3">{n > 1 ? `${n} derniers matchs` : "Dernier match"}</h2></div>
+    <div className={`pf-derniers${carte ? " pf-carte" : ""}`}>
+      <div><h2 className="pf-h3">{n > 1 ? "Derniers matchs" : "Dernier match"}</h2>
+        <p className="pf-mini">{n > 1 ? periodeEcrite(s.cinq[0].date, s.dernier.date) : dateLongue(s.dernier.date)}</p></div>
       <ol className="pf-suite">
         {s.cinq.map((v) => (
-          <li key={v.id} title={dateLongue(v.date)}><Pastille gagne={v.gagne}/><span className="rf-cache">{v.gagne ? "Victoire" : "Défaite"} contre {v.advPseudo}, le {dateLongue(v.date)}</span></li>
+          <li key={v.id} title={`${v.gagne ? "Victoire" : "Défaite"} contre ${v.advPseudo}, le ${dateLongue(v.date)}`}><Pastille gagne={v.gagne}/><span className="rf-cache">{v.gagne ? "Victoire" : "Défaite"} contre {v.advPseudo}, le {dateLongue(v.date)}</span></li>
         ))}
       </ol>
-      <p className="pf-mini">{n > 1 ? periodeEcrite(s.cinq[0].date, s.dernier.date) : dateLongue(s.dernier.date)} · V victoire, D défaite</p>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 // ── MON PROFIL : « où en suis-je et que travailler maintenant ? » ──────────────
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight, Pencil, QrCode, Settings, Trophy } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { ArrowLeft, ChevronRight, Pencil, Trophy } from "lucide-react";
 import { Attente, DerniersResultats, Identite, Indicateurs, Onglets, Panne, Perime, Vide } from "./Composants";
 import { MonCoach } from "./Analyse";
 import { PanneauAmis, useAmis } from "./Amis";
@@ -27,14 +27,15 @@ const useMonDossier = (joueur, setJoueur) => {
 };
 const SansMatch = ({ setPage }) => <Vide titre="Pas encore de match" texte="Tes matchs terminés s'afficheront ici, du plus récent au plus ancien."><button type="button" className="rf-bouton" onClick={() => setPage("jeux")}>Jouer ma première partie</button></Vide>;
 
-export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvrirBar, ouvrirAsso, demandes = 0, onBadgesVus }) => {
+export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvrirBar, ouvrirAsso, demandes = 0, onBadgesVus, qr = false, setQr }) => {
   const page = "mon-profil", id = joueur.id;
-  const [onglet, setOnglet] = useEtatEcran(page, "onglet", "jeu"), [qr, setQr] = useState(false);
+  const [onglet, setOnglet] = useEtatEcran(page, "onglet", "jeu");
   const { base, b, prep, badges } = useMonDossier(joueur, setJoueur);
   const carto = useLecture(cleDe(joueur, id, "carto"), () => lireCarto(id)), rang = useLecture(cleDe(joueur, id, "rang"), () => lireRang(id));
   const amis = useAmis(joueur, onglet === "amis"), nbAmis = useLecture(cleDe(joueur, id, "nb-amis"), () => compterAmis(id));
   const contre = useMemo(() => (prep ? bilansContre(prep.historique, id) : []), [prep, id]);
   const photo = useChangerPhoto(joueur, setJoueur);
+  useEffect(() => () => setQr?.(false), [setQr]);   // en quittant la page : le QR code ne se rouvre pas tout seul
   const nbBadges = mesBadges(id, badges.valeur?.acquis).length;
   const neufs = (() => { try { const vus = localStorage.getItem(`dp_badges_seen_${id}`); return vus == null ? 0 : Math.max(0, nbBadges - Number(vus)); } catch { return 0; } })();
   // Voir l'onglet Badges remet le compteur de nouveautés à zéro.
@@ -44,14 +45,12 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvr
   const recus = amis.valeur ? amis.valeur.demandes.length : demandes;
   return (
     <div className="rf pf deux">
-      <div className="pf-acces">
-        <button type="button" onClick={() => setPage("modifier-profil")}><Pencil size={17} aria-hidden="true" className="pf-icone"/>Modifier mon profil</button>
-        <button type="button" onClick={() => setQr(true)}><QrCode size={17} aria-hidden="true" className="pf-icone"/>Mon QR code</button>
-        <button type="button" onClick={() => setPage("reglages")}><Settings size={17} aria-hidden="true" className="pf-icone"/>Réglages</button>
-      </div>
       <div className="pf-col pf-gauche">
-        <Identite joueur={joueur} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={prep?.stats.matchs} progression onPhoto={photo.choisir}/>
-        {base.etat === "charge" ? <Attente hauteurs={[88, 56]} texte="Chargement de tes chiffres…"/> : !prep ? <Panne texte="Impossible de charger tes chiffres." onReessayer={base.relire}/> : (<><Perime lecture={base}/><Indicateurs s={prep.stats}/><DerniersResultats s={prep.stats}/></>)}
+        <Identite joueur={joueur} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={prep?.stats.matchs} progression onPhoto={photo.choisir}
+          coin={<button type="button" className="pf-carre" aria-label="Modifier mon profil" title="Modifier mon profil" onClick={() => setPage("modifier-profil")}><Pencil size={20} aria-hidden="true"/></button>}>
+          {base.etat === "charge" ? <Attente hauteurs={[70, 44]} texte="Chargement de tes chiffres…"/> : prep && <><Indicateurs s={prep.stats}/><DerniersResultats s={prep.stats}/></>}
+        </Identite>
+        {base.etat !== "charge" && (prep ? <Perime lecture={base}/> : <Panne texte="Impossible de charger tes chiffres." onReessayer={base.relire}/>)}
       </div>
       <div className="pf-col pf-droite">
         <Onglets nom="Mon profil" panneau="mon-panneau" actif={onglet} onChange={setOnglet} liste={[

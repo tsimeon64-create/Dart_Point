@@ -13601,6 +13601,7 @@ export default function App() {
   const [demandesAmisCount,setDemandesAmisCount]=useState(0);
   const [unreadMessages,setUnreadMessages]=useState(0);
   const [newBadgesCount,setNewBadgesCount]=useState(0);
+  const [qrOuvert,setQrOuvert]=useState(false);   // mon QR code, ouvert depuis l'en-tête de « Mon profil »
   const prevDemandesRef = useRef(0);
   // Invitation "jouer en ligne" entrante (détectée par le polling fetchNotifs)
   const [onlineInvite, setOnlineInvite] = useState(null);
@@ -14107,7 +14108,9 @@ export default function App() {
 
   // Écrans de la refonte : même gabarit, sans le pied de page (ses liens sont dans le menu).
   const ecranRefonte = page === "home" || !!ONGLETS_JEUX[page] || page === "jeux-flechettes" || page === "defis-jour";
-  // Les profils aussi, mais ils gardent l'en-tête complet : leur flèche de retour est dans la page.
+  // Les deux fiches joueur aussi : flèche de retour et logo au centre. Les autres pages du profil
+  // gardent l'en-tête complet, avec leur flèche de retour dans la page.
+  const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
   const sansPied = ecranRefonte || estPageProfil(page);
   useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
@@ -14347,7 +14350,7 @@ export default function App() {
           </div>
         </div>
       )}
-      <EnTete onRetour={ecranRefonte && page !== "home" ? retour : null} page={page} aller={navSafe} joueur={joueur} isAdmin={isAdmin} lire={sb}
+      <EnTete onRetour={(ecranRefonte && page !== "home") || ficheJoueur ? retour : null} onQr={page === "mon-profil" && joueur ? ()=>setQrOuvert(true) : null} page={page} aller={navSafe} joueur={joueur} isAdmin={isAdmin} lire={sb}
         compteurs={compteurs} titreRang={joueur ? getDrixTitre(joueur.drix ?? 1000).titre : ""}
         bars={bars} barsActifs={barsActifs} associations={associations} tournois={tournois}
         ouvrirBar={(slug)=>{ setBarSlug(slug); navSafe("bar"); }} ouvrirAsso={(slug)=>{ setAssoSlug(slug); navSafe("asso"); }}
@@ -14455,8 +14458,8 @@ export default function App() {
         {page==="tournoi-detail"   && <TournoiDetail slug={tournoiSlug} tournois={tournois} setTournois={setTournois} bars={bars} setPage={nav} setBarSlug={setBarSlug} joueur={joueur}/>}
         {page==="joueurs"          && <PageJoueurs joueur={joueur} setPage={nav} setJoueurId={setJoueurId}/>}
         {page==="drix"             && <PageDrix setPage={nav} setJoueurId={setJoueurId} bars={bars} associations={associations} joueur={joueur}/>}
-        {idDePage(page) && versMoi(page, joueur?.id) === page && <FicheJoueur key={joueur?.id ?? "visiteur"} id={idDePage(page)} moi={joueur} {...profil} onRetour={retour}/>}
-        {page==="mon-profil"       && joueur && <MonProfil key={joueur.id} joueur={joueur} setJoueur={setJoueur} {...profil} demandes={demandesAmisCount} onBadgesVus={()=>setNewBadgesCount(0)}/>}
+        {idDePage(page) && versMoi(page, joueur?.id) === page && <FicheJoueur key={joueur?.id ?? "visiteur"} id={idDePage(page)} moi={joueur} {...profil}/>}
+        {page==="mon-profil"       && joueur && <MonProfil key={joueur.id} joueur={joueur} setJoueur={setJoueur} {...profil} demandes={demandesAmisCount} onBadgesVus={()=>setNewBadgesCount(0)} qr={qrOuvert} setQr={setQrOuvert}/>}
         {page==="profil-stats"     && joueur && <PageStats joueur={joueur} setJoueur={setJoueur} setPage={nav}/>}
         {page==="profil-amis"      && joueur && <PageAmis joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
         {page==="profil-badges"    && joueur && <PageBadges joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}

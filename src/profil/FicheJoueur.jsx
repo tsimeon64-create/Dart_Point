@@ -1,8 +1,9 @@
 // ── FICHE D'UN AUTRE JOUEUR : « quel est son niveau, comment joue-t-il, comment le défier ? » ──
 import { useMemo, useState } from "react";
-import { ArrowLeft, Bot, Check, Clock, Globe, MessageCircle, Swords, UserPlus, UserRoundCheck, X } from "lucide-react";
+import { Bot, Check, Clock, MessageCircle, Swords, UserPlus, UserRoundCheck, Wifi, X } from "lucide-react";
 import { dbAmis, sbJ } from "../AppJoueurs";
 import { demanderConnexion } from "../refonte/destination";
+import { Flechettes } from "../refonte/Icones";
 import { Attente, DerniersResultats, Identite, Indicateurs, Onglets, Panne, Perime, Vide, useEnvoi } from "./Composants";
 import { FaceAFace, Synthese } from "./Analyse";
 import { PanneauBadges } from "./Badges";
@@ -52,7 +53,7 @@ const DemandeRecue = ({ moi, joueur, relation }) => {
   );
 };
 
-export const FicheJoueur = ({ id, moi, bars, associations, setPage, onRetour, ouvrirBar, ouvrirAsso }) => {
+export const FicheJoueur = ({ id, moi, bars, associations, setPage, ouvrirBar, ouvrirAsso }) => {
   const page = pageJoueur(id), cle = (quoi) => cleDe(moi, id, quoi), membre = !!moi;
   const [onglet, setOnglet] = useEtatEcran(page, "onglet", "analyse"), [defi, setDefi] = useState(false);
   const base = useLecture(cle("base"), () => lireBase(id)), b = base.valeur?.joueur && !base.valeur.joueur.anonymise ? base.valeur : null;
@@ -67,8 +68,7 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, onRetour, ou
   const mesVariations = useLecture(cleDe(moi, moi?.id, "variations"), () => lireVariations(moi.id), membre && !!face?.matchs && onglet === "analyse");
   const variations = useMemo(() => (mesVariations.valeur ? variationsParDuel(mesVariations.valeur) : null), [mesVariations.valeur]);
 
-  const retour = <div className="pf-barre"><button type="button" className="pf-lien neutre" onClick={onRetour}><ArrowLeft size={22} aria-hidden="true"/>Retour</button></div>;
-  const seul = (contenu) => <div className="rf pf" style={{ maxWidth: 640 }}>{retour}{contenu}</div>;
+  const seul = (contenu) => <div className="rf pf" style={{ maxWidth: 640 }}>{contenu}</div>;
   if (base.etat === "charge") return seul(<Attente hauteurs={[170, 88, 104, 56, 220]} texte="Chargement de la fiche…"/>);
   if (base.etat === "erreur") return seul(<Panne texte="Impossible de charger cette fiche." onReessayer={base.relire}/>);
   if (!b) return seul(<Vide titre={base.valeur?.joueur ? "Ce compte a été supprimé" : "Joueur introuvable"} texte={base.valeur?.joueur ? "Ses matchs restent dans l'historique de ses adversaires, sans son nom." : "Ce lien ne mène à aucun joueur. Il est peut-être incomplet."}><button type="button" className="rf-bouton contour" onClick={() => setPage("joueurs")}>Voir les joueurs</button></Vide>);
@@ -81,26 +81,21 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, onRetour, ou
   const asso = associations.find((a) => a.slug === j.asso_slug), bar = bars.find((x) => x.slug === j.bar_slug);
   return (
     <div className="rf pf deux">
-      {retour}
       <div className="pf-col pf-gauche">
-        <Identite joueur={j} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={s.matchs}>
-          {ecart && <p className="pf-ecart"><Swords size={18} aria-hidden="true"/>{ecart}</p>}
+        <Identite joueur={j} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={s.matchs} sousDrix={ecart}
+          sousNom={<div className="pf-amitie"><Amitie moi={moi} joueur={j} relation={relation} onVisiteur={connexion}/></div>}>
+          <Indicateurs s={s}/>
         </Identite>
         <Perime lecture={base}/>
-        <Indicateurs s={s}/>
         <div className="pf-actions">
-          <button type="button" className="rf-bouton" onClick={defier}><Swords size={20} aria-hidden="true"/>Défier</button>
-          <button type="button" className="rf-bouton contour" style={{ padding: "0 10px" }} onClick={() => agir(() => setPage(`messages-${id}|${encodeURIComponent(j.pseudo)}`))}><MessageCircle size={20} aria-hidden="true"/>Message</button>
-          <div className="pf-petites">
-            <button type="button" onClick={() => agir(() => setPage(`scoreur-bot-${id}`))}><Bot size={18} aria-hidden="true" className="pf-icone"/>Affronter son bot</button>
-            <button type="button" onClick={() => agir(() => setPage(`scoreur-online-new-${id}`))}><Globe size={18} aria-hidden="true" className="pf-icone"/>Jouer en ligne</button>
-            <Amitie moi={moi} joueur={j} relation={relation} onVisiteur={connexion}/>
-          </div>
+          <button type="button" className="rf-bouton" onClick={defier}><Flechettes size={24}/>Défier</button>
+          <button type="button" className="rf-bouton contour" onClick={() => agir(() => setPage(`messages-${id}|${encodeURIComponent(j.pseudo)}`))}><MessageCircle size={20} aria-hidden="true"/>Message</button>
+          <button type="button" className="pf-second" onClick={() => agir(() => setPage(`scoreur-bot-${id}`))}><Bot size={22} strokeWidth={1.8} aria-hidden="true" className="pf-icone"/>Affronter son bot</button>
+          <button type="button" className="pf-second" onClick={() => agir(() => setPage(`scoreur-online-new-${id}`))}><Wifi size={22} strokeWidth={1.8} aria-hidden="true" className="pf-icone"/>Jouer en ligne</button>
         </div>
         {!membre && <p className="pf-mini">Connecte-toi pour défier {j.pseudo} ou lui écrire. Tu reviendras sur cette fiche.</p>}
         {membre && <DemandeRecue moi={moi} joueur={j} relation={relation}/>}
         {ouverts.slice(0, 3).map((d) => <MatchOuvert key={d.id} duel={d} setPage={setPage} onFini={communs.relire}/>)}
-        <DerniersResultats s={s}/>
       </div>
       <div className="pf-col pf-droite">
         <Onglets nom={`Fiche de ${j.pseudo}`} panneau="son-panneau" actif={onglet} onChange={setOnglet} liste={[{ cle: "analyse", nom: "Analyse" }, { cle: "stats", nom: "Statistiques" }, { cle: "historique", nom: "Historique" }, { cle: "badges", nom: "Badges" }]}/>
@@ -114,7 +109,7 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, onRetour, ou
           {onglet === "badges" && <PanneauBadges joueur={j} lecture={badges} base={base}/>}
         </div>
       </div>
-      <div className="pf-col pf-suite-gauche"><InfosJoueur joueur={j} carto={carto.valeur} bar={bar} asso={asso} ouvrirBar={ouvrirBar} ouvrirAsso={ouvrirAsso}/></div>
+      <div className="pf-col pf-suite-gauche"><DerniersResultats s={s} carte/><InfosJoueur joueur={j} carto={carto.valeur} bar={bar} asso={asso} ouvrirBar={ouvrirBar} ouvrirAsso={ouvrirAsso}/></div>
       {defi && membre && <FenetreDefi moi={moi} monDrix={monDrix ?? 1000} joueur={j} setPage={setPage} onFermer={() => setDefi(false)}/>}
     </div>
   );
