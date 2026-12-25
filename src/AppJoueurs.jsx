@@ -679,7 +679,7 @@ const BtnJ = ({ children, onClick, variant="primary", style={}, disabled=false }
   const variantStyle = variants[variant];
   const disabledStyle = disabled ? { background:"#2a2a33", color:"#B9B6B1", WebkitTextFillColor:"#B9B6B1", border:"1px solid #3d3d48" } : {};
   // Entrée et Espace envoient un `click` sans appui (detail 0) ; un vrai appui est déjà traité.
-  return <button onPointerDown={disabled?undefined:(e)=>{e.preventDefault();onClick&&onClick(e);}} onClick={disabled?undefined:(e)=>{ if(e.detail===0) onClick&&onClick(e); }} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",WebkitTapHighlightColor:"transparent",minHeight:44,...variantStyle,...disabledStyle,...style }}>{children}</button>;
+  return <button onPointerDown={disabled?undefined:(e)=>{e.preventDefault();onClick&&onClick(e);}} onClick={disabled?undefined:(e)=>{ if(e.detail===0) onClick&&onClick(e); }} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",WebkitTapHighlightColor:"transparent",minHeight:44,...variantStyle,...disabledStyle,...style,...(style.color&&!disabled?{WebkitTextFillColor:style.color}:{}) }}>{children}</button>;
 };
 
 // ⚠️ `width:100%` et `minWidth:0` OBLIGATOIRES : un champ garde sinon sa largeur naturelle, et

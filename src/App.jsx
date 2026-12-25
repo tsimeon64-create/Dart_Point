@@ -550,7 +550,7 @@ const Btn = ({ children, onClick, variant="primary", style={}, disabled=false })
   };
   const variantStyle = variants[variant];
   const disabledStyle = disabled ? { background:"#2a2a33", color:"#B9B6B1", WebkitTextFillColor:"#B9B6B1", border:"1px solid #3d3d48" } : {};
-  return <button onClick={disabled?undefined:onClick} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",minHeight:40,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,...variantStyle,...disabledStyle,...style }}>{typeof children==="string"?<EmoText s={children}/>:children}</button>;
+  return <button onClick={disabled?undefined:onClick} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",minHeight:40,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,...variantStyle,...disabledStyle,...style,...(style.color&&!disabled?{WebkitTextFillColor:style.color}:{}) }}>{typeof children==="string"?<EmoText s={children}/>:children}</button>;
 };
 
 // ⚠️ `width:100%` + `boxSizing:border-box` OBLIGATOIRES, et `minWidth:0` sur l'enveloppe.
@@ -8388,7 +8388,7 @@ const Associations = ({ associations, setPage, setAssoSlug }) => {
       </div>}
       <div style={{ background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:20,textAlign:"center" }}>
         <p style={{ color:C.muted,fontSize:14,marginBottom:12 }}>Vous connaissez une association non référencée ?</p>
-        <Btn onClick={()=>setPage("proposer-asso")} style={{ background:"#7c3aed",fontSize:13 }}>🫂 Proposer une association</Btn>
+        <Btn onClick={()=>setPage("proposer-asso")} style={{ background:"#7c3aed",color:"#fff",fontSize:13 }}>🫂 Proposer une association</Btn>
       </div>
       {/* FAB */}
       <div style={{ position:"fixed",bottom:"calc(var(--bas-fixe) + 16px)",right:16,zIndex:250 }}>
@@ -13955,7 +13955,9 @@ export default function App() {
     setJoueur(j); localStorage.setItem("dp_joueur",JSON.stringify(j));
     // Les écrans de connexion sortent de l'historique : « Retour » ne doit pas y ramener.
     setHistory(h => { const n = h.filter(x => !pageConnexion(x)); return n.length ? n : ["home"]; });
-    nav(destination || "home");
+    // Une fiche (bar, club, tournoi) ne se rouvre que si l'on sait encore laquelle.
+    const perdue = (destination === "bar" && !barSlug) || (destination === "asso" && !assoSlug) || (destination === "tournoi-detail" && !tournoiSlug);
+    nav(destination && !perdue ? destination : "home");
   };
   const handleProposal=async f=>{
     // Slug unique : suffixe -2/-3… si un bar partage déjà le même slug (évite l'écrasement par-slug)
@@ -14026,6 +14028,9 @@ export default function App() {
     p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
+  // Fin d'un jeu : on revient à l'écran qui l'a lancé (« Défis du jour » ou « Autres jeux »).
+  const quitterDefi = (p) => nav((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
+  const quitterArcade = (p) => nav(p === "jeux" ? "jeux-flechettes" : p);
   const navSafe = (targetPage) => {
     if (isGamePage(pageRef.current)) { setPendingNav(targetPage); }
     else { nav(targetPage); }
@@ -14034,6 +14039,7 @@ export default function App() {
 
   const retour = () => {
     const h = reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x));
+    oublierDestination();
     setHistory(h); setPage(h[h.length - 1]);
     try { window.scrollTo(0, 0); } catch {}
   };
@@ -14078,11 +14084,13 @@ export default function App() {
 
       if (isGamePage(p)) {
         // Page de jeu → modale de confirmation
-        const prev = h.length > 1 ? h[h.length - 2] : "home";
-        setPendingNav(prev);
+        const prev = reculer(h, isGamePage);
+        setPendingNav(prev[prev.length - 1]);
       } else if (h.length > 1) {
         // Navigation normale → retour dans l'historique interne
-        const nh = h.slice(0, -1);
+        // (sans rouvrir un jeu déjà quitté)
+        const nh = reculer(h, isGamePage), vers = nh[nh.length - 1];
+        if (!pageConnexion(vers) && vers !== "mentions" && p !== "mentions") oublierDestination();
         setHistory(nh);
         setPage(nh[nh.length - 1]);
         try { window.scrollTo(0, 0); } catch {}
@@ -14288,8 +14296,8 @@ export default function App() {
 .leaflet-control-attribution a { color:#0066cc !important; -webkit-text-fill-color:#0066cc !important; }
       `}</style>
       {/* ── Help modal ── */}
-      {helpOpen && HELP_CONTENT[page] && (
-        <HelpModal {...HELP_CONTENT[page]} onClose={()=>setHelpOpen(false)}/>
+      {helpOpen && (HELP_CONTENT[page] || page === "jeux-flechettes") && (
+        <HelpModal {...(HELP_CONTENT[page] || HELP_CONTENT.jeux)} onClose={()=>setHelpOpen(false)}/>
       )}
       {/* Bannière installation PWA */}
       {installPrompt && !isInstalled && (
@@ -14458,7 +14466,7 @@ export default function App() {
         {page.startsWith("scoreur-online-play-") && joueur && <ScoreurOnline mode="play" duelId={page.replace("scoreur-online-play-","")} joueur={joueur} setPage={nav}/>}
         {page==="scoreur-libre"    && <ScoreurLibre setPage={nav}/>}
         {ONGLETS_JEUX[page]        && <ChoisirJeu page={page} onOnglet={navOnglet} joueur={joueur} aller={nav} lire={sb}/>}
-        {page==="jeux-flechettes"       && <AutresJeux aller={nav}/>}
+        {page==="jeux-flechettes"       && <AutresJeux aller={nav} onAide={()=>setHelpOpen(true)}/>}
         {page==="defis-jour"            && <DefisDuJour joueur={joueur} aller={nav} lire={sb}/>}
         {page==="cricket-config"        && <ConfigCricket joueur={joueur} setPage={nav}/>}
         {page==="cricket-rejouer"       && <ConfigCricket joueur={joueur} setPage={nav} configInitiale={lireDernierePartie(joueur?.id)?.config}/>}
@@ -14466,10 +14474,10 @@ export default function App() {
         {page==="capital-rejouer"       && <JeuCapital setPage={nav} joueur={joueur} nomsInitiaux={lireDernierePartie(joueur?.id)?.noms}/>}
         {page==="touche-coule"          && <ToucheCoule setPage={nav} joueur={joueur}/>}
         {page==="double-down"           && <DoubleDown setPage={nav} joueur={joueur}/>}
-        {page==="arcade"                && <Arcade setPage={nav} joueur={joueur}/>}
+        {page==="arcade"                && <Arcade setPage={quitterArcade} joueur={joueur}/>}
         {page==="entrainement-finish"   && <EntrainementFinish setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
-        {page==="chrono-finish"         && <ChronoFinish setPage={nav} joueur={joueur}/>}
-        {page==="chrono-scoreur"        && <ChronoScoreur setPage={nav} joueur={joueur}/>}
+        {page==="chrono-finish"         && <ChronoFinish setPage={quitterDefi} joueur={joueur}/>}
+        {page==="chrono-scoreur"        && <ChronoScoreur setPage={quitterDefi} joueur={joueur}/>}
         {page==="horloge-double"        && <HorlogeDouble setPage={nav} joueur={joueur}/>}
         {page==="rush-mode"             && <RushMode setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
         {page==="tournois-potes"   && <TournoiPotesPage joueur={joueur} setPage={nav}/>}

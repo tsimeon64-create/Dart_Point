@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, ChevronRight, Crosshair, Gamepad2, History, Ship, Target, Zap } from "lucide-react";
+import { CircleHelp, Bot, ChevronRight, Crosshair, Gamepad2, History, Ship, Target, Zap } from "lucide-react";
 import { JEU } from "../AppArcade";
 import { Illustration } from "./Illustration";
 import { useDefisDuJour } from "./useDefisDuJour";
@@ -119,7 +119,7 @@ const AUTRES = [
   { page: "arcade", icone: Gamepad2, nom: `${JEU} (bêta)`, sous: "Cadeaux et pouvoirs : tout peut basculer" },
   { page: "scoreur-libre", icone: Target, nom: "Scoreur rapide", sous: "2 joueurs, 301, 501 ou 701, sans compte" },
 ];
-export const AutresJeux = ({ aller }) => (
+export const AutresJeux = ({ aller, onAide }) => (
   <div className="rf">
     <h1 className="rf-h1" style={{ marginBottom: 14 }}>Autres jeux</h1>
     <div className="rf-listes">
@@ -131,6 +131,7 @@ export const AutresJeux = ({ aller }) => (
         </button>
       ))}
     </div>
+    <button type="button" className="rf-bouton contour" style={{ marginTop: 14 }} onClick={onAide}><CircleHelp size={20} aria-hidden="true"/> Comment ça marche ?</button>
   </div>
 );
 
