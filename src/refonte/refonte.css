@@ -182,6 +182,8 @@ button.rf-banniere { position: relative; overflow: hidden; height: clamp(160px, 
 :root { --bas-fixe: env(safe-area-inset-bottom, 0px); }
 :root:has(.rf-barre) { --bas-fixe: calc(var(--rf-barre) + env(safe-area-inset-bottom, 0px)); }
 body:has(.rf-cta-bas) footer { padding-bottom: 96px !important; }   /* fiche d'un bar : deux boutons fixes de plus */
+/* Au clavier (ou à l'ouverture d'un lien), l'élément visé ne se cache ni sous l'en-tête ni sous la barre. */
+html:has(.rf-barre) { scroll-padding: 76px 0 calc(var(--rf-barre) + env(safe-area-inset-bottom) + 12px); }
 .rf-barre-place { height: calc(var(--rf-barre) + env(safe-area-inset-bottom)); }
 .rf-barre {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 300; background: #101016; border-top: 1px solid var(--rf-bord);

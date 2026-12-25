@@ -112,7 +112,7 @@ const couleurPseudo=(pseudo)=>{
 };
 
 // ── VUE CONVERSATION ──────────────────────────────────────────────────────────
-const ConversationView=({joueur,autreId,autrePseudo,onBack})=>{
+const ConversationView=({joueur,autreId,autrePseudo,onBack,onProfil})=>{
   const [messages,setMessages]=useState([]);
   const [texte,setTexte]=useState("");
   const [sending,setSending]=useState(false);
@@ -214,11 +214,13 @@ const ConversationView=({joueur,autreId,autrePseudo,onBack})=>{
         <button onClick={onBack} style={{background:"#2a2a2a",border:"none",color:CM.muted,cursor:"pointer",width:36,height:36,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0,transition:"background .15s"}}
           onMouseEnter={e=>e.currentTarget.style.background="#333"}
           onMouseLeave={e=>e.currentTarget.style.background="#2a2a2a"}>←</button>
-        <div style={{width:42,height:42,borderRadius:"50%",background:couleur+"22",border:`2px solid ${couleur}`,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:15,color:couleur,flexShrink:0}}>{initiales(autrePseudo)}</div>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontWeight:700,fontSize:16,lineHeight:1.2}}>{autrePseudo}</div>
-          <div style={{fontSize:11,color:CM.muted,display:"flex",alignItems:"center",gap:3}}>Joueur DartPoint <EmoIcon e="🎯" size={11}/></div>
-        </div>
+        <button type="button" onClick={onProfil} style={{flex:1,minWidth:0,display:"flex",alignItems:"center",gap:12,background:"none",border:"none",padding:0,color:"inherit",font:"inherit",textAlign:"left",cursor:"pointer",touchAction:"manipulation"}}>
+          <span aria-hidden="true" style={{width:42,height:42,borderRadius:"50%",background:couleur+"22",border:`2px solid ${couleur}`,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:15,color:couleur,flexShrink:0}}>{initiales(autrePseudo)}</span>
+          <span style={{flex:1,minWidth:0}}>
+            <span style={{display:"block",fontWeight:700,fontSize:16,lineHeight:1.2}}>{autrePseudo}</span>
+            <span style={{display:"block",fontSize:12,color:CM.muted}}>Voir sa fiche</span>
+          </span>
+        </button>
       </div>
 
       {/* ── MESSAGES ── */}
@@ -471,6 +473,7 @@ export const MessagesPage=({joueur,setPage,targetId=null,targetPseudo=null})=>{
         autreId={convId}
         autrePseudo={convPseudo||"Joueur"}
         onBack={()=>{setConvId(null);setConvPseudo(null);}}
+        onProfil={()=>setPage("profil-joueur-"+convId)}
       />
     );
   }

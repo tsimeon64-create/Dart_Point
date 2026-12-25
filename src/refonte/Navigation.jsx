@@ -7,13 +7,14 @@ import {
 import { Logo } from "./Illustration";
 import { Avatar } from "./Avatar";
 import { JEU } from "../AppArcade";
+import { estPageProfil, idDePage } from "../profil/liens.js";
 
 const Pastille = ({ n, enLigne = false }) => (n > 0
   ? <span className={`rf-pastille${enLigne ? " en-ligne" : ""}`} aria-hidden="true">{n > 9 ? "9+" : n}</span> : null);
 
 // ── MENU ───────────────────────────────────────────────────────────────────────
 // Tout ce qui n'est pas sur l'accueil reste accessible ici.
-const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdmin, compteurs, onBadgesSeen, onDeconnexion, onAide,
+const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdmin, compteurs, onDeconnexion, onAide,
   lire, bars, barsActifs, associations, tournois, ouvrirBar, ouvrirAsso, titreRang }) => {
   const ref = useRef(null);
   const [direct, setDirect] = useState(null);
@@ -81,7 +82,7 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
         </div>
 
         {joueur ? (
-          <button type="button" className="rf-carte rf-profil" onClick={() => { onFermer(); onBadgesSeen?.(); aller("mon-profil"); }}>
+          <button type="button" className="rf-carte rf-profil" onClick={() => { onFermer(); aller("mon-profil"); }}>
             <Avatar joueur={joueur}/>
             <span className="rf-profil-corps">
               <span className="rf-pseudo">{joueur.pseudo}</span>
@@ -97,11 +98,12 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
 
         {joueur && (<>
           <h2>Mon compte</h2>
-          <Item icone={User} nom="Mon profil" n={compteurs.badges} action={() => { onBadgesSeen?.(); aller("mon-profil"); }}/>
+          <Item icone={User} nom="Mon profil" vers="mon-profil" n={compteurs.badges}/>
           <Item icone={BarChart3} nom="Mes stats" vers="profil-stats"/>
           <Item icone={Users} nom="Mes amis" vers="profil-amis" n={compteurs.amis}/>
           <Item icone={Mail} nom="Messages" vers="messagerie" n={compteurs.messages}/>
           <Item icone={Bell} nom="Actualité" vers="actualite" n={compteurs.actu}/>
+          <Item icone={Settings} nom="Réglages" vers="reglages"/>
           {joueur.bar_slug && <Item icone={Beer} nom="Mon bar" action={() => ouvrirBar(joueur.bar_slug)}/>}
           {joueur.asso_slug && <Item icone={Building2} nom="Mon asso" action={() => ouvrirAsso(joueur.asso_slug)}/>}
         </>)}
@@ -219,7 +221,7 @@ export const EnTete = ({ onRetour = null, aller, joueur, compteurs, ...menu }) =
 // ── BARRE DU BAS (membres, hors parties) ───────────────────────────────────────
 const ONGLETS = [
   { page: "home", nom: "Accueil", icone: House, actif: (p) => p === "home" || p.startsWith("jeux") || p === "defis-jour" },
-  { page: "mon-profil", nom: "Profil", icone: User, compteur: "badges" },
+  { page: "mon-profil", nom: "Profil", icone: User, compteur: "badges", actif: (p) => p !== "profil-stats" && idDePage(p) == null && estPageProfil(p) },
   { page: "defi", nom: "Rivalité", icone: Swords, compteur: "defis", classe: "rf-violet", actif: (p) => p === "defi" || p === "defi-ami" },
   { page: "profil-stats", nom: "Stats", icone: BarChart3 },
   { page: "drix", nom: "Classement", icone: Trophy },
@@ -248,11 +250,11 @@ export const BarreBas = ({ page, aller, compteurs }) => (
 // Zone de sécurité (encoche, barre de gestes) : l'appli s'étend sous elle seulement quand nos
 // en-tête et barre du bas la gèrent. En partie, le scoreur garde le réglage d'avant : son pavé
 // occupe tout l'écran et passerait sous la barre de gestes.
-export const useZoneSure = (actif) => {
+// `zoom` : agrandir avec deux doigts est permis sur les écrans refaits. Ailleurs, le blocage
+// d'avant reste : les petits champs des anciens écrans feraient zoomer l'iPhone tout seul.
+export const useZoneSure = (actif, zoom) => {
   useEffect(() => {
     const m = document.querySelector('meta[name="viewport"]');
-    if (!m) return;
-    const sans = m.content.replace(/,?\s*viewport-fit=\w+/, "");
-    m.content = actif ? `${sans}, viewport-fit=cover` : sans;
-  }, [actif]);
+    if (m) m.content = `width=device-width, initial-scale=1.0${zoom ? "" : ", maximum-scale=1.0, user-scalable=no"}${actif ? ", viewport-fit=cover" : ""}`;
+  }, [actif, zoom]);
 };

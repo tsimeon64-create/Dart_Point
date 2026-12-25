@@ -7,6 +7,7 @@ import { optimizePoolMatchOrder } from "./tournoiConfig";
 import { TournoiSetupWizard } from "./TournoiSetupWizard";
 import { confirmer, alerter } from "./uiConfirm.jsx";
 import { demanderConnexion } from "./refonte/destination";
+import { lireQrProfil } from "./profil/liens.js";
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
@@ -446,12 +447,20 @@ const QRScanModal=({onAdd,dejaIds,onClose})=>{
         await qr.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},
           (decoded)=>{
             const now=Date.now(); if(now-lockRef.current<1200)return; lockRef.current=now;
-            let data; try{data=JSON.parse(decoded);}catch{ setFeedback("⚠️ QR non valide"); return; }
-            if(!data||data.app!=="dartpoint"||!data.id){ setFeedback("⚠️ Ce n'est pas un QR de profil DartPoint"); return; }
-            if(scannedRef.current.has(String(data.id))){ setFeedback(`⚠️ ${data.pseudo||"Ce joueur"} est déjà inscrit`); return; }
-            scannedRef.current.add(String(data.id));
-            try{ onAdd(data.pseudo||"Joueur",data.id); setFeedback(`✅ ${data.pseudo||"Joueur"} ajouté !`); }
-            catch(e){ setFeedback("Erreur lors de l'ajout"); }
+            // Le QR est un lien vers la fiche (sans pseudo), ou l'ancien format qui le contenait.
+            const lu=lireQrProfil(decoded);
+            if(!lu){ setFeedback("⚠️ Ce n'est pas un QR de profil DartPoint"); return; }
+            if(scannedRef.current.has(lu.id)){ setFeedback(`⚠️ ${lu.pseudo||"Ce joueur"} est déjà inscrit`); return; }
+            scannedRef.current.add(lu.id);
+            const ajouter=(pseudo)=>{
+              try{ onAdd(pseudo,lu.id); setFeedback(`✅ ${pseudo} ajouté !`); }
+              catch{ scannedRef.current.delete(lu.id); setFeedback("Erreur lors de l'ajout"); }
+            };
+            if(lu.pseudo){ ajouter(lu.pseudo); return; }
+            setFeedback("Lecture du joueur…");
+            sbTP(`joueurs?id=eq.${lu.id}&select=pseudo`)
+              .then(r=>{ if(stopped)return; if(r?.[0]?.pseudo)ajouter(r[0].pseudo); else { scannedRef.current.delete(lu.id); setFeedback("⚠️ Ce joueur n'existe plus"); } })
+              .catch(()=>{ scannedRef.current.delete(lu.id); if(!stopped)setFeedback("⚠️ Pas de réseau : scanne-le de nouveau"); });
           },
           ()=>{}
         );
@@ -463,7 +472,7 @@ const QRScanModal=({onAdd,dejaIds,onClose})=>{
     <div onClick={onClose} style={{position:"fixed",inset:0,background:"#000000ee",zIndex:99999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <div onClick={e=>e.stopPropagation()} style={{background:"#15151c",border:`1px solid ${CT.border}`,borderRadius:18,padding:18,maxWidth:380,width:"100%",textAlign:"center"}}>
         <h3 style={{fontWeight:800,fontSize:17,marginBottom:4,color:"#fff"}}><EmoText s="📲 Scanner un joueur" size={16}/></h3>
-        <p style={{color:CT.muted,fontSize:12,lineHeight:1.5,marginBottom:12}}>Vise le QR code du profil d'un joueur (Profil → icône QR en haut à droite). Tu peux en scanner plusieurs à la suite.</p>
+        <p style={{color:CT.muted,fontSize:12,lineHeight:1.5,marginBottom:12}}>Vise le QR code du profil d'un joueur (Mon profil → Mon QR code). Tu peux en scanner plusieurs à la suite.</p>
         {erreurCam
           ? <div style={{color:"#fca5a5",fontSize:13,padding:"24px 8px",lineHeight:1.5}}>{erreurCam}</div>
           : <div id="qr-reader" style={{width:"100%",borderRadius:12,overflow:"hidden"}}/>}
@@ -3081,7 +3090,7 @@ const estMatchTableau=(m)=>m&&m.phase!=="poules"&&m.phase!=="barrage";
 // On ne réutilise PAS TournoiPotesDetail : il sonde la base toutes les 5 s, mémorise le « tournoi en
 // cours » (bouton flottant Reprendre) et peut réparer des exempts en ÉCRIVANT. Ici : 3 lectures et
 // zéro écriture ; isCreateur/canPlay sont forcés à false, donc aucun bouton de modification.
-export const TournoiRevoir=({tournoiId,joueurConnecte=null,setPage})=>{
+export const TournoiRevoir=({tournoiId,joueurConnecte=null,setPage,onRetour})=>{
   const [data,setData]=useState(null);
   const [erreur,setErreur]=useState(false);
   const [vue,setVue]=useState("elim");
@@ -3104,8 +3113,7 @@ export const TournoiRevoir=({tournoiId,joueurConnecte=null,setPage})=>{
   const joueurs=data?data.joueurs:[];
   const photos=usePhotosEquipes(data?tournoiId:null,joueurs);
   const stats=useStatsTournoi(joueurs);
-  // « profil » tout court n'est PAS une page de l'appli (l'écran serait vide) : c'est « mon-profil ».
-  const retour=()=>{ if(setPage)setPage("mon-profil"); };
+  const retour=()=>{ if(onRetour)onRetour(); };
 
   if(erreur)return(
     <div style={{minHeight:"100vh",background:CT.bg,color:CT.text,padding:"18px 14px"}}>

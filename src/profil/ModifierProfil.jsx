@@ -1,0 +1,115 @@
+// ── MODIFIER MON PROFIL ────────────────────────────────────────────────────────
+import { useEffect, useState } from "react";
+import { ArrowLeft, Camera } from "lucide-react";
+import { dbJ, sbJ, syncIdentiteComptoir, validerPseudo } from "../AppJoueurs";
+import { DEPARTEMENTS, LIGUES, ageDepuisNaissance, chercherDepartementVille, nomDepartement } from "../ffdarts";
+import { AvatarRang, Panne, Segments } from "./Composants";
+import { cleDe, fusionnerJoueur, lireCarto, useLecture } from "./donnees.js";
+import { useChangerPhoto } from "./photo";
+
+const CIBLES = [["electronique", "Électronique"], ["traditionnel", "Traditionnelle"], ["les deux", "Les deux"]];
+const PSEUDO_MAX = 2;
+
+// La base peut ne pas avoir une colonne récente : PostgREST refuse alors TOUTE l'écriture. On
+// retire la colonne qu'il désigne et on recommence, au lieu de perdre la ville ou le pseudo.
+const ecrire = async (id, patch) => {
+  let p = { ...patch };
+  for (;;) {
+    try { await dbJ.updateJoueur(id, p); return p; } catch (e) {
+      const t = String(e?.message), c = /42703|PGRST204/.test(t) && Object.keys(p).find((k) => new RegExp(`['". ]${k}['"\\\\ ]`).test(t));
+      if (!c || Object.keys(p).length === 1) throw e;
+      p = Object.fromEntries(Object.entries(p).filter(([k]) => k !== c));
+    }
+  }
+};
+
+export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
+  const id = joueur.id, cleChangements = `dp_pseudo_changes_${id}`;
+  const carto = useLecture(cleDe(joueur, id, "carto"), () => lireCarto(id));
+  const [f, setF] = useState({ pseudo: joueur.pseudo || "", ville: joueur.ville || "", cible: joueur.style_jeu || "electronique" });
+  // Ce que le joueur a changé lui-même parmi les trois champs lus à part. Tant qu'il n'y touche
+  // pas, on montre la base ; et si la base n'a pas pu être lue, on n'écrit RIEN de tout ça.
+  const [touche, setTouche] = useState({});
+  const lu = { departement: "", ligue: "", date_naissance: "", ...Object.fromEntries(Object.entries(carto.valeur || {}).map(([k, v]) => [k, v || ""])) };
+  const c = { ...lu, ...touche }, luOk = carto.etat === "ok";
+  const [erreur, setErreur] = useState(null), [enCours, setEnCours] = useState(false), [propose, setPropose] = useState(null);
+  const changements = Math.max(Number(joueur.pseudo_changes_count) || 0, (() => { try { return parseInt(localStorage.getItem(cleChangements) || "0", 10) || 0; } catch { return 0; } })());
+  const photo = useChangerPhoto(joueur, setJoueur);
+
+  // Département proposé d'après la ville, 600 ms après la dernière lettre. Jamais choisi à la
+  // place du joueur : « Bay » est une vraie commune, et il tape peut-être « Bayonne ».
+  const ville = f.ville.trim();
+  useEffect(() => {
+    if (ville.length < 2) return undefined;
+    let vivant = true;
+    const arret = new AbortController();
+    const t = setTimeout(() => { chercherDepartementVille(ville, arret.signal).then((r) => { if (vivant) setPropose(r?.departement ? { ville, dep: r.departement } : null); }).catch(() => {}); }, 600);
+    return () => { vivant = false; arret.abort(); clearTimeout(t); };
+  }, [ville]);
+  const dep = propose?.ville === ville && propose.dep !== c.departement ? propose.dep : null;
+
+  const enregistrer = async (e) => {
+    e.preventDefault();
+    if (enCours) return;
+    setErreur(null);
+    const pseudo = f.pseudo.trim(), change = !!pseudo && pseudo !== joueur.pseudo;
+    if (change && changements >= PSEUDO_MAX) { setErreur("Tu as déjà changé deux fois de pseudo."); return; }
+    const refus = change && validerPseudo(pseudo);
+    if (refus) { setErreur(refus); return; }
+    setEnCours(true);
+    try {
+      if (change) {
+        const pris = await dbJ.getJoueurByPseudoIlike(pseudo);
+        if (pris && String(pris.id) !== String(id)) { setErreur("Ce pseudo est déjà pris."); return; }
+      }
+      const patch = { ville: ville || null, style_jeu: f.cible };
+      if (luOk) Object.assign(patch, { departement: c.departement || null, ligue: c.ligue || null, date_naissance: c.date_naissance || null });
+      if (change) Object.assign(patch, { pseudo, pseudo_changes_count: changements + 1 });
+      const ecrit = await ecrire(id, patch);
+      if (luOk) carto.poser({ departement: ecrit.departement ?? null, ligue: ecrit.ligue ?? null, date_naissance: ecrit.date_naissance ?? null });
+      fusionnerJoueur(setJoueur, { id, ...ecrit });
+      if (change) {
+        try { localStorage.setItem(cleChangements, String(changements + 1)); } catch { /* la base garde le compte */ }
+        // Le nouveau pseudo est recopié là où il est affiché. ⚠️ Jamais dans les duels ni dans le
+        // détail des manches : les calculs s'appuient sur le pseudo du jour du match.
+        const copie = (chemin, corps) => sbJ(chemin, { method: "PATCH", body: JSON.stringify(corps), prefer: "return=minimal" }).catch(() => {});
+        copie(`drix_mouvements?joueur_id=eq.${id}`, { joueur_pseudo: pseudo }); copie(`presences?joueur_id=eq.${id}`, { joueur_pseudo: pseudo });
+        copie(`amis?joueur_id=eq.${id}`, { joueur_pseudo: pseudo }); copie(`amis?ami_id=eq.${id}`, { ami_pseudo: pseudo });
+        syncIdentiteComptoir(id).then((ok) => { if (!ok) ["wall_posts", "wall_comments"].forEach((t) => copie(`${t}?joueur_id=eq.${id}`, { joueur_pseudo: pseudo })); }).catch(() => {});
+      }
+      window.dpToast?.(change ? "Pseudo et profil enregistrés" : "Profil enregistré", "success");
+      onRetour();
+    } catch { setErreur("Impossible d'enregistrer pour l'instant. Rien n'a été perdu : réessaie."); } finally { setEnCours(false); }
+  };
+
+  const reste = PSEUDO_MAX - changements, age = ageDepuisNaissance(c.date_naissance);
+  return (
+    <div className="rf pf" style={{ maxWidth: 640 }}>
+      <div className="pf-barre"><button type="button" className="pf-lien neutre" onClick={onRetour}><ArrowLeft size={22} aria-hidden="true"/>Retour</button></div>
+      <h1 className="pf-pseudo">Modifier mon profil</h1>
+      <div className="pf-carte pf-info"><AvatarRang joueur={joueur} grand/><button type="button" className="rf-bouton contour" onClick={photo.choisir}><Camera size={18} aria-hidden="true"/>Changer ma photo</button></div>
+      <form className="pf-carte pf-champs" onSubmit={enregistrer} noValidate>
+        <div className="pf-champ"><label htmlFor="pf-pseudo">Pseudo</label>
+          <input id="pf-pseudo" className="pf-saisie" value={f.pseudo} disabled={reste <= 0} maxLength={20} autoComplete="off" aria-describedby="pf-pseudo-note" onChange={(e) => { setErreur(null); setF({ ...f, pseudo: e.target.value }); }}/>
+          <span className="pf-mini" id="pf-pseudo-note">{reste <= 0 ? "Tu as déjà utilisé tes deux changements." : reste === 1 ? "Il te reste un changement de pseudo." : "Tu peux changer de pseudo deux fois au total."}</span></div>
+        <div className="pf-champ"><label htmlFor="pf-ville">Ville</label><input id="pf-ville" className="pf-saisie" value={f.ville} placeholder="Ex. : Bayonne" onChange={(e) => setF({ ...f, ville: e.target.value })}/></div>
+        {carto.etat === "erreur" ? <Panne texte="Ton département, ta ligue et ta date de naissance n'ont pas pu être chargés. Ils ne seront pas modifiés." onReessayer={carto.relire}/> : (<>
+          <div className="pf-champ"><label htmlFor="pf-dep">Département</label>
+            <select id="pf-dep" className="pf-saisie" disabled={!luOk} value={c.departement} onChange={(e) => setTouche({ ...touche, departement: e.target.value })}><option value="">À choisir</option>{DEPARTEMENTS.map(([n, nom]) => <option key={n} value={n}>{n} · {nom}</option>)}</select>
+            {dep && luOk && <button type="button" className="pf-lien" onClick={() => setTouche({ ...touche, departement: dep })}>D'après ta ville : {dep} · {nomDepartement(dep)}. Utiliser</button>}</div>
+          <div className="pf-champ"><label htmlFor="pf-ligue">Ligue de fléchettes</label>
+            <select id="pf-ligue" className="pf-saisie" disabled={!luOk} value={c.ligue} onChange={(e) => setTouche({ ...touche, ligue: e.target.value })}><option value="">Aucune</option>{LIGUES.map((l) => <option key={l} value={l}>{l}</option>)}</select></div>
+          <div className="pf-champ"><label htmlFor="pf-naissance">Date de naissance</label>
+            <input id="pf-naissance" type="date" className="pf-saisie" disabled={!luOk} max={new Date().toISOString().slice(0, 10)} value={c.date_naissance} onChange={(e) => setTouche({ ...touche, date_naissance: e.target.value })}/>
+            <span className="pf-mini">{age != null ? `Les autres voient seulement ton âge : ${age} ans.` : "Les autres verront seulement ton âge."}</span></div>
+        </>)}
+        <div className="pf-champ"><span className="pf-label">Type de cible</span><Segments nom="Type de cible" liste={CIBLES} actif={f.cible} onChange={(cible) => setF({ ...f, cible })}/></div>
+        <div className="pf-champ"><label htmlFor="pf-email">Adresse e-mail</label><input id="pf-email" className="pf-saisie" readOnly value={joueur.email || "Non renseignée"}/><span className="pf-mini">Visible par toi seul. Elle ne se change pas ici, pour protéger ton compte.</span></div>
+        {erreur && <p className="pf-erreur" role="alert">{erreur}</p>}
+        <button type="submit" className="rf-bouton plein" disabled={enCours}>{enCours ? "Enregistrement…" : "Enregistrer"}</button>
+        <button type="button" className="rf-bouton contour plein" onClick={onRetour}>Annuler</button>
+      </form>
+      {photo.element}
+    </div>
+  );
+};

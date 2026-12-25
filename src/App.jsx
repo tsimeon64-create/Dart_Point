@@ -5,11 +5,9 @@ import { Megaphone, Trash2, X, User, Mail, Search, Trophy, ArrowLeft, Bell, User
 import { EmoIcon, EmoText } from "./icons";
 import { ConfirmHost, confirmer, alerter } from "./uiConfirm.jsx";
 import {
-  Connexion, MonProfil, PageJoueurs, FicheJoueur, RankIcon,
-  PageProfilStats, PageProfilAmis, PageProfilBadges, PageProfilHistorique, BadgeVisual,
+  Connexion, PageJoueurs, RankIcon, BadgeVisual,
   PresenceSection, MembresBarSection,
-  PageDrix, DrixBadge, HistoriqueDrix,
-  AmiSection,
+  PageDrix,
   appliquerDrixDuel, getDrixTitre, calculerDrix, finaliserDuel,
   dbJoueurs, todayStr, hashPwd, callAuth,
   ALL_BADGES, computeBadgeValues, getBadgesStored, storeBadgesSet,
@@ -44,6 +42,15 @@ import { demanderConnexion, lireDestination, oublierDestination, pageConnexion, 
 import { empiler, reculer, remplacer } from "./refonte/historique";
 import { lireDernierePartie } from "./refonte/dernierePartie";
 import "./refonte/refonte.css";
+import { MonProfil, PageAmis, PageBadges, PageHistorique } from "./profil/MonProfil";
+import { FicheJoueur } from "./profil/FicheJoueur";
+import { PageStats } from "./profil/Stats";
+import { Reglages } from "./profil/Reglages";
+import { ModifierProfil } from "./profil/ModifierProfil";
+import { estPageProfil, idDeLien, idDePage, pageJoueur, versMoi } from "./profil/liens";
+import { oublierProfils } from "./profil/donnees";
+import { ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
+import "./profil/profil.css";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
 const isFinishableScore = (s) => s >= 2 && s <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(s);
@@ -2176,7 +2183,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
           </div>
           {!joueur.asso_slug && (
             <div style={{ display:"flex",gap:8,marginLeft:30 }}>
-              <button onClick={()=>setPage("mon-profil")}
+              <button onClick={()=>setPage("reglages")}
                 style={{ flex:2,background:"linear-gradient(135deg,#f97316,#ea580c)",border:"none",color:"#fff",borderRadius:10,padding:"9px 0",fontSize:12,fontWeight:800,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,touchAction:"manipulation" }}>
                 <Users size={13}/> Choisir une association
               </button>
@@ -13513,74 +13520,21 @@ const HELP_CONTENT = {
     items:[
       {icon:"💎",label:"Qu'est-ce que le DRIX ?",text:"Le DRIX est un classement ELO adapté aux fléchettes physiques. Chaque joueur commence à 1 000 points et évolue selon ses duels."},
       {icon:"⚖️",label:"Calcul des points",text:"Battre un joueur plus fort que toi rapporte beaucoup de points. Perdre contre un joueur plus faible en coûte beaucoup. L'écart entre vos DRIX détermine les gains/pertes."},
-      {icon:"🏅",label:"Les 5 rangs",text:"Débutant (< 1 000) → Amateur (1 000–1 200) → Confirmé (1 200–1 500) → Expert (1 500–1 800) → Élite (> 1 800). Chaque rang a son badge."},
-      {icon:"📊",label:"Historique DRIX",text:"Depuis ton profil, l'onglet DRIX affiche l'évolution de ton score duel par duel, ton meilleur score et ta série en cours."},
+      {icon:"🏅",label:"Les 9 catégories",text:"Débutant (moins de 900), Amateur (900), Confirmé (1 100), Expert (1 300), Élite (1 500), Légende (1 700), Master Bull (2 500), Titan (3 200) et Mythique (4 000)."},
+      {icon:"📊",label:"Historique DRIX",text:"La page Stats affiche l'évolution de ton DRIX, match après match. La variation de chaque match est aussi dans l'historique de ton profil."},
       {icon:"⚔️",label:"Duel classé vs amical",text:"Seuls les duels 'Classés' affectent le DRIX. Un duel 'Amical' te permet de jouer sans pression, sans modifier ton classement."},
     ],
   },
   "mon-profil": {
-    emoji:"👤", title:"Mon Profil",
-    visual: (
-      <div style={{ borderRadius:16, background:"linear-gradient(135deg,#0e0e1e,#0a0a14)", border:"1px solid #1e1e35", padding:"14px 12px" }}>
-        <p style={{ color:"#94a3b8", fontSize:11, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:10 }}>Ta dangerosité</p>
-        <div style={{ display:"flex", alignItems:"center", gap:16, marginBottom:14 }}>
-          {/* Jauge circulaire dangerosité */}
-          <svg width="90" height="90" viewBox="0 0 90 90" style={{ flexShrink:0 }}>
-            <defs>
-              <linearGradient id="hc-danger" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f97316"/>
-                <stop offset="100%" stopColor="#ef4444"/>
-              </linearGradient>
-            </defs>
-            <circle cx="45" cy="45" r="36" fill="none" stroke="#1e1e2e" strokeWidth="10"/>
-            <circle cx="45" cy="45" r="36" fill="none" stroke="url(#hc-danger)" strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={`${2*Math.PI*36*0.72} ${2*Math.PI*36*(1-0.72)}`}
-              strokeDashoffset={2*Math.PI*36*0.25}
-              transform="rotate(-90 45 45)"/>
-            <text x="45" y="44" textAnchor="middle" fontSize="14" fontWeight="800" fill="#f97316">72%</text>
-            <text x="45" y="57" textAnchor="middle" fontSize="8" fill="#94a3b8">Danger</text>
-          </svg>
-          <div style={{ flex:1 }}>
-            <div style={{ marginBottom:8 }}>
-              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
-                <span style={{ fontSize:11, color:"#94a3b8" }}>Taux victoire</span>
-                <span style={{ fontSize:11, color:"#22c55e", fontWeight:700 }}>61%</span>
-              </div>
-              <div style={{ height:5, borderRadius:3, background:"#1e1e2e" }}>
-                <div style={{ height:"100%", width:"61%", borderRadius:3, background:"#22c55e" }}/>
-              </div>
-            </div>
-            <div>
-              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
-                <span style={{ fontSize:11, color:"#94a3b8" }}>DRIX</span>
-                <span style={{ fontSize:11, color:"#a78bfa", fontWeight:700 }}>1 340</span>
-              </div>
-              <div style={{ height:5, borderRadius:3, background:"#1e1e2e" }}>
-                <div style={{ height:"100%", width:"67%", borderRadius:3, background:"#a78bfa" }}/>
-              </div>
-            </div>
-          </div>
-        </div>
-        {/* Onglets du profil */}
-        <p style={{ color:"#94a3b8", fontSize:11, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:8 }}>Les onglets de ton profil</p>
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 }}>
-          {[["📊","Stats","Tes moyennes, MPR, PPR et évolution"],["👥","Amis","Amis, demandes et joueurs proches"],["🏅","Badges","Tes trophées débloqués"],["📜","Historique","Tous tes duels et résultats"]].map(([ic,lbl,desc],i)=>(
-            <div key={i} style={{ borderRadius:10, background:"#111120", border:"1px solid #1e1e2e", padding:"8px 10px" }}>
-              <div style={{ fontSize:14, marginBottom:3 }}>{ic} <span style={{ fontWeight:700, fontSize:11, color:"#f97316" }}>{lbl}</span></div>
-              <div style={{ fontSize:9, color:"#64748b", lineHeight:1.5 }}>{desc}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    ),
+    emoji:"👤", title:"Mon profil",
     items:[
-      {icon:"📊",label:"Onglet Stats",text:"Tes statistiques détaillées : moyenne par volée, MPR (Marks Per Round), PPR, finishes réussis, séries en cours et meilleures performances."},
-      {icon:"🔥",label:"Dangerosité",text:"La dangerosité est un score entre 0 et 100% calculé à partir de ton DRIX, ton taux de victoire et ta régularité. Plus tu es dangereux, plus tes adversaires gagnent à te battre."},
-      {icon:"👥",label:"Onglet Amis",text:"Ajoute des amis pour les défier, voir leur activité dans le fil et comparer vos stats. Les demandes en attente apparaissent en haut."},
-      {icon:"🏅",label:"Onglet Badges",text:"Chaque badge correspond à un exploit (première victoire, série de 5 victoires, 100 duels joués…). Certains badges sont rares et difficiles à obtenir."},
-      {icon:"📜",label:"Onglet Historique",text:"Retrouve tous tes duels avec le résultat, l'adversaire, la date et l'évolution de ton DRIX. Filtre par mode de jeu ou par mois."},
-      {icon:"✏️",label:"Modifier ton profil",text:"Clique sur ✏️ Modifier pour mettre à jour ta pseudo, ta ville, ton bar affilié et ta photo. Ces infos sont visibles par tous les membres."},
+      {icon:"📊",label:"En haut",text:"Ton DRIX, ta catégorie, ton rang et ce qu'il te manque pour la catégorie suivante. Juste dessous : tes matchs, ton taux de victoire, ta moyenne par volée et ton meilleur finish."},
+      {icon:"🎯",label:"Mon jeu",text:"Ton point fort, ta priorité du moment et un entraînement qui va avec. « Voir mes statistiques » ouvre toutes tes courbes."},
+      {icon:"📜",label:"Historique",text:"Tous tes matchs, du plus récent au plus ancien, avec le score, l'adversaire et la variation de DRIX. Tes tournois entre potes y sont aussi."},
+      {icon:"🏅",label:"Badges",text:"Ton niveau d'expérience et tous les badges, acquis ou à débloquer. Chaque nouveau badge rapporte 100 XP."},
+      {icon:"👥",label:"Amis",text:"Tes amis et les demandes à accepter. Touche un ami pour ouvrir sa fiche."},
+      {icon:"📱",label:"Mon QR code",text:"Un joueur le scanne avec son téléphone et ouvre ta fiche. Il sert aussi à t'inscrire à un tournoi entre potes."},
+      {icon:"⚙️",label:"Réglages",text:"Ton bar, ton association, les vibrations, l'aide, la déconnexion et la suppression du compte."},
     ],
   },
 };
@@ -13842,6 +13796,13 @@ export default function App() {
       window.history.replaceState(null,"",window.location.pathname);
       return;
     }
+    // QR code ou lien d'un profil (#j=<identifiant public>)
+    const jid=idDeLien(hash);
+    if(jid){
+      setShowOnboarding(false); nav(pageJoueur(jid));
+      window.history.replaceState(null,"",window.location.pathname);
+      return;
+    }
     // Bouton « Partager » d'un bar : le lien est /bars/<slug>. Vercel sert l'appli à cette
     // adresse (vercel.json, « rewrites ») ; ici on ouvre la fiche du bar, puis on remet « / »
     // dans la barre d'adresse. Avant : page « NOT_FOUND » de Vercel pour l'ami qui cliquait.
@@ -13951,13 +13912,18 @@ export default function App() {
 
   const handleLogin=(j)=>{
     const destination = lireDestination();   // la page que le visiteur voulait ouvrir
-    oublierDestination();
+    oublierDestination(); oublierProfils();
     setJoueur(j); localStorage.setItem("dp_joueur",JSON.stringify(j));
     // Les écrans de connexion sortent de l'historique : « Retour » ne doit pas y ramener.
-    setHistory(h => { const n = h.filter(x => !pageConnexion(x)); return n.length ? n : ["home"]; });
+    // Ma propre fiche, ouverte en visiteur, devient mon espace.
+    setHistory(h => { const n = h.filter(x => !pageConnexion(x)).map(x => versMoi(x, j.id)); return n.length ? n : ["home"]; });
     // Une fiche (bar, club, tournoi) ne se rouvre que si l'on sait encore laquelle.
     const perdue = (destination === "bar" && !barSlug) || (destination === "asso" && !assoSlug) || (destination === "tournoi-detail" && !tournoiSlug);
-    nav(destination && !perdue ? destination : "home");
+    nav(destination && !perdue ? versMoi(destination, j.id) : "home");
+  };
+  const deconnecter=()=>{
+    oublierProfils();
+    setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); nav("home");
   };
   const handleProposal=async f=>{
     // Slug unique : suffixe -2/-3… si un bar partage déjà le même slug (évite l'écrasement par-slug)
@@ -14003,20 +13969,29 @@ export default function App() {
 
   // ── NAVIGATION ────────────────────────────────────────────────────────────────
   // nav() : revenir à la page d'où l'on vient dépile l'historique (voir refonte/historique.js)
-  const nav = (p) => {
+  // `neuf` : ouverture depuis le menu ou la barre du bas, l'écran repart de zéro. Sinon, revenir à
+  // la page d'avant la remet comme elle était (onglet, filtres, position).
+  const nav = (cible, neuf = false) => {
+    const p = versMoi(cible, joueurRef.current?.id), ici = pageRef.current, h = historyRef.current;
+    const revient = !neuf && h.length > 1 && h[h.length - 2] === p;
+    if (p !== ici) { quitterEcran(ici, window.scrollY); if (!revient) ouvrirEcran(p); }
     // La destination d'après connexion ne survit qu'aux écrans de connexion (et aux CGU qu'on y lit).
     if (!pageConnexion(p)) { if (p !== "mentions") oublierDestination(); }
     else if (!lireDestination() && pageRef.current !== "home" && pageRef.current !== "mentions") retenirDestination(pageRef.current);
     setHistory(h => empiler(h, p));
     setPage(p);
-    try { window.scrollTo(0, 0); } catch {}
+    replacer(p, revient);
   };
+  // Une publication ouverte depuis une notification se place toute seule : on n'y touche pas.
+  const replacer = (p, revient) => remettrePosition(revient && !p.startsWith("communaute-") ? positionDe(p) : 0);
   // Changer d'onglet dans « Choisis ton jeu » : « Retour » quitte l'écran, il ne remonte pas les onglets.
   const navOnglet = (p) => { setHistory(h => remplacer(h, p)); setPage(p); };
 
   // goBack() via refs pour éviter les closures périmées
   const historyRef = useRef(history);
   const pageRef    = useRef(page);
+  const joueurRef  = useRef(joueur);
+  useEffect(() => { joueurRef.current = joueur; }, [joueur]);
   useEffect(() => { historyRef.current = history; }, [history]);
   useEffect(() => { pageRef.current    = page;    }, [page]);
 
@@ -14029,20 +14004,30 @@ export default function App() {
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
   // Fin d'un jeu : on revient à l'écran qui l'a lancé (« Défis du jour » ou « Autres jeux »).
-  const quitterDefi = (p) => nav((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
+  const quitterDefi = (p) => sortirDuJeu((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
   const quitterArcade = (p) => nav(p === "jeux" ? "jeux-flechettes" : p);
+  // Un match ou un exercice lancé depuis un profil y revient, sur le même onglet.
+  const sortirDuJeu = (p) => {
+    const h = reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x) || x.startsWith("scoreur-online-new-"));
+    const profil = estPageProfil(h[h.length - 1]) && ["home", "defi", "mon-profil", "jeux", "jeux-sans", "jeux-flechettes"].includes(p);
+    if (!profil) { nav(p); return; }
+    ouvrirPage(h);
+  };
   const navSafe = (targetPage) => {
     if (isGamePage(pageRef.current)) { setPendingNav(targetPage); }
-    else { nav(targetPage); }
+    else { nav(targetPage, true); }
   };
-  useZoneSure(!isGamePage(page));
 
+  const ouvrirPage = (h) => { const p = h[h.length - 1]; setHistory(h); setPage(p); replacer(p, true); };
   const retour = () => {
-    const h = reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x));
     oublierDestination();
-    setHistory(h); setPage(h[h.length - 1]);
-    try { window.scrollTo(0, 0); } catch {}
+    ouvrirPage(reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x)));
   };
+  // Ma fiche publique ouverte avant de savoir qui je suis (lien partagé) : on passe à mon espace.
+  useEffect(() => {
+    if (!joueur?.id || versMoi(page, joueur.id) === page) return;
+    setHistory(h => h.map(x => versMoi(x, joueur.id))); setPage("mon-profil");
+  }, [page, joueur?.id]);
 
   // ── Auto-ouvre l'aide à la première visite de chaque page ────────────────────
   // Jamais sur l'accueil ni sur « Choisis ton jeu », jamais pour un visiteur devant une page de
@@ -14064,13 +14049,7 @@ export default function App() {
 
   // ── Clear badge count quand l'utilisateur arrive sur la page badges ───────────
   useEffect(() => {
-    if (page === "profil-badges" && joueur) {
-      try {
-        const total = getBadgesStored(joueur.id).size;
-        localStorage.setItem(`dp_badges_seen_${joueur.id}`, String(total));
-      } catch {}
-      setNewBadgesCount(0);
-    }
+    if (page === "profil-badges" && joueur) setNewBadgesCount(0);
   }, [page, joueur?.id]);
 
   // ── HANDLER POPSTATE — monté UNE SEULE FOIS, utilise les refs ─────────────────
@@ -14092,8 +14071,8 @@ export default function App() {
         const nh = reculer(h, isGamePage), vers = nh[nh.length - 1];
         if (!pageConnexion(vers) && vers !== "mentions" && p !== "mentions") oublierDestination();
         setHistory(nh);
-        setPage(nh[nh.length - 1]);
-        try { window.scrollTo(0, 0); } catch {}
+        setPage(vers);
+        remettrePosition(vers.startsWith("communaute-") ? 0 : positionDe(vers));
       }
       // Toujours réinjecter un état pour bloquer la sortie de l'appli
       window.history.pushState({ dp: true }, "");
@@ -14105,7 +14084,11 @@ export default function App() {
 
   // Écrans de la refonte : même gabarit, sans le pied de page (ses liens sont dans le menu).
   const ecranRefonte = page === "home" || !!ONGLETS_JEUX[page] || page === "jeux-flechettes" || page === "defis-jour";
+  // Les profils aussi, mais ils gardent l'en-tête complet : leur flèche de retour est dans la page.
+  const sansPied = ecranRefonte || estPageProfil(page);
+  useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
+  const profil = { bars, associations, setPage:nav, ouvrirBar:(s)=>{ setBarSlug(s); nav("bar"); }, ouvrirAsso:(s)=>{ setAssoSlug(s); nav("asso"); } };
   const compteurs = { defis:notifCount, amis:demandesAmisCount, messages:unreadMessages, badges:newBadgesCount, actu:actuCount };
 
   if(loading) return (
@@ -14345,8 +14328,7 @@ export default function App() {
         bars={bars} barsActifs={barsActifs} associations={associations} tournois={tournois}
         ouvrirBar={(slug)=>{ setBarSlug(slug); navSafe("bar"); }} ouvrirAsso={(slug)=>{ setAssoSlug(slug); navSafe("asso"); }}
         onAide={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}
-        onBadgesSeen={()=>{ try { localStorage.setItem(`dp_badges_seen_${joueur.id}`, String(getBadgesStored(joueur.id).size)); } catch { /* rien */ } setNewBadgesCount(0); }}
-        onDeconnexion={()=>{ setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); nav("home"); }}/>
+        onDeconnexion={deconnecter}/>
       {isOffline && (
         <div style={{
           position:"sticky", top:0, zIndex:1500,
@@ -14449,41 +14431,43 @@ export default function App() {
         {page==="tournoi-detail"   && <TournoiDetail slug={tournoiSlug} tournois={tournois} setTournois={setTournois} bars={bars} setPage={nav} setBarSlug={setBarSlug} joueur={joueur}/>}
         {page==="joueurs"          && <PageJoueurs joueur={joueur} setPage={nav} setJoueurId={setJoueurId}/>}
         {page==="drix"             && <PageDrix setPage={nav} setJoueurId={setJoueurId} bars={bars} associations={associations} joueur={joueur}/>}
-        {page.startsWith("profil-joueur-") && <FicheJoueur joueurId={page.replace("profil-joueur-","")} joueur={joueur} bars={bars} associations={associations} setPage={nav} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug}/>}
-        {page==="mon-profil"       && joueur && <MonProfil joueur={joueur} setJoueur={setJoueur} bars={bars} associations={associations} setPage={nav} setBarSlug={setBarSlug} setJoueurId={setJoueurId} demandesAmisCount={demandesAmisCount}/>}
-        {page==="profil-stats"     && joueur && <PageProfilStats joueur={joueur} setJoueur={setJoueur} bars={bars} associations={associations} setPage={nav}/>}
-        {page==="profil-amis"      && joueur && <PageProfilAmis joueur={joueur} setPage={nav}/>}
-        {page==="profil-badges"    && joueur && <PageProfilBadges joueur={joueur} setPage={nav}/>}
-        {page==="profil-historique" && joueur && <PageProfilHistorique joueur={joueur} setPage={nav}/>}
+        {idDePage(page) && versMoi(page, joueur?.id) === page && <FicheJoueur key={joueur?.id ?? "visiteur"} id={idDePage(page)} moi={joueur} {...profil} onRetour={retour}/>}
+        {page==="mon-profil"       && joueur && <MonProfil key={joueur.id} joueur={joueur} setJoueur={setJoueur} {...profil} demandes={demandesAmisCount} onBadgesVus={()=>setNewBadgesCount(0)}/>}
+        {page==="profil-stats"     && joueur && <PageStats joueur={joueur} setJoueur={setJoueur} setPage={nav}/>}
+        {page==="profil-amis"      && joueur && <PageAmis joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
+        {page==="profil-badges"    && joueur && <PageBadges joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
+        {page==="profil-historique" && joueur && <PageHistorique joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
+        {page==="modifier-profil"  && joueur && <ModifierProfil joueur={joueur} setJoueur={setJoueur} onRetour={retour}/>}
+        {page==="reglages"         && joueur && <Reglages joueur={joueur} setJoueur={setJoueur} bars={bars} associations={associations} setPage={nav} onRetour={retour} onDeconnexion={deconnecter}/>}
         {page==="connexion"        && <Connexion onLogin={handleLogin} setPage={nav} associations={associations}/>}
         {page==="inscription"      && <Connexion onLogin={handleLogin} setPage={nav} associations={associations} initMode="register"/>}
         {page==="scoreur"          && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
         {(page==="scoreur-501" || page==="scoreur-301") && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} modeInitial={page.slice(-3)}/>}
         {page==="scoreur-rejouer"  && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} configInitiale={lireDernierePartie(joueur?.id)}/>}
         {page==="scoreur-bot"      && joueur && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} botStart/>}
-        {page.startsWith("scoreur-bot-") && joueur && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} botStart initBotAmiId={page.replace("scoreur-bot-","")}/>}
+        {page.startsWith("scoreur-bot-") && joueur && <Scoreur setPage={sortirDuJeu} joueur={joueur} setJoueur={setJoueur} botStart initBotAmiId={page.replace("scoreur-bot-","")}/>}
         {page.startsWith("scoreur-online-new-") && joueur && <ScoreurOnline mode="create" adversaireId={page.replace("scoreur-online-new-","")} joueur={joueur} setPage={nav}/>}
-        {page.startsWith("scoreur-online-play-") && joueur && <ScoreurOnline mode="play" duelId={page.replace("scoreur-online-play-","")} joueur={joueur} setPage={nav}/>}
+        {page.startsWith("scoreur-online-play-") && joueur && <ScoreurOnline mode="play" duelId={page.replace("scoreur-online-play-","")} joueur={joueur} setPage={sortirDuJeu}/>}
         {page==="scoreur-libre"    && <ScoreurLibre setPage={nav}/>}
         {ONGLETS_JEUX[page]        && <ChoisirJeu page={page} onOnglet={navOnglet} joueur={joueur} aller={nav} lire={sb}/>}
         {page==="jeux-flechettes"       && <AutresJeux aller={nav} onAide={()=>setHelpOpen(true)}/>}
         {page==="defis-jour"            && <DefisDuJour joueur={joueur} aller={nav} lire={sb}/>}
-        {page==="cricket-config"        && <ConfigCricket joueur={joueur} setPage={nav}/>}
+        {page==="cricket-config"        && <ConfigCricket joueur={joueur} setPage={sortirDuJeu}/>}
         {page==="cricket-rejouer"       && <ConfigCricket joueur={joueur} setPage={nav} configInitiale={lireDernierePartie(joueur?.id)?.config}/>}
         {page==="jeux-capital"          && <JeuCapital setPage={nav} joueur={joueur}/>}
         {page==="capital-rejouer"       && <JeuCapital setPage={nav} joueur={joueur} nomsInitiaux={lireDernierePartie(joueur?.id)?.noms}/>}
         {page==="touche-coule"          && <ToucheCoule setPage={nav} joueur={joueur}/>}
-        {page==="double-down"           && <DoubleDown setPage={nav} joueur={joueur}/>}
+        {page==="double-down"           && <DoubleDown setPage={sortirDuJeu} joueur={joueur}/>}
         {page==="arcade"                && <Arcade setPage={quitterArcade} joueur={joueur}/>}
         {page==="entrainement-finish"   && <EntrainementFinish setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
         {page==="chrono-finish"         && <ChronoFinish setPage={quitterDefi} joueur={joueur}/>}
         {page==="chrono-scoreur"        && <ChronoScoreur setPage={quitterDefi} joueur={joueur}/>}
-        {page==="horloge-double"        && <HorlogeDouble setPage={nav} joueur={joueur}/>}
+        {page==="horloge-double"        && <HorlogeDouble setPage={sortirDuJeu} joueur={joueur}/>}
         {page==="rush-mode"             && <RushMode setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
         {page==="tournois-potes"   && <TournoiPotesPage joueur={joueur} setPage={nav}/>}
         {page.startsWith("tournoi-potes-") && <TournoiPotesDetail tournoiId={page.replace("tournoi-potes-","")} joueurConnecte={joueur} setPage={nav}/>}
         {/* Revoir un tournoi déjà joué depuis son profil (lecture seule, aucun bouton de modif) */}
-        {page.startsWith("tournoi-revoir-") && <TournoiRevoir tournoiId={page.replace("tournoi-revoir-","")} joueurConnecte={joueur} setPage={nav}/>}
+        {page.startsWith("tournoi-revoir-") && <TournoiRevoir tournoiId={page.replace("tournoi-revoir-","")} joueurConnecte={joueur} setPage={nav} onRetour={retour}/>}
         {page.startsWith("tournoi-live-") && <TournoiLiveView tournoiId={page.replace("tournoi-live-","")} joueur={joueur} setPage={nav}/>}
         {page.startsWith("scoreur-potes-") && <ScoreurPotesWrapper matchId={page.replace("scoreur-potes-","")} joueurConnecte={joueur} setPage={nav}/>}
         {page==="messagerie"       && <MessagesPage joueur={joueur} setPage={nav}/>}
@@ -14504,7 +14488,7 @@ export default function App() {
           }
           return <MessagesPage joueur={joueur} setPage={nav} targetId={tid} targetPseudo={tpseudo}/>;
         })()}
-        {page.startsWith("scoreur-duel-") && joueur && <ScoreurDuel duelId={page.replace("scoreur-duel-","")} joueur={joueur} setPage={nav}/>}
+        {page.startsWith("scoreur-duel-") && joueur && <ScoreurDuel duelId={page.replace("scoreur-duel-","")} joueur={joueur} setPage={sortirDuJeu}/>}
         {page==="scoreur-doublette"     && joueur && <ScoreurDoublette joueur={joueur} setPage={nav}/>}
         {page==="apropos"          && <APropos bars={bars} setPage={nav}/>}
         {page==="proposer"         && <Proposer bars={bars} onSubmit={handleProposal} setPage={nav} setBarSlug={setBarSlug}/>}
@@ -14517,7 +14501,7 @@ export default function App() {
         {page==="admin"            && (isAdmin?<Admin joueur={joueur} bars={bars} setBars={setBars} associations={associations} setAssociations={setAssociations} tournois={tournois} setTournois={setTournois} setPage={nav} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug} setTournoiSlug={setTournoiSlug} onLogout={()=>{try{sessionStorage.removeItem("dp_admin_pw");}catch(e){/*ignore*/}setIsAdmin(false);nav("home");}}/>:<AdminLogin onLogin={()=>{setIsAdmin(true);nav("admin");}}/>)}
         </ErrorBoundary>
       </main>
-      {!ecranRefonte && <Footer setPage={nav} onOpenHelp={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}/>}
+      {!sansPied && <Footer setPage={nav} onOpenHelp={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}/>}
 
       {/* ── Bouton flottant : reprendre le tournoi en cours ── */}
       {activeTournoi && !isGamePage(page) && page !== "tournoi-potes-"+activeTournoi.id && page !== "tournoi-live-"+activeTournoi.id && (
