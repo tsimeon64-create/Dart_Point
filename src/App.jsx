@@ -14377,7 +14377,7 @@ export default function App() {
             };
             const c = colors[t.type] || colors.info;
             return (
-              <div key={t.id} style={{
+              <div key={t.id} role={t.type === "error" ? "alert" : "status"} style={{
                 background: c.bg,
                 border: `1px solid ${c.border}88`,
                 borderRadius: 12,
@@ -14387,7 +14387,7 @@ export default function App() {
                 fontWeight: 600,
                 boxShadow: `0 4px 20px ${c.border}44`,
                 display: "flex", alignItems: "center", gap: 10,
-                pointerEvents: "auto",
+                // Aucun bouton dedans : il laisse passer les appuis, sinon il bloquait 3 s les boutons du haut.
                 minWidth: 240, maxWidth: 400,
                 animation: "toastIn .3s cubic-bezier(.4,1.4,.6,1) both",
               }}>

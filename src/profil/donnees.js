@@ -85,8 +85,13 @@ export const preparer = (base, maintenant = Date.now()) => {
   };
 };
 
-// Ligue, département et date de naissance sont lus à part (voir JOUEUR_COLS dans AppJoueurs.jsx).
-export const lireCarto = (id) => sbJ(`joueurs?id=eq.${id}&select=ligue,departement,date_naissance`).then((r) => r?.[0] || {});
+// Ligue et département sont lus à part (voir JOUEUR_COLS dans AppJoueurs.jsx).
+// ⚠️ Ne JAMAIS lire date_naissance ici : la base ne donne que l'âge (fonction age_joueur, fichier
+// naissance_1_age.sql). Si elle ne répond pas, la fiche retombe sur l'âge déclaré (joueurs.age).
+export const lireCarto = async (id) => {
+  const [r, a] = await Promise.all([sbJ(`joueurs?id=eq.${id}&select=ligue,departement`), sbJ(`rpc/age_joueur?p_id=${id}`).catch(() => null)]);
+  return { ...(r?.[0] || {}), age: a?.[0]?.age ?? null, dateConnue: !!a?.[0]?.date_connue };
+};
 export const lireSorties = (id) => sbJ(`joueurs?id=eq.${id}&select=finishs_doubles`).then((r) => r?.[0]?.finishs_doubles || {});
 
 // ── Rang : la place parmi tous les inscrits, comme « Mon rang » du Classement ──
