@@ -3,14 +3,14 @@
 
 export const C = {
   // Fonds
-  bg:           "#0f0f0f",
-  bgCard:       "#1a1a1a",
-  bgElevated:   "#111111",
-  bgNav:        "#08080d",
+  bg:           "#0B0B0F",
+  bgCard:       "#17171F",
+  bgElevated:   "#111116",
+  bgNav:        "#0B0B0F",
   // Rétrocompat (anciens noms)
-  card:         "#1a1a1a",
+  card:         "#17171F",
   // Bordures
-  border:       "#2a2a2a",
+  border:       "#34343E",
   borderNav:    "#1a1a26",
   // Accent orange
   accent:       "#f97316",
@@ -19,8 +19,8 @@ export const C = {
   accentTint:   "#f9731614",
   accentBorder: "#f9731630",
   // Texte
-  text:         "#f1f5f9",
-  muted:        "#94a3b8",
+  text:         "#FFF3D9",
+  muted:        "#C9C6C1",
   textNav:      "#c8ccd4",
   textLabel:    "#3d4758",
   // Sémantique

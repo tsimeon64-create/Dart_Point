@@ -6,6 +6,7 @@ import { rankGroup, rankGroupDetaille, phraseDepartage, egalitesADepartager } fr
 import { optimizePoolMatchOrder } from "./tournoiConfig";
 import { TournoiSetupWizard } from "./TournoiSetupWizard";
 import { confirmer, alerter } from "./uiConfirm.jsx";
+import { demanderConnexion } from "./refonte/destination";
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
@@ -2982,6 +2983,7 @@ export const TournoiPotesPage=({joueur,setPage})=>{
   return(
     <div style={{maxWidth:700,margin:"0 auto",padding:"24px 16px"}}>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      <button onClick={()=>setPage("jeux")} style={{background:"none",border:"none",color:CT.muted,cursor:"pointer",fontSize:14,fontWeight:600,padding:"0 6px",minHeight:44,marginBottom:4,touchAction:"manipulation"}}>← Retour</button>
       <div style={{marginBottom:20}}>
         <h1 style={{fontWeight:800,fontSize:24,marginBottom:6}}><EmoText s="🍺 Tournoi entre potes" size={22} gap={8}/></h1>
         <p style={{color:CT.muted,fontSize:14}}>Mode local et convivial — sans impact sur les stats DRIX</p>
@@ -2999,7 +3001,7 @@ export const TournoiPotesPage=({joueur,setPage})=>{
       {/* VUE LISTE */}
       {vue==="liste"&&(
         <div>
-          {!joueur&&<Card><p style={{color:CT.muted,fontSize:14,textAlign:"center"}}>Connecte-toi pour voir tes tournois.</p></Card>}
+          {!joueur&&<Card><p style={{color:CT.muted,fontSize:14,textAlign:"center"}}>Connecte-toi pour voir tes tournois.</p><Btn onClick={()=>demanderConnexion("tournois-potes")} style={{width:"100%",marginTop:14,minHeight:44}}>Se connecter</Btn></Card>}
           {joueur&&loading&&<Spinner/>}
           {joueur&&!loading&&(
             <>
@@ -3032,6 +3034,7 @@ export const TournoiPotesPage=({joueur,setPage})=>{
       {vue==="creer"&&(
         <Card>
           {!joueur&&<p style={{color:CT.muted,fontSize:14,textAlign:"center",marginBottom:12}}>Connecte-toi pour créer un tournoi.</p>}
+          {!joueur&&<Btn onClick={()=>demanderConnexion("tournois-potes")} style={{width:"100%",minHeight:44}}>Se connecter</Btn>}
           {joueur&&(
             <div style={{display:"flex",flexDirection:"column",gap:14}}>
               <div>

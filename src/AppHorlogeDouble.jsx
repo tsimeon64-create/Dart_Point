@@ -121,7 +121,7 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
   // ── Rendu ────────────────────────────────────────────────────────────────────
   const wrap = (children) => (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: "24px 16px", paddingBottom: 80 }}>
-      <button onClick={() => setPage("jeux-sans")}
+      <button onClick={() => setPage("jeux-flechettes")}
         style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", marginBottom:16, fontSize:13, display:"flex", alignItems:"center", gap:6, padding:0 }}>
         <ArrowLeft size={16}/> Retour
       </button>
@@ -392,7 +392,7 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
             style={{ flex:2, background:"linear-gradient(135deg,#a78bfa,#7c3aed)", border:"none", color:"#fff", borderRadius:14, padding:"16px", fontSize:15, fontWeight:800, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
             <RotateCcw size={16}/> Rejouer
           </button>
-          <button onClick={() => setPage("jeux-sans")}
+          <button onClick={() => setPage("jeux-flechettes")}
             style={{ flex:1, background:"#1a1a1a", border:`1px solid ${C.border}`, color:C.muted, borderRadius:14, padding:"16px", fontSize:14, fontWeight:700, cursor:"pointer" }}>
             Quitter
           </button>

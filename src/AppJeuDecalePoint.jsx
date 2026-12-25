@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { EmoIcon, EmoText } from "./icons";
 import { FriendNameInput } from "./FriendPicker";
 import { BoutonPartagerComptoir } from "./partageComptoir";
+import { retenirCapital } from "./refonte/dernierePartie";
 
 const C = {
   bg:"#0f0f0f", card:"#1a1a1a", border:"#2a2a2a",
@@ -50,11 +51,12 @@ function calculerTotaux(scores, nbJoueurs) {
 }
 
 // ── SETUP ─────────────────────────────────────────────────────────────────────
-function Setup({ onStart, joueur }) {
+function Setup({ onStart, joueur, onRetour }) {
   const [joueurs, setJoueurs] = useState(() => [joueur?.pseudo || "", ""]);
   const valid = joueurs.every(j => j.trim().length > 0);
   return (
-    <div style={{ maxWidth:480, margin:"0 auto", padding:"40px 20px" }}>
+    <div style={{ maxWidth:480, margin:"0 auto", padding:"16px 20px 40px" }}>
+      <button onClick={onRetour} style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:10, color:C.text, cursor:"pointer", fontSize:14, fontWeight:700, padding:"0 14px", minHeight:44, marginBottom:14 }}>← Retour</button>
       <div style={{ textAlign:"center", marginBottom:32 }}>
         <div style={{ marginBottom:8, display:"flex", justifyContent:"center" }}><EmoIcon e="🎯" size={48} color={C.accent}/></div>
         <h1 style={{ fontWeight:800, fontSize:26, color:C.accent }}>Le Capital</h1>
@@ -442,9 +444,10 @@ function Capital({ joueurs, onFin, joueur = null }) {
 }
 
 // ── EXPORT ────────────────────────────────────────────────────────────────────
-export function JeuCapital({ setPage, joueur }) {
-  const [phase, setPhase] = useState("setup");
-  const [joueurs, setJoueurs] = useState([]);
-  if (phase === "setup") return <Setup onStart={j => { setJoueurs(j); setPhase("jeu"); }} joueur={joueur}/>;
+// `nomsInitiaux` : joueurs de la dernière partie (« Rejouer ») → la partie démarre, scores à zéro.
+export function JeuCapital({ setPage, joueur, nomsInitiaux = null }) {
+  const [phase, setPhase] = useState(nomsInitiaux ? "jeu" : "setup");
+  const [joueurs, setJoueurs] = useState(nomsInitiaux || []);
+  if (phase === "setup") return <Setup onStart={j => { retenirCapital(j, joueur?.id); setJoueurs(j); setPhase("jeu"); }} joueur={joueur} onRetour={() => setPage?.("jeux")}/>;
   return <Capital joueurs={joueurs} joueur={joueur} onFin={() => setPhase("setup")}/>;
 }

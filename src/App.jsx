@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback, Component } from "react";
 import { createPortal } from "react-dom";
 import { C, Z } from "./theme";
-import { Megaphone, Trash2, Menu, X, Settings, User, Mail, LogOut, Search, Trophy, ArrowLeft, Bell, Users, RefreshCw, Swords, TrendingUp, TrendingDown, Medal, Check, AlertCircle, ThumbsUp, MessageCircle, MapPin, Flame, Zap, Target, Clock, ChevronRight, ChevronDown, Map, List, Phone, Share2, Eye, Info, Calendar, Home as HomeIcon, Lock, ExternalLink, Crown, Gem, Pencil, Navigation, Camera, Link2, Building2, Skull, Gamepad2, HelpCircle, Brain, Timer, Bot } from "lucide-react";
+import { Megaphone, Trash2, X, User, Mail, Search, Trophy, ArrowLeft, Bell, Users, RefreshCw, Swords, TrendingUp, TrendingDown, Medal, Check, AlertCircle, ThumbsUp, MessageCircle, MapPin, Flame, Zap, Target, Clock, ChevronRight, ChevronDown, Map, List, Phone, Share2, Eye, Info, Calendar, Home as HomeIcon, Lock, ExternalLink, Crown, Gem, Pencil, Navigation, Camera, Link2, Building2, Skull, HelpCircle, Bot } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { ConfirmHost, confirmer, alerter } from "./uiConfirm.jsx";
 import {
@@ -10,10 +10,10 @@ import {
   PresenceSection, MembresBarSection,
   PageDrix, DrixBadge, HistoriqueDrix,
   AmiSection,
-  appliquerDrixDuel, getDrixTitre, getDrixProgression, calculerDrix, finaliserDuel,
+  appliquerDrixDuel, getDrixTitre, calculerDrix, finaliserDuel,
   dbJoueurs, todayStr, hashPwd, callAuth,
   ALL_BADGES, computeBadgeValues, getBadgesStored, storeBadgesSet,
-  NiveauBulle, tournoisGagnes, numeroSaison, extremesDrix,
+  tournoisGagnes, numeroSaison, extremesDrix,
 } from "./AppJoueurs";
 import { Scoreur } from "./AppJeux";
 import { useRaccourcis } from "./raccourcisScores";
@@ -26,7 +26,7 @@ import { ConfigCricket } from "./AppCricket";
 import { JeuCapital } from "./AppJeuDecalePoint";
 import { ToucheCoule } from "./AppToucheCoule";
 import { DoubleDown } from "./AppDoubleDown";
-import { Arcade, JEU } from "./AppArcade";
+import { Arcade } from "./AppArcade";
 import { ConfettiBurst } from "./DPLottie";
 import confettiData from "./lottie/confetti.json";
 import { TournoiPotesPage, TournoiPotesDetail, ScoreurPotesWrapper, TournoiRevoir } from "./AppTournoiPotes";
@@ -36,6 +36,14 @@ import { ChronoScoreur, checkYesterdayScoreurReward } from "./AppChronoScoreur";
 import { RushMode } from "./AppRushMode";
 import { HorlogeDouble } from "./AppHorlogeDouble";
 import { MessagesPage, dbM, BoutonMessage } from "./AppMessages";
+import { Accueil } from "./refonte/Accueil";
+import { AutresJeux, ChoisirJeu, DefisDuJour, ONGLETS_JEUX } from "./refonte/ChoisirJeu";
+import { BarreBas, EnTete, useZoneSure } from "./refonte/Navigation";
+import { PorteConnexion } from "./refonte/PorteConnexion";
+import { demanderConnexion, lireDestination, oublierDestination, pageConnexion, pageReservee, retenirDestination } from "./refonte/destination";
+import { empiler, reculer, remplacer } from "./refonte/historique";
+import { lireDernierePartie } from "./refonte/dernierePartie";
+import "./refonte/refonte.css";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
 const isFinishableScore = (s) => s >= 2 && s <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(s);
@@ -523,7 +531,7 @@ function LeafletMap({ bars=[], associations=[], tournois=[], onBarClick, onAssoC
   return (
     <div style={{ position:"relative", height, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
       {!ready && <div style={{ position:"absolute",inset:0,background:"#1a1f2e",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:10,zIndex:10 }}><EmoIcon e="🗺️" size={36} color={C.muted}/><span style={{ color:C.muted,fontSize:14 }}>Chargement de la carte…</span></div>}
-      <div ref={divRef} style={{ width:"100%", height:"100%" }} />
+      <div ref={divRef} style={{ width:"100%", height:"100%", isolation:"isolate" }} />
     </div>
   );
 }
@@ -533,7 +541,7 @@ const Badge = ({ children, color=C.accent }) => <span style={{ background:color+
 
 const Btn = ({ children, onClick, variant="primary", style={}, disabled=false }) => {
   const variants = {
-    primary:{ background:C.accent, color:"#fff", border:"none" },
+    primary:{ background:C.accent, color:"#0B0B0F", WebkitTextFillColor:"#0B0B0F", border:"none" },
     ghost:{ background:"transparent", color:C.accent, border:`1px solid ${C.accent}` },
     dark:{ background:C.card, color:C.text, border:`1px solid ${C.border}` },
     danger:{ background:"#7f1d1d", color:C.red, border:`1px solid ${C.red}44` },
@@ -541,7 +549,7 @@ const Btn = ({ children, onClick, variant="primary", style={}, disabled=false })
     yellow:{ background:"#78350f", color:C.yellow, border:`1px solid ${C.yellow}44` },
   };
   const variantStyle = variants[variant];
-  const disabledStyle = disabled ? { background:"#2a2a2a", color:"#64748b", border:"1px solid #333", opacity:.6 } : {};
+  const disabledStyle = disabled ? { background:"#2a2a33", color:"#B9B6B1", WebkitTextFillColor:"#B9B6B1", border:"1px solid #3d3d48" } : {};
   return <button onClick={disabled?undefined:onClick} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",minHeight:40,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,...variantStyle,...disabledStyle,...style }}>{typeof children==="string"?<EmoText s={children}/>:children}</button>;
 };
 
@@ -570,535 +578,6 @@ const Field = ({ label, value, onChange, placeholder, type="text", as="input", o
 };
 
 const Spinner = () => <div style={{ display:"flex",alignItems:"center",justifyContent:"center",padding:40 }}><div style={{ width:32,height:32,border:`3px solid ${C.border}`,borderTop:`3px solid ${C.accent}`,borderRadius:"50%",animation:"spin 0.8s linear infinite" }}/></div>;
-
-// ── NAV ───────────────────────────────────────────────────────────────────────
-const Nav = ({ page, setPage, isAdmin, joueur, setJoueur, defisCount, demandesAmisCount=0, unreadMessages=0, newBadgesCount=0, actuCount=0, onBadgesSeen, onBack, canGoBack, bars=[], barsActifs=[], associations=[], tournois=[], setBarSlug, setAssoSlug }) => {
-  const [open, setOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [liveStats, setLiveStats] = useState({ joueursConnectes:0, matchsLive:0 });
-  const [joueurStats, setJoueurStats] = useState(null);
-  const [recentActivity, setRecentActivity] = useState([]);
-  const [chronoRecord, setChronoRecord] = useState(null);
-
-  // Fetch live on mount (for ticker)
-  useEffect(() => {
-    const today = new Date().toISOString().slice(0,10);
-    const fetchLive = () => Promise.all([
-      sb(`presences?date_jour=eq.${today}&select=joueur_id`).catch(()=>[]),
-      sb(`duels?statut=eq.accepte&select=id&limit=50`).catch(()=>[]),
-      sb(`chrono_finish_scores?date_jour=eq.${today}&order=temps_ms.asc&limit=1&select=joueur_pseudo,temps_ms`).catch(()=>[]),
-    ]).then(([pres, duels, chrono]) => {
-      setLiveStats({ joueursConnectes: new Set((pres||[]).map(p=>p.joueur_id)).size, matchsLive: duels?.length||0 });
-      setChronoRecord(chrono?.[0] || null);
-    }).catch(()=>{});
-    fetchLive();
-    const iv = setInterval(fetchLive, 60000);
-    return () => clearInterval(iv);
-  }, []);
-
-  // Fetch recent activity when menu opens
-  useEffect(() => {
-    if (!open) return;
-    sb(`duels?statut=eq.termine&order=date.desc&limit=8&select=gagnant_pseudo,challenger_pseudo,score_challenger,score_defie,date`).then(r => setRecentActivity(r||[])).catch(()=>{});
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || !joueur) return;
-    // « stats_joueurs » (la table « stats » n'existe pas : la ligne V / D / % WR ne s'affichait jamais)
-    sb(`stats_joueurs?joueur_id=eq.${joueur.id}&select=victoires,defaites,parties&order=id.asc&limit=1`).then(r => setJoueurStats(r?.[0]||null)).catch(()=>{});
-  }, [open, joueur?.id]);
-
-  // Close profile dropdown on outside click
-  useEffect(() => {
-    if (!profileOpen) return;
-    const h = (e) => { if (!e.target.closest("[data-pdrop]")) setProfileOpen(false); };
-    document.addEventListener("mousedown", h); document.addEventListener("touchstart", h);
-    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("touchstart", h); };
-  }, [profileOpen]);
-
-  const go = (p) => { setPage(p); setOpen(false); setProfileOpen(false); };
-
-  const drix = joueur?.drix || 1000;
-  const { titre: drixTitre, emoji: drixEmoji, color: drixColor } = getDrixTitre(drix);
-  const { pct: drixPct, prochain: drixProchain } = getDrixProgression(drix);
-  const wr = joueurStats && joueurStats.parties > 0 ? Math.round((joueurStats.victoires / joueurStats.parties) * 100) : null;
-  const tournoisDuJour = useMemo(() => {
-    const today = new Date().toISOString().slice(0,10);
-    return tournois.filter(t => t.date && String(t.date).startsWith(today)).length;
-  }, [tournois]);
-
-  // Status dynamique
-  const gamePagesNav = ["jeux-capital","scoreur","scoreur-doublette","cricket-config","rush-mode"];
-  const isInGame = gamePagesNav.includes(page) || page.startsWith("scoreur-duel-") || page.startsWith("scoreur-potes-");
-  const playerStatus = isInGame
-    ? { dot:"🎯", label:"En partie", color:"#f97316" }
-    : { dot:"●", label:"En ligne", color:"#4ade80" };
-
-  // Ticker items
-  const fmtTickerMs = (ms) => {
-    const t=Math.floor(ms/100); const d=t%10; const s=Math.floor(t/10)%60; const m=Math.floor(t/600);
-    return m>0?`${m}:${String(s).padStart(2,"0")}.${d}s`:`${s}.${d}s`;
-  };
-  const tickerItems = [
-    liveStats.matchsLive > 0 ? `🔥 ${liveStats.matchsLive} matchs live` : null,
-    liveStats.joueursConnectes > 0 ? `👥 ${liveStats.joueursConnectes} joueur${liveStats.joueursConnectes > 1 ? "s" : ""} aujourd'hui` : null,
-    barsActifs.length > 0 ? `🍺 ${barsActifs.length} bars actifs ce soir` : null,
-    tournoisDuJour > 0 ? `🏆 ${tournoisDuJour} tournoi${tournoisDuJour>1?"s":""} aujourd'hui` : null,
-    chronoRecord ? `⏱ Finish Speedrun — 🥇 ${chronoRecord.joueur_pseudo}  ${fmtTickerMs(chronoRecord.temps_ms)}` : null,
-    `🎯 ${bars.length} bars répertoriés`,
-    `🫂 ${associations.length} associations`,
-  ].filter(Boolean).join("   ·   ");
-
-  // Sub-components
-  const SecTitle = ({ children }) => (
-    <div style={{ fontSize:10, fontWeight:700, color:"#3d4758", textTransform:"uppercase", letterSpacing:1.8, marginBottom:6, paddingLeft:4, paddingTop:4, display:"flex", alignItems:"center", gap:6 }}>
-      {typeof children === "string" ? <EmoText s={children} size={12} color="#3d4758" gap={6}/> : children}
-    </div>
-  );
-  const MenuItem = ({ icon, label, target, badge, badgeColor="#ef4444", liveLabel, liveColor="#4ade80", glow=false, accent=false, danger=false }) => {
-    const isAct = page === target;
-    const baseStyle = {
-      display:"flex", alignItems:"center", gap:10,
-      width:"100%", padding:"10px 12px",
-      background: accent ? "linear-gradient(135deg,#f9731614,#1a0a0022)" : isAct ? "#f9731618" : "transparent",
-      border: `1px solid ${accent ? "#f9731630" : isAct ? "#f9731640" : "transparent"}`,
-      borderRadius:11, cursor:"pointer",
-      color: danger ? "#f87171" : isAct || accent ? "#f97316" : "#c8ccd4",
-      fontSize:14, fontWeight: isAct || accent ? 700 : 500,
-      transition:"all .18s", textAlign:"left", touchAction:"manipulation",
-      boxShadow: (glow && (isAct || accent)) ? "0 0 18px #f9731625" : "none",
-    };
-    return (
-      <button style={baseStyle} onClick={() => go(target)}
-        onMouseEnter={e=>{e.currentTarget.style.background=accent?"linear-gradient(135deg,#f9731624,#1a0a0044)":"#ffffff0a";e.currentTarget.style.borderColor=accent?"#f9731650":"#ffffff14";}}
-        onMouseLeave={e=>{e.currentTarget.style.background=baseStyle.background;e.currentTarget.style.borderColor=baseStyle.border.replace("1px solid ","");}}>
-        <span style={{ width:26, display:"flex", justifyContent:"center", flexShrink:0 }}><EmoIcon e={icon} size={18} color={danger ? "#f87171" : (isAct || accent ? "#f97316" : "#c8ccd4")}/></span>
-        <span style={{ flex:1 }}>{label}</span>
-        {liveLabel && (
-          <span style={{ fontSize:10, fontWeight:700, color:liveColor, background:liveColor+"15", border:`1px solid ${liveColor}30`, borderRadius:20, padding:"1px 8px", flexShrink:0 }}>{liveLabel}</span>
-        )}
-        {badge != null && badge > 0 && (
-          <span style={{ background:badgeColor, color:"#fff", borderRadius:99, minWidth:18, height:18, display:"inline-flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:800, padding:"0 3px", flexShrink:0 }}>{badge > 9 ? "9+" : badge}</span>
-        )}
-      </button>
-    );
-  };
-
-  return (
-    <>
-      <style>{`
-        @keyframes nav-pulse   { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.35)} }
-        @keyframes nav-fade    { from{opacity:0} to{opacity:1} }
-        @keyframes dp-glow     { 0%,100%{box-shadow:0 0 12px #f9731625,0 2px 20px #f9731615} 50%{box-shadow:0 0 28px #f9731650,0 0 56px #f9731622} }
-        @keyframes dp-breathe  { 0%,100%{filter:drop-shadow(0 0 6px rgba(249,115,22,.3))} 50%{filter:drop-shadow(0 0 18px rgba(249,115,22,.65))} }
-        @keyframes dp-ticker   { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
-        @keyframes dp-msg-glow { 0%,100%{box-shadow:0 0 0 #7c3aed00} 50%{box-shadow:0 0 14px #7c3aed88,0 0 28px #f9731633} }
-        @keyframes dp-pdrop-in { from{opacity:0;transform:translateY(-8px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
-        .dp-menu-scroll::-webkit-scrollbar{width:3px}
-        .dp-menu-scroll::-webkit-scrollbar-thumb{background:#2a2a35;border-radius:3px}
-        .dp-topbtn:active{transform:scale(.94)}
-        @media (prefers-reduced-motion: reduce){ *,*::before,*::after{ animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important; scroll-behavior:auto!important } }
-      `}</style>
-
-      {/* ═══ TOP BAR ══════════════════════════════════════════════════ */}
-      <nav style={{ background:"rgba(8,8,13,0.97)", borderBottom:"1px solid #1a1a26", position:"sticky", top:0, zIndex:200, backdropFilter:"blur(20px)", WebkitBackdropFilter:"blur(20px)" }}>
-
-        {/* ── Barre principale ─────────────────────────────────────── */}
-        <div style={{ maxWidth:1100, margin:"0 auto", padding:"0 10px", position:"relative", display:"flex", alignItems:"center", height:56, gap:4 }}>
-
-          {/* GAUCHE — Hamburger */}
-          <div style={{ flex:1, display:"flex", alignItems:"center", gap:5 }}>
-            {/* Hamburger */}
-            <button className="dp-topbtn" onClick={()=>setOpen(o=>!o)}
-              style={{ background: open ? "#f9731620" : "#0f0f18", border:`1px solid ${open?"#f9731660":"#1e1e2e"}`, color: open ? "#f97316" : "#94a3b8", cursor:"pointer", padding:"7px 11px", borderRadius:10, transition:"all .22s", touchAction:"manipulation", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
-                boxShadow: open ? "0 0 18px #f9731430" : "none" }}
-              onMouseEnter={e=>{e.currentTarget.style.borderColor="#f9731660";e.currentTarget.style.color="#f97316";e.currentTarget.style.boxShadow="0 0 14px #f9731428";}}
-              onMouseLeave={e=>{e.currentTarget.style.borderColor=open?"#f9731660":"#1e1e2e";e.currentTarget.style.color=open?"#f97316":"#94a3b8";e.currentTarget.style.boxShadow=open?"0 0 18px #f9731430":"none";}}>
-              <span style={{ display:"inline-block", transition:"transform .3s cubic-bezier(.4,0,.2,1)", transform:open?"rotate(90deg)":"none", lineHeight:1, display:"flex" }}>
-                {open ? <X size={18}/> : <Menu size={18}/>}
-              </span>
-            </button>
-            {/* Logo — À GAUCHE, juste après le hamburger (il était centré en absolu avant).
-                Plus de position:absolute : il prend sa place dans la rangée, donc il ne peut plus
-                passer SOUS les boutons de droite sur un écran étroit. */}
-            <div onClick={()=>go("home")} style={{ cursor:"pointer", flexShrink:1, minWidth:0, display:"flex", alignItems:"center" }}>
-              <img src="/logo dart point/logo bandeau.png" alt="DartPoint"
-                style={{ height:40, maxWidth:"100%", objectFit:"contain", display:"block",
-                  animation:"dp-breathe 4s ease-in-out infinite", transition:"height .25s" }}/>
-            </div>
-            {/* Admin */}
-            {isAdmin && (
-              <button className="dp-topbtn" onClick={()=>go("admin")}
-                style={{ background:"#120d00", color:C.yellow, border:"1px solid #78350f55", cursor:"pointer", padding:"6px 8px", borderRadius:9, fontWeight:700, touchAction:"manipulation", transition:"all .2s", display:"flex", alignItems:"center", justifyContent:"center" }}
-                onMouseEnter={e=>{e.currentTarget.style.borderColor="#f59e0b88";e.currentTarget.style.boxShadow="0 0 12px #f59e0b33";}}
-                onMouseLeave={e=>{e.currentTarget.style.borderColor="#78350f55";e.currentTarget.style.boxShadow="none";}}>
-                <Settings size={16}/>
-              </button>
-            )}
-          </div>
-
-
-          {/* DROITE — Profil */}
-          <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"flex-end", gap:5 }}>
-
-
-            {/* Messages + Actualité — les deux raccourcis de la barre du haut, à gauche de la
-                photo de profil. Fond ORANGE plein et icône BLANCHE : sur un bandeau presque noir,
-                l'ancien fond #0f0f18 avec une icône grise se voyait à peine.
-                Les compteurs viennent du sondage de fond (unreadMessages, actuCount), les mêmes
-                que ceux du menu — pas de deuxième requête. La pastille est ROUGE : une pastille
-                orange sur un bouton orange serait invisible. */}
-            {joueur && [
-              { cle:"messagerie", icone:<Mail size={17} color="#fff"/>, page:"messagerie", n:unreadMessages,
-                titre:"Messages", aria: unreadMessages>0 ? `Messages, ${unreadMessages} non lu${unreadMessages>1?"s":""}` : "Messages" },
-              { cle:"actualite",  icone:<Bell size={17} color="#fff"/>, page:"actualite",  n:actuCount,
-                titre:"Actualité", aria: actuCount>0 ? `Actualité, ${actuCount} nouvelle${actuCount>1?"s":""}` : "Actualité" },
-            ].map(b => {
-              const actif = page === b.page;
-              return (
-                <button key={b.cle} className="dp-topbtn" onClick={()=>setPage(b.page)}
-                  title={b.titre} aria-label={b.aria}
-                  style={{ position:"relative", flexShrink:0, width:40, height:40, borderRadius:11,
-                    background: actif ? "#ea580c" : C.accent,
-                    border:`1px solid ${actif ? "#fdba74" : "#fb923c"}`,
-                    display:"flex", alignItems:"center", justifyContent:"center",
-                    cursor:"pointer", transition:"all .2s", touchAction:"manipulation",
-                    boxShadow: b.n>0 ? "0 0 14px #f9731366" : "0 2px 8px #f9731633" }}>
-                  {b.icone}
-                  {b.n>0 && (
-                    <span style={{ position:"absolute", top:-5, right:-5, background:"#e11d48", color:"#fff",
-                      borderRadius:"50%", minWidth:16, height:16, display:"inline-flex", alignItems:"center",
-                      justifyContent:"center", fontSize:9.5, fontWeight:900, padding:"0 3px",
-                      border:"2px solid #08080d", boxShadow:"0 0 8px #e11d48aa" }}>
-                      {b.n>9?"9+":b.n}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            {/* Profil joueur */}
-            {joueur ? (
-              <div style={{ position:"relative" }} data-pdrop>
-                <button className="dp-topbtn" data-pdrop onClick={()=>setProfileOpen(o=>!o)}
-                  style={{ background: profileOpen ? "#f9731614" : "#0f0f18", border:`1px solid ${profileOpen?"#f9731655":"#1e1e2e"}`, cursor:"pointer", padding:"6px 8px", borderRadius:11, display:"flex", alignItems:"center", gap:6, transition:"all .2s", touchAction:"manipulation",
-                    boxShadow: profileOpen ? "0 0 16px #f9731628" : "none", position:"relative" }}>
-                  {/* Avatar initiale + dot statut */}
-                  <div style={{ position:"relative", flexShrink:0 }}>
-                    <div style={{ width:28, height:28, borderRadius:"50%", background:`linear-gradient(135deg,${drixColor}99,${drixColor}44)`, border:`1px solid ${drixColor}66`, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13, color:"#fff" }}>
-                      {joueur.photo
-                        ? <img src={joueur.photo} style={{ width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%" }} alt=""/>
-                        : (joueur.pseudo||"?")[0].toUpperCase()}
-                    </div>
-                    <div style={{ position:"absolute", bottom:-1, right:-1, width:8, height:8, borderRadius:"50%", background:playerStatus.color, boxShadow:`0 0 5px ${playerStatus.color}`, border:"1.5px solid #0f0f18" }}/>
-                  </div>
-                  {/* Badge notif */}
-                  {((defisCount||0)+(demandesAmisCount||0)+(unreadMessages||0)+(newBadgesCount||0))>0 && (() => {
-                    const total = (defisCount||0)+(demandesAmisCount||0)+(unreadMessages||0)+(newBadgesCount||0);
-                    const color = newBadgesCount>0 && defisCount===0 && demandesAmisCount===0 && unreadMessages===0 ? "#f59e0b" : C.red;
-                    return (
-                      <span style={{ position:"absolute", top:-5, right:-5, background:color, color:"#fff", borderRadius:"50%", minWidth:16, height:16, display:"inline-flex", alignItems:"center", justifyContent:"center", fontSize:9, fontWeight:800, boxShadow:`0 0 8px ${color}88`, animation:"dp-notif-pulse 2s infinite", border:"1.5px solid #0f0f18" }}>
-                        {total>9?"9+":total}
-                      </span>
-                    );
-                  })()}
-                </button>
-
-                {/* Dropdown profil */}
-                {profileOpen && (
-                  <div data-pdrop style={{ position:"absolute", top:"calc(100% + 8px)", right:0, width:200, background:"rgba(10,10,16,0.98)", border:"1px solid #f9731630", borderRadius:14, overflow:"hidden", zIndex:500, backdropFilter:"blur(20px)", boxShadow:"0 20px 60px rgba(0,0,0,.9),0 0 30px #f9731618", animation:"dp-pdrop-in .18s ease" }}>
-                    {/* Mini profil top */}
-                    <div style={{ padding:"12px 14px 10px", borderBottom:"1px solid #1a1a28", display:"flex", alignItems:"center", gap:10 }}>
-                      <div style={{ width:36, height:36, borderRadius:"50%", border:`2px solid ${drixColor}66`, overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                        {joueur.photo ? <img src={joueur.photo} style={{ width:"100%",height:"100%",objectFit:"cover" }} alt=""/> : <EmoIcon e="👤" size={18}/>}
-                      </div>
-                      <div style={{ minWidth:0 }}>
-                        <div style={{ fontWeight:800, fontSize:13, color:"#f1f5f9", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{joueur.pseudo}</div>
-                        <div style={{ fontSize:11, color:playerStatus.color, fontWeight:600 }}>{playerStatus.dot==="●"?"● ":""}{playerStatus.label}</div>
-                      </div>
-                    </div>
-                    {/* Menu items */}
-                    {[
-                      { icon:<User size={15}/>,   label:"Mon profil",    target:"mon-profil", badge: newBadgesCount, badgeColor:"#f59e0b", badgeTitle: newBadgesCount>0 ? "🏅 Nouveaux badges" : null },
-                      { icon:<Bell size={15}/>,   label:"Actualité",     target:"actualite",    badge: actuCount, badgeColor:"#f97316", badgeTitle: actuCount>0 ? "Nouveaux j'aime, commentaires et réponses" : null },
-                      { icon:<Trophy size={15}/>, label:"Mes stats",     target:"profil-stats" },
-                      { icon:<Bell size={15}/>,   label:"Mes amis",      target:"profil-amis",  badge: demandesAmisCount, badgeColor:C.red },
-                      { icon:<Search size={15}/>, label:"Mes défis",     target:"defi",         badge: defisCount, badgeColor:C.red },
-                      { icon:<Mail size={15}/>,   label:"Messages",      target:"messagerie",   badge: unreadMessages, badgeColor:"#7c3aed" },
-                      // Mon bar — visible si le joueur est affilié à un bar
-                      joueur?.bar_slug && setBarSlug ? { icon:<Building2 size={15}/>, label:"Mon bar", target:"__bar__", barSlug: joueur.bar_slug } : null,
-                      // Mon asso — visible si le joueur est affilié à une asso
-                      joueur?.asso_slug && setAssoSlug ? { icon:<Users size={15}/>, label:"Mon asso", target:"__asso__", assoSlug: joueur.asso_slug } : null,
-                    ].filter(Boolean).map(({ icon, label, target, badge, badgeColor=C.red, badgeTitle, barSlug, assoSlug }) => (
-                      <button key={label} onClick={()=>{
-                        if(target==="mon-profil"&&newBadgesCount>0&&onBadgesSeen) onBadgesSeen();
-                        if (target === "__bar__" && barSlug) { setBarSlug(barSlug); go("bar"); return; }
-                        if (target === "__asso__" && assoSlug) { setAssoSlug(assoSlug); go("asso"); return; }
-                        go(target);
-                      }}
-                        style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", background:"transparent", border:"none", cursor:"pointer", color:"#c8ccd4", fontSize:13, fontWeight:500, textAlign:"left", transition:"background .15s", touchAction:"manipulation" }}
-                        onMouseEnter={e=>{e.currentTarget.style.background="#f9731610";}}
-                        onMouseLeave={e=>{e.currentTarget.style.background="transparent";}}>
-                        <span style={{ width:20, display:"flex", alignItems:"center", justifyContent:"center", color:"#94a3b8" }}><EmoIcon e={icon} size={14} color="#94a3b8"/></span>
-                        <span style={{ flex:1 }}>{label}</span>
-                        {badge>0 && (
-                          <span style={{ background:badgeColor, color:"#fff", borderRadius:99, minWidth:16, height:16, display:"inline-flex", alignItems:"center", justifyContent:"center", fontSize:10, fontWeight:800, padding:"0 3px", boxShadow:`0 0 6px ${badgeColor}88` }} title={badgeTitle||""}>
-                            {badge>9?"9+":badge}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                    <div style={{ borderTop:"1px solid #1a1a28" }}>
-                      <button onClick={()=>{ setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); go("home"); }}
-                        style={{ display:"flex", alignItems:"center", gap:10, width:"100%", padding:"10px 14px", background:"transparent", border:"none", cursor:"pointer", color:"#f87171", fontSize:13, fontWeight:500, textAlign:"left", touchAction:"manipulation", transition:"background .15s" }}
-                        onMouseEnter={e=>{e.currentTarget.style.background="#ef444410";}}
-                        onMouseLeave={e=>{e.currentTarget.style.background="transparent";}}>
-                        <span style={{ width:20, display:"flex", alignItems:"center", justifyContent:"center" }}><LogOut size={15}/></span>
-                        <span>Déconnexion</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button className="dp-topbtn" onClick={()=>go("connexion")}
-                style={{ background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", border:"none", cursor:"pointer", padding:"7px 13px", borderRadius:9, fontSize:12, fontWeight:700, boxShadow:"0 4px 14px #f9731440", touchAction:"manipulation", transition:"all .2s" }}
-                onMouseEnter={e=>{e.currentTarget.style.boxShadow="0 4px 22px #f9731466";}}
-                onMouseLeave={e=>{e.currentTarget.style.boxShadow="0 4px 14px #f9731440";}}>
-                Connexion
-              </button>
-            )}
-
-          </div>
-        </div>
-
-      </nav>
-
-      {/* ═══ BACKDROP ═════════════════════════════════════════════════ */}
-      {open && (
-        <div onClick={()=>setOpen(false)} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.75)", zIndex:399, backdropFilter:"blur(5px)", animation:"nav-fade .22s ease" }}/>
-      )}
-
-      {/* ═══ SIDE PANEL ═══════════════════════════════════════════════ */}
-      <div className="dp-menu-scroll" style={{
-        position:"fixed", top:0, right:0, bottom:0, width:"min(400px,100vw)",
-        background:"linear-gradient(180deg,#08080d 0%,#0b0b12 50%,#08080d 100%)",
-        borderLeft:"1px solid #f9731618",
-        transform: open ? "translateX(0)" : "translateX(100%)",
-        transition:"transform 0.32s cubic-bezier(0.4,0,0.2,1)",
-        zIndex:400, overflowY:"auto", display:"flex", flexDirection:"column",
-        boxShadow: open ? "-30px 0 100px rgba(0,0,0,0.95)" : "none",
-      }}>
-        {/* ── Panel header ──────────────────────────────────────────── */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"14px 16px 12px", borderBottom:"1px solid #1a1a22", flexShrink:0 }}>
-          <img src="/logo dart point/logo bandeau.png" alt="" style={{ height:30, objectFit:"contain", filter:"drop-shadow(0 0 12px rgba(249,115,22,0.4))" }}/>
-          <button onClick={()=>setOpen(false)} style={{ background:"#12121a", border:"1px solid #252530", color:"#64748b", cursor:"pointer", borderRadius:8, padding:"5px 10px", fontSize:15, fontWeight:700, transition:"all .15s", touchAction:"manipulation" }}
-            onMouseEnter={e=>{e.currentTarget.style.borderColor="#f9731644";e.currentTarget.style.color="#f97316";}}
-            onMouseLeave={e=>{e.currentTarget.style.borderColor="#252530";e.currentTarget.style.color="#64748b";}}><X size={18}/></button>
-        </div>
-
-        <div style={{ padding:"14px 14px 24px", flex:1 }}>
-
-          {/* ── 1. HEADER PROFIL ──────────────────────────────────────── */}
-          {joueur ? (
-            <div style={{ background:`linear-gradient(135deg,#0e0900,#10091a)`, border:`1px solid ${drixColor}28`, borderRadius:18, padding:"16px", marginBottom:14, position:"relative", overflow:"hidden", animation:"dp-glow 4s infinite" }}>
-              <div style={{ position:"absolute",top:-50,right:-50,width:160,height:160,borderRadius:"50%",background:`radial-gradient(circle,${drixColor}14,transparent)`,pointerEvents:"none"}}/>
-              {/* Avatar + pseudo + DRIX */}
-              <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:11 }}>
-                <div style={{ width:54,height:54,borderRadius:"50%",background:`linear-gradient(135deg,${drixColor}33,#141428)`,border:`2.5px solid ${drixColor}55`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,flexShrink:0,overflow:"hidden" }}>
-                  {joueur.photo ? <img src={joueur.photo} style={{ width:"100%",height:"100%",objectFit:"cover" }} alt=""/> : <EmoIcon e="👤" size={18}/>}
-                </div>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontWeight:800, fontSize:17, color:"#f1f5f9", marginBottom:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{joueur.pseudo}</div>
-                  <div style={{ display:"flex",alignItems:"center",gap:5 }}>
-                    <RankIcon drix={drix} size={15}/>
-                    <span style={{ fontWeight:700,fontSize:13,color:drixColor }}>{drixTitre}</span>
-                  </div>
-                </div>
-                <div style={{ textAlign:"center",flexShrink:0,background:`${drixColor}14`,border:`1px solid ${drixColor}30`,borderRadius:12,padding:"6px 10px" }}>
-                  <div style={{ fontWeight:900,fontSize:20,color:drixColor,lineHeight:1 }}>{drix}</div>
-                  <div style={{ fontSize:9,color:"#475569",fontWeight:700,letterSpacing:1,marginTop:2 }}>DRIX</div>
-                </div>
-              </div>
-              {/* Stats winrate */}
-              {joueurStats && (
-                <div style={{ display:"flex",gap:12,marginBottom:11,paddingBottom:11,borderBottom:`1px solid #1e1e28` }}>
-                  <span style={{ fontSize:12,color:"#4ade80",fontWeight:700,display:"inline-flex",alignItems:"center",gap:3 }}><EmoIcon e="🏆" size={11}/>{joueurStats.victoires}V</span>
-                  <span style={{ fontSize:12,color:"#f87171",fontWeight:700,display:"inline-flex",alignItems:"center",gap:3 }}><EmoIcon e="💀" size={11}/>{joueurStats.defaites}D</span>
-                  {wr !== null && <span style={{ fontSize:12,color:"#facc15",fontWeight:700,display:"inline-flex",alignItems:"center",gap:3 }}><EmoIcon e="⚡" size={11}/>{wr}% WR</span>}
-                  <span style={{ fontSize:12,color:"#475569" }}>· {joueurStats.parties} matchs</span>
-                </div>
-              )}
-              {/* Barre progression */}
-              {drixProchain && (
-                <div style={{ marginBottom:12 }}>
-                  <div style={{ display:"flex",justifyContent:"space-between",marginBottom:5 }}>
-                    <span style={{ fontSize:11,color:"#475569" }}>Vers <span style={{ color:drixColor,fontWeight:600 }}>{drixProchain.titre}</span></span>
-                    <span style={{ fontSize:11,fontWeight:700,color:drixColor }}>{drixPct}%</span>
-                  </div>
-                  <div style={{ height:5,background:"#1a1a24",borderRadius:99 }}>
-                    <div style={{ height:"100%",width:`${drixPct}%`,background:`linear-gradient(90deg,${drixColor},${drixColor}bb)`,borderRadius:99,boxShadow:`0 0 8px ${drixColor}55`,transition:"width .5s" }}/>
-                  </div>
-                </div>
-              )}
-              <button onClick={()=>go("mon-profil")} style={{ width:"100%",background:`${drixColor}14`,border:`1px solid ${drixColor}35`,color:drixColor,borderRadius:10,padding:"8px",fontSize:13,fontWeight:700,cursor:"pointer",transition:"all .15s",touchAction:"manipulation" }}
-                onMouseEnter={e=>{e.currentTarget.style.background=`${drixColor}28`;}}
-                onMouseLeave={e=>{e.currentTarget.style.background=`${drixColor}14`;}}>
-                <EmoIcon e="👤" size={14} style={{verticalAlign:"-2px",marginRight:5}}/>Voir mon profil
-              </button>
-            </div>
-          ) : (
-            <div style={{ background:"linear-gradient(135deg,#0e0900,#10091a)",border:"1px solid #f9731625",borderRadius:18,padding:"18px 16px",marginBottom:14,textAlign:"center" }}>
-              <div style={{ display:"flex",justifyContent:"center",marginBottom:8 }}><EmoIcon e="🎯" size={40} color={C.accent}/></div>
-              <div style={{ fontWeight:700,fontSize:16,color:C.text,marginBottom:5 }}>Rejoins DartPoint</div>
-              <div style={{ fontSize:13,color:"#4a5568",marginBottom:14 }}>Défis · DRIX · Tournois · Communauté</div>
-              <button onClick={()=>go("connexion")} style={{ background:"linear-gradient(135deg,#f97316,#ea580c)",color:"#fff",border:"none",borderRadius:12,padding:"11px 24px",fontSize:14,fontWeight:700,cursor:"pointer",width:"100%",boxShadow:"0 4px 18px #f9731440",touchAction:"manipulation" }}>
-                <EmoIcon e="🚀" size={14} style={{verticalAlign:"-2px",marginRight:5}}/>Connexion / Inscription
-              </button>
-            </div>
-          )}
-
-          {/* ── 2. ACTIVITÉ LIVE ──────────────────────────────────────── */}
-          <div style={{ background:"#0b0b10",border:"1px solid #1a1a24",borderRadius:14,padding:"11px 14px",marginBottom:14 }}>
-            <div style={{ display:"flex",alignItems:"center",gap:6,marginBottom:10 }}>
-              <div style={{ width:6,height:6,borderRadius:"50%",background:"#4ade80",animation:"nav-pulse 2s infinite",flexShrink:0 }}/>
-              <span style={{ fontSize:10,fontWeight:700,color:"#4ade80",textTransform:"uppercase",letterSpacing:1.5 }}>Activité Live</span>
-            </div>
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
-              {[
-                { e:"🍺", v:barsActifs.length, l:"bars actifs", c:"#f97316" },
-                { e:"👥", v:liveStats.joueursConnectes, l:"joueurs aujourd'hui", c:"#60a5fa" },
-                { e:"🔥", v:liveStats.matchsLive, l:"matchs live", c:"#f87171" },
-                { e:"🏆", v:tournoisDuJour, l:"tournois", c:"#facc15" },
-              ].map(({ e, v, l, c }) => (
-                <div key={l} style={{ display:"flex",alignItems:"center",gap:8 }}>
-                  <EmoIcon e={e} size={18} color={c}/>
-                  <div>
-                    <div style={{ fontWeight:800,fontSize:16,color:c,lineHeight:1 }}>{v}</div>
-                    <div style={{ fontSize:10,color:"#374151",marginTop:1 }}>{l}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ── 3. NAVIGATION ─────────────────────────────────────────── */}
-
-          {/* DÉCOUVRIR */}
-          <SecTitle>🗺️ Découvrir</SecTitle>
-          <div style={{ display:"flex",flexDirection:"column",gap:2,marginBottom:12 }}>
-            <MenuItem icon="🍺" label="Bars" target="bars"
-              liveLabel={barsActifs.length>0?`${barsActifs.length} actifs`:null} liveColor="#4ade80" />
-            <MenuItem icon="👥" label="Associations" target="associations"
-              liveLabel={associations.length>0?`${associations.length}`:null} liveColor="#a78bfa" />
-            <MenuItem icon="🏆" label="Tournois" target="tournois"
-              liveLabel={tournoisDuJour>0?`${tournoisDuJour} aujourd'hui`:null} liveColor="#facc15" />
-          </div>
-
-          {/* COMMUNAUTÉ */}
-          <SecTitle>👥 Communauté</SecTitle>
-          <div style={{ display:"flex",flexDirection:"column",gap:2,marginBottom:12 }}>
-            <MenuItem icon="💬" label="Comptoir" target="communaute" />
-            <MenuItem icon="🧑‍🤝‍🧑" label="Joueurs" target="joueurs" />
-            <MenuItem icon="💎" label="Classement DRIX" target="drix" />
-            <MenuItem icon="✉️" label="Messages" target="messagerie" badge={unreadMessages} badgeColor="#3b82f6" />
-          </div>
-
-          {/* JOUER */}
-          <SecTitle>🎯 Jouer</SecTitle>
-          <div style={{ display:"flex",flexDirection:"column",gap:2,marginBottom:12 }}>
-            <MenuItem icon="⚔️" label="Défis" target="defi" badge={defisCount} />
-            <MenuItem icon="🎯" label="Scoreur" target="scoreur" accent={true} glow={true} />
-            <MenuItem icon="🎮" label="Jeux" target="jeux" />
-            <MenuItem icon="🍻" label="Tournoi entre potes" target="tournois-potes" />
-          </div>
-
-          {/* CONTRIBUER */}
-          <SecTitle>➕ Contribuer</SecTitle>
-          <div style={{ display:"flex",flexDirection:"column",gap:2,marginBottom:12 }}>
-            <MenuItem icon="🏠" label="Proposer un bar" target="proposer" />
-            <MenuItem icon="🫂" label="Proposer une association" target="proposer-asso" />
-            <MenuItem icon="🏅" label="Proposer un tournoi" target="proposer-tournoi" />
-          </div>
-
-          {/* COMPTE */}
-          <SecTitle>🔒 Compte</SecTitle>
-          <div style={{ display:"flex",flexDirection:"column",gap:2,marginBottom:12 }}>
-            {joueur ? (
-              <>
-                <MenuItem icon="👤" label="Mon profil" target="mon-profil" />
-                <button onClick={()=>{ setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); setOpen(false); setPage("home"); }}
-                  style={{ display:"flex",alignItems:"center",gap:10,width:"100%",padding:"10px 12px",background:"transparent",border:"1px solid transparent",borderRadius:11,cursor:"pointer",color:"#f87171",fontSize:14,fontWeight:500,transition:"all .18s",textAlign:"left",touchAction:"manipulation" }}
-                  onMouseEnter={e=>{e.currentTarget.style.background="#ef444410";e.currentTarget.style.borderColor="#ef444430";}}
-                  onMouseLeave={e=>{e.currentTarget.style.background="transparent";e.currentTarget.style.borderColor="transparent";}}>
-                  <span style={{ width:26,display:"flex",justifyContent:"center",flexShrink:0 }}><EmoIcon e="🚪" size={18}/></span>
-                  <span>Déconnexion</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <MenuItem icon="🔑" label="Connexion / Inscription" target="connexion" />
-                <MenuItem icon="🔐" label="Accès Admin" target="adminlogin" />
-              </>
-            )}
-          </div>
-
-          {/* ADMIN */}
-          {isAdmin && (
-            <div style={{ marginBottom:14 }}>
-              <SecTitle>⚙️ Administration</SecTitle>
-              <button onClick={()=>go("admin")} style={{
-                display:"flex",alignItems:"center",gap:12,width:"100%",padding:"13px 16px",
-                background:"linear-gradient(135deg,#120c00,#16100a)",
-                border:"1px solid #f59e0b55",borderRadius:14,cursor:"pointer",
-                color:C.yellow,fontSize:14,fontWeight:700,
-                transition:"all .2s",textAlign:"left",touchAction:"manipulation",
-                boxShadow:"0 0 24px #f59e0b1a",
-              }}
-                onMouseEnter={e=>{e.currentTarget.style.boxShadow="0 0 36px #f59e0b35";e.currentTarget.style.borderColor="#f59e0b88";}}
-                onMouseLeave={e=>{e.currentTarget.style.boxShadow="0 0 24px #f59e0b1a";e.currentTarget.style.borderColor="#f59e0b55";}}>
-                <span style={{ width:26,display:"flex",justifyContent:"center",flexShrink:0 }}><EmoIcon e="⚙️" size={20}/></span>
-                <div style={{ flex:1 }}>
-                  <div>Administration</div>
-                  <div style={{ fontSize:11,color:"#92400e",fontWeight:400,marginTop:2 }}>Panneau de contrôle</div>
-                </div>
-                <span style={{ fontSize:14,color:"#92400e" }}>→</span>
-              </button>
-            </div>
-          )}
-
-          {/* ── 4. ACTIVITÉ RÉCENTE ───────────────────────────────────── */}
-          {recentActivity.length > 0 && (
-            <div style={{ marginBottom:16 }}>
-              <SecTitle>🔥 Activité récente</SecTitle>
-              <div style={{ display:"flex",flexDirection:"column",gap:3 }}>
-                {recentActivity.slice(0,6).map((d,i) => {
-                  const winner = d.gagnant_pseudo || d.challenger_pseudo || "?";
-                  const score = (d.score_challenger != null && d.score_defie != null) ? `${d.score_challenger}-${d.score_defie}` : null;
-                  return (
-                    <div key={i} style={{ display:"flex",alignItems:"center",gap:9,padding:"7px 10px",background:"#0b0b10",borderRadius:10,border:"1px solid #1a1a24" }}>
-                      <EmoIcon e="🏆" size={13} style={{ flexShrink:0 }}/>
-                      <div style={{ flex:1,minWidth:0 }}>
-                        <span style={{ fontSize:12,color:"#d1d5db",fontWeight:600 }}>{winner}</span>
-                        <span style={{ fontSize:11,color:"#374151" }}> a gagné</span>
-                      </div>
-                      {score && <span style={{ fontSize:11,color:"#f97316",fontWeight:700,flexShrink:0 }}>{score}</span>}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Footer */}
-          <div style={{ textAlign:"center",paddingTop:4 }}>
-            <div style={{ fontSize:10,color:"#1e1e28",fontWeight:600,letterSpacing:1 }}><EmoText s="🎯 DARTPOINT" size={10} gap={4}/></div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-};
 
 // ── HAVERSINE ─────────────────────────────────────────────────────────────────
 const haversine = (lat1,lon1,lat2,lon2) => {
@@ -1737,274 +1216,6 @@ const HelpModal = ({ emoji="📖", title, items=[], visual=null, onClose }) => (
   </div>
 );
 
-// ── CARTE ACCUEIL ─────────────────────────────────────────────────────────────
-const HomeMap = ({ bars, associations, tournois, setPage, setBarSlug, setAssoSlug, setTournoiSlug, centerVille, barsActifs }) => {
-  const [showBars,setShowBars]=useState(true);
-  const [showAssos,setShowAssos]=useState(true);
-  const [showTournois,setShowTournois]=useState(true);
-  const upcomingT = useMemo(()=>tournois.filter(t=>new Date(t.date)>=new Date()),[tournois]);
-  const FBtn = ({ active, onClick, color, emoji, label, count }) => (
-    <button onClick={onClick} style={{ display:"flex",alignItems:"center",gap:6,background:active?color+"22":"#111",border:`1px solid ${active?color:C.border}`,borderRadius:20,padding:"6px 14px",cursor:"pointer",fontSize:13,color:active?color:C.muted,fontWeight:active?600:400 }}>
-      <span style={{ width:20,height:20,background:active?color:"#333",borderRadius:"50%",display:"inline-flex",alignItems:"center",justifyContent:"center" }}><EmoIcon e={emoji} size={11} color="#fff"/></span>
-      {label} <span style={{ background:active?color+"33":"#222",color:active?color:C.muted,borderRadius:10,padding:"0 7px",fontSize:11,fontWeight:700 }}>{count}</span>
-    </button>
-  );
-  return (
-    <div>
-      <div style={{ display:"flex",gap:8,flexWrap:"wrap",marginBottom:10 }}>
-        <FBtn active={showBars} onClick={()=>setShowBars(!showBars)} color={C.accent} emoji="🎯" label="Bars" count={bars.length}/>
-        <FBtn active={showAssos} onClick={()=>setShowAssos(!showAssos)} color="#7c3aed" emoji="🫂" label="Associations" count={associations.length}/>
-        <FBtn active={showTournois} onClick={()=>setShowTournois(!showTournois)} color={C.yellow} emoji="🏅" label="Tournois" count={upcomingT.length}/>
-      </div>
-      <LeafletMap bars={showBars?bars:[]} associations={showAssos?associations:[]} tournois={showTournois?upcomingT:[]}
-        onBarClick={s=>{setBarSlug(s);setPage("bar");}} onAssoClick={s=>{setAssoSlug(s);setPage("asso");}} onTournoiClick={s=>{setTournoiSlug(s);setPage("tournoi-detail");}}
-        centerVille={centerVille} height={400} barsActifs={barsActifs}/>
-    </div>
-  );
-};
-
-// ── DASHBOARD (joueur connecté) ───────────────────────────────────────────────
-const HomeDashboard = ({ joueur, setJoueur, setPage, bars, defisCount, demandesAmisCount=0, associations=[], tournois=[], barsActifs=[], setBarSlug=()=>{}, setAssoSlug=()=>{}, setTournoiSlug=()=>{} }) => {
-  const [stats, setStats] = useState(null);
-  const [joueurFrais, setJoueurFrais] = useState(joueur);
-  const [showMap, setShowMap] = useState(false);
-
-  useEffect(() => {
-    Promise.all([
-      dbJoueurs.getJoueur(joueur.id),
-      dbJoueurs.getStats(joueur.id),
-    ]).then(([j, s]) => {
-      if (j) {
-        setJoueurFrais(j);
-        if (setJoueur) {
-          // ⚠️ MERGE (pas d'écrasement) : on conserve email/nom/prénom (venus du login, pas
-          // renvoyés par les lectures publiques), on rafraîchit juste drix/xp/photo/etc.
-          const merged = { ...joueur, ...j };
-          setJoueur(merged);
-          localStorage.setItem("dp_joueur", JSON.stringify(merged));
-        }
-      }
-      if (s) setStats(s);
-    }).catch(() => {
-      dbJoueurs.getStats(joueur.id).then(setStats).catch(() => {});
-    });
-  }, [joueur.id]);
-
-  const j = joueurFrais;
-  const { titre, emoji, color } = getDrixTitre(j.drix || 1000);
-  const prog = getDrixProgression(j.drix || 1000);
-
-  // Bouton image générique
-  // Bouton-image de l'accueil. Le libellé est dessiné DANS l'image : sans `label`, un
-  // lecteur d'écran (et le clavier) ne verraient qu'un carré muet — d'où le <button>
-  // et l'aria-label. `priorite` = visible d'emblée, on ne diffère pas son chargement.
-  const ImgBtn = ({ src, onClick, badge=0, label, priorite=false, ratio="100%" }) => (
-    <button type="button" onClick={onClick} aria-label={label}
-      /* ⚠️ `padding:0` DOIT rester avant `paddingTop` : sinon il l'écrase (dernière clé gagne)
-         et le carré s'aplatit à zéro — c'est `paddingTop:"100%"` qui donne sa hauteur au bouton. */
-      style={{ position:"relative",cursor:"pointer",borderRadius:16,overflow:"hidden",userSelect:"none",touchAction:"manipulation",transition:"transform .15s, box-shadow .15s",padding:0,border:"none",background:"none",display:"block",width:"100%",paddingTop:ratio }}
-      onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 12px 32px #00000088";}}
-      onMouseLeave={e=>{e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none";}}>
-      <img src={src} alt="" width={1600} height={360}
-        loading={priorite ? "eager" : "lazy"} decoding="async"
-        style={{ position:"absolute",inset:0,width:"100%",height:"100%",display:"block",borderRadius:16,objectFit:"cover" }}/>
-      {badge>0 && (
-        <div style={{ position:"absolute",top:10,right:10,background:"#ef4444",color:"#fff",borderRadius:"50%",minWidth:24,height:24,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:900,boxShadow:"0 2px 8px #00000066",zIndex:2 }}>
-          {badge>9?"9+":badge}
-        </div>
-      )}
-    </button>
-  );
-
-  return (
-    <div style={{ maxWidth:700,margin:"0 auto",padding:"16px 12px 24px" }}>
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}} @keyframes slideUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}`}</style>
-
-      {/* ── Carte profil ── */}
-      <style>{`
-        @keyframes shimmer { 0%{background-position:200% center} 100%{background-position:-200% center} }
-        @keyframes pulseGlow { 0%,100%{opacity:.7} 50%{opacity:1} }
-      `}</style>
-      <div onClick={()=>setPage("mon-profil")} style={{
-        position:"relative", overflow:"hidden", borderRadius:22, marginBottom:14,
-        cursor:"pointer", userSelect:"none", touchAction:"manipulation",
-        padding:2,
-        background:`linear-gradient(135deg,${color}cc,${color}44,${color}cc)`,
-        backgroundSize:"300% 300%",
-        animation:"shimmer 3s linear infinite",
-        boxShadow:`0 0 32px ${color}44, 0 8px 32px #0008`,
-        transition:"transform .15s, box-shadow .15s" }}
-        onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow=`0 0 48px ${color}66, 0 16px 48px #000a`;}}
-        onMouseLeave={e=>{e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow=`0 0 32px ${color}44, 0 8px 32px #0008`;}}>
-
-        {/* Inner card */}
-        <div style={{ position:"relative", borderRadius:20, overflow:"hidden",
-          background:`linear-gradient(160deg,#0f0f1a 0%,#111118 40%,#0a0a12 100%)`,
-          padding:"12px 14px 10px" }}>
-
-          {/* Orbes décoratifs */}
-          <div style={{ position:"absolute",top:-40,right:-20,width:180,height:180,borderRadius:"50%",
-            background:`radial-gradient(circle,${color}22 0%,transparent 65%)`,pointerEvents:"none",animation:"pulseGlow 3s ease-in-out infinite" }}/>
-          <div style={{ position:"absolute",bottom:-30,left:-10,width:120,height:120,borderRadius:"50%",
-            background:`radial-gradient(circle,${color}15 0%,transparent 65%)`,pointerEvents:"none" }}/>
-
-          {/* Badge demandes d'amis */}
-          {demandesAmisCount > 0 && (
-            <div style={{ position:"absolute",top:10,right:10,background:"#10b981",color:"#fff",borderRadius:"50%",minWidth:24,height:24,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900,boxShadow:"0 2px 8px #00000066",border:"2px solid #0f0f1a",zIndex:5 }}>
-              {demandesAmisCount > 9 ? "9+" : demandesAmisCount}
-            </div>
-          )}
-
-          {/* Ligne principale : photo + infos + DRIX */}
-          <div style={{ display:"flex", alignItems:"center", gap:12, position:"relative", zIndex:1 }}>
-
-            {/* Photo avec double anneau */}
-            <div style={{ position:"relative", flexShrink:0 }}>
-              <div style={{ position:"absolute",inset:-3,borderRadius:"50%",
-                background:`conic-gradient(${color},${color}44,${color})`,
-                animation:"spin 4s linear infinite" }}/>
-              <div style={{ position:"absolute",inset:-1,borderRadius:"50%",background:"#0f0f1a" }}/>
-              <div style={{ position:"relative",width:62,height:62,borderRadius:"50%",
-                overflow:"hidden",display:"flex",alignItems:"center",justifyContent:"center",
-                background:color+"22",fontSize:24,
-                boxShadow:`0 0 16px ${color}66` }}>
-                {j.photo ? <img src={j.photo} alt="" style={{ width:"100%",height:"100%",objectFit:"cover" }}/> : <EmoIcon e={emoji} size={26} color={color}/>}
-              </div>
-              <NiveauBulle xp={j.xp || 0} size={24}/>
-            </div>
-
-            {/* Infos */}
-            <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontWeight:900, fontSize:"clamp(15px,4.5vw,20px)", color:"#fff", lineHeight:1.1,
-                whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis",
-                textShadow:`0 0 20px ${color}88` }}>{j.pseudo}</div>
-              <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:3 }}>
-                <span style={{ background:`${color}22`, border:`1px solid ${color}55`, borderRadius:20,
-                  padding:"1px 8px", fontSize:10, fontWeight:800, color,
-                  boxShadow:`0 0 8px ${color}33`,display:"inline-flex",alignItems:"center",gap:3 }}><EmoIcon e={emoji} size={10} color={color}/>{titre}</span>
-              </div>
-              {stats && (
-                <div style={{ display:"flex", gap:5, marginTop:5, flexWrap:"wrap" }}>
-                  {[
-                    { label:"V", val:stats.victoires, c:"#22c55e" },
-                    { label:"D", val:stats.defaites, c:"#ef4444" },
-                    { label:"WR", val:`${stats.parties>0?Math.round(stats.victoires/stats.parties*100):0}%`, c:"#60a5fa" },
-                  ].map(({label,val,c})=>(
-                    <div key={label} style={{ background:"#ffffff08", borderRadius:7, padding:"2px 7px", textAlign:"center" }}>
-                      <div style={{ fontSize:12, fontWeight:900, color:c, lineHeight:1 }}>{val}</div>
-                      <div style={{ fontSize:9, color:"#64748b", fontWeight:700 }}>{label}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* DRIX badge */}
-            <div style={{ textAlign:"center", flexShrink:0,
-              background:`linear-gradient(160deg,${color}33,${color}11)`,
-              border:`1px solid ${color}88`,
-              borderRadius:14, padding:"8px 12px",
-              boxShadow:`0 0 14px ${color}55, inset 0 1px 0 ${color}33` }}>
-              <div style={{ fontWeight:900, fontSize:"clamp(17px,5vw,24px)", color, lineHeight:1,
-                textShadow:`0 0 14px ${color}` }}>{j.drix||1000}</div>
-              <div style={{ fontSize:9, color:`${color}cc`, fontWeight:800, letterSpacing:1.5, marginTop:2 }}>DRIX</div>
-            </div>
-          </div>
-
-          {/* Barre de progression vers prochain rang */}
-          {prog && prog.prochain && (
-            <div style={{ marginTop:8, position:"relative", zIndex:1 }}>
-              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:4 }}>
-                <span style={{ fontSize:10, color:"#64748b" }}>{titre}</span>
-                <span style={{ fontSize:10, color, fontWeight:700 }}>
-                  {prog.restant > 0 ? `${prog.restant} DRIX avant ${prog.prochain.titre}` : prog.prochain.titre}
-                </span>
-              </div>
-              <div style={{ height:5, borderRadius:10, background:"#ffffff12", overflow:"hidden" }}>
-                <div style={{ height:"100%", width:`${prog.pct}%`, borderRadius:10,
-                  background:`linear-gradient(90deg,${color}99,${color})`,
-                  boxShadow:`0 0 8px ${color}88`,
-                  transition:"width .6s ease" }}/>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Boutons du tableau de bord — DEUX formats mélangés ──
-          En haut, les 2 nouveaux BANDEAUX 1600x360 (WebP dans public/tableau-bord, 6,3 Mo -> 0,6 Mo).
-          Pleine largeur : à 4,44:1, deux par ligne rendraient le texte illisible.
-          En dessous, les ANCIENS boutons carrés, 2 par ligne, inchangés.
-          Le texte est dessiné DANS l'image : `label` porte ce qu'il faut lire à voix haute. */}
-      <div style={{ display:"grid",gridTemplateColumns:"1fr",gap:10,marginBottom:10 }}>
-        <ImgBtn src="/tableau-bord/trouve-ton-spot.webp" ratio="22.5%" priorite
-          label="Trouve ton spot — les bars à fléchettes près de chez toi"
-          onClick={()=>setPage("bars")}/>
-      </div>
-      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
-        <ImgBtn src="/accueil/comptoir.webp"   label="Le Comptoir — scores, discussions et actus" priorite
-          onClick={()=>setPage("communaute")}/>
-        <ImgBtn src="/accueil/defi.webp"       label="Match DRIX et classement — joue tes matchs et grimpe au classement"
-          onClick={()=>setPage("defi")} badge={defisCount}/>
-        {/* Le visuel dit désormais « Entraînement · Calcul mental » : `label` doit dire la même
-            chose, c'est lui que lisent les lecteurs d'écran puisque le texte est dans l'image. */}
-        <ImgBtn src="/accueil/mini-jeux.webp"  label="Entraînement et calcul mental — chrono finish, chasse au OBM, meilleur score, défi du jour"
-          onClick={()=>setPage("jeux-sans")}/>
-        {/* Remplace l'ancien bouton carré « Scoreur » : même destination, et il comble la
-            case qui restait vide à droite de Mini jeux. */}
-        <ImgBtn src="/accueil/lance-une-partie.webp" label="Lance une partie — 501, Cricket, Capital, tournois"
-          onClick={()=>setPage("jeux-flechettes")}/>
-      </div>
-
-      {/* ── Feedback CTA esport — signaler bug / améliorations ── */}
-      <style>{`
-        @keyframes fbShine    { 0%{transform:translateX(-120%) skewX(-18deg)} 60%,100%{transform:translateX(320%) skewX(-18deg)} }
-        @keyframes fbBulb     { 0%,100%{transform:rotate(-6deg) scale(1);filter:drop-shadow(0 0 4px #fbbf2466)} 50%{transform:rotate(6deg) scale(1.08);filter:drop-shadow(0 0 12px #fbbf24cc)} }
-        @keyframes fbBorder   { 0%,100%{box-shadow:0 0 0 1px #f9731640,0 0 18px #f9731622,0 6px 24px #00000080,inset 0 1px 0 #ffffff14} 50%{box-shadow:0 0 0 1px #f97316aa,0 0 28px #f9731644,0 6px 24px #00000080,inset 0 1px 0 #ffffff14} }
-      `}</style>
-      <button onClick={()=>setPage("contact")}
-        style={{
-          marginTop:18, width:"100%", position:"relative", overflow:"hidden",
-          background:"linear-gradient(135deg,#1a0a14 0%,#0f0a1a 50%,#0a0610 100%)",
-          border:"none", borderRadius:16, padding:"16px 18px",
-          color:C.text, cursor:"pointer", textAlign:"left",
-          display:"flex", alignItems:"center", gap:14,
-          fontWeight:800, fontSize:14, letterSpacing:.3,
-          touchAction:"manipulation", transition:"transform .15s",
-          animation:"fbBorder 3s ease-in-out infinite",
-        }}
-        onMouseEnter={e=>{ e.currentTarget.style.transform="translateY(-2px)"; }}
-        onMouseLeave={e=>{ e.currentTarget.style.transform="translateY(0)"; }}>
-        {/* Halo coin haut gauche */}
-        <div style={{ position:"absolute",top:-30,left:-30,width:90,height:90,borderRadius:"50%",background:"radial-gradient(circle,#f9731633 0%,transparent 70%)",pointerEvents:"none" }}/>
-        {/* Halo coin bas droit */}
-        <div style={{ position:"absolute",bottom:-25,right:-25,width:80,height:80,borderRadius:"50%",background:"radial-gradient(circle,#a78bfa33 0%,transparent 70%)",pointerEvents:"none" }}/>
-        {/* Shine balayage */}
-        <div style={{ position:"absolute",top:0,left:0,bottom:0,width:80,background:"linear-gradient(90deg,transparent,#ffffff18,transparent)",animation:"fbShine 4.5s ease-in-out infinite",pointerEvents:"none" }}/>
-        {/* Icône ampoule animée */}
-        <div style={{ position:"relative",width:42,height:42,borderRadius:12,background:"linear-gradient(135deg,#f9731622,#a78bfa22)",border:"1px solid #f9731644",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,zIndex:1 }}>
-          <span style={{ animation:"fbBulb 2.4s ease-in-out infinite",display:"inline-flex" }}><EmoIcon e="💡" size={20} color="#fbbf24"/></span>
-        </div>
-        {/* Texte */}
-        <div style={{ position:"relative",zIndex:1,flex:1,minWidth:0 }}>
-          <div style={{ fontSize:10,fontWeight:800,letterSpacing:1.5,color:C.accent,marginBottom:2,textTransform:"uppercase",display:"flex",alignItems:"center",gap:6 }}>
-            <span style={{ display:"inline-block",width:6,height:6,borderRadius:"50%",background:C.accent,animation:"nav-pulse 1.5s infinite" }}/>
-            Ton avis compte
-          </div>
-          <div style={{ fontSize:14,fontWeight:800,color:"#fff",lineHeight:1.25 }}>
-            Signale un bug · Propose une amélioration
-          </div>
-        </div>
-        {/* Flèche */}
-        <div style={{ position:"relative",zIndex:1,width:32,height:32,borderRadius:10,background:`linear-gradient(135deg,${C.accent},#ea580c)`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,boxShadow:`0 4px 14px ${C.accent}55` }}>
-          <span style={{ fontSize:16,fontWeight:900,color:"#fff" }}>→</span>
-        </div>
-      </button>
-    </div>
-  );
-};
-
-// ── CARTE MATCH ACTIF (composant séparé pour pouvoir utiliser useState) ──────
 const MatchActifCard = ({ d, joueur, setPage, onAbandon }) => {
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const adversaire = d.challenger_id===joueur.id ? d.defie_pseudo : d.challenger_pseudo;
@@ -2534,7 +1745,8 @@ const annulerDrixDuDuel = async (d, { parQui = "Admin", replierSurLeTemps = fals
            aucunMouvement:drix.aucunMouvement, sansEnjeu, statsFaites };
 };
 
-const PageDefi = ({ joueur, setPage }) => {
+// `choisirAmi` : ouverte par « Défier un ami » → on arrive sur la liste des amis, sans la fenêtre de rivalité.
+const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
   const [amis, setAmis] = useState([]);
   const [amisData, setAmisData] = useState({});
   const [matchsActifs, setMatchsActifs] = useState([]);
@@ -2591,6 +1803,9 @@ const PageDefi = ({ joueur, setPage }) => {
     }
   };
   const [loading, setLoading] = useState(true);
+  const [erreur, setErreur] = useState(false);
+  const listeAmisRef = useRef(null);
+  useEffect(() => { if (choisirAmi && !loading && !erreur) listeAmisRef.current?.scrollIntoView({ block:"start" }); }, [choisirAmi, loading, erreur]);
   const [tab, setTab] = useState("1v1");
   const [searchDefi, setSearchDefi] = useState("");
   const [searchGlobal, setSearchGlobal] = useState([]);
@@ -2637,8 +1852,8 @@ const PageDefi = ({ joueur, setPage }) => {
         (profils||[]).forEach(p => { map[p.id] = p; });
         setAmisData(map);
       }
-      setLoading(false);
-    }).catch(() => setLoading(false));
+      setErreur(false); setLoading(false);
+    }).catch(() => { setErreur(true); setLoading(false); });
   };
   useEffect(charger, [joueur?.id]);
 
@@ -2658,7 +1873,7 @@ const PageDefi = ({ joueur, setPage }) => {
       try {
         const data = JSON.parse(stored);
         setRivaliteHebdo(data);
-        if (!alreadyShown) setShowRivaliteHebdo(true);
+        if (!alreadyShown && !choisirAmi) setShowRivaliteHebdo(true);
       } catch {}
       return;
     }
@@ -2696,7 +1911,7 @@ const PageDefi = ({ joueur, setPage }) => {
         localStorage.setItem(weekKey, JSON.stringify(data));
         setRivaliteHebdo(data);
         if (!alreadyShown) {
-          setShowRivaliteHebdo(true);
+          if (!choisirAmi) setShowRivaliteHebdo(true);
           // Notification push au premier chargement de la semaine
           const notifKey = weekKey + "_notif";
           if (!localStorage.getItem(notifKey)) {
@@ -2861,6 +2076,15 @@ const PageDefi = ({ joueur, setPage }) => {
 
   if (!joueur) return <div style={{ textAlign:"center",padding:60 }}><p style={{ color:C.muted }}>Connecte-toi pour accéder aux défis.</p><Btn onClick={()=>setPage("connexion")}>Se connecter</Btn></div>;
   if (loading) return <Spinner/>;
+  if (erreur) return (
+    <div style={{ maxWidth:460, margin:"0 auto", padding:"40px 20px", textAlign:"center" }}>
+      <p style={{ fontSize:16, marginBottom:18 }}>Impossible de charger tes amis et tes matchs.</p>
+      <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+        <Btn onClick={()=>{ setLoading(true); charger(); }} style={{ minHeight:44 }}>Réessayer</Btn>
+        <Btn variant="dark" onClick={()=>setPage("home")} style={{ minHeight:44 }}>Accueil</Btn>
+      </div>
+    </div>
+  );
 
   // ── stats calculées pour la modal ──
   const buildModalStats = () => {
@@ -2952,7 +2176,7 @@ const PageDefi = ({ joueur, setPage }) => {
           </div>
           {!joueur.asso_slug && (
             <div style={{ display:"flex",gap:8,marginLeft:30 }}>
-              <button onClick={()=>setPage("profil")}
+              <button onClick={()=>setPage("mon-profil")}
                 style={{ flex:2,background:"linear-gradient(135deg,#f97316,#ea580c)",border:"none",color:"#fff",borderRadius:10,padding:"9px 0",fontSize:12,fontWeight:800,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,touchAction:"manipulation" }}>
                 <Users size={13}/> Choisir une association
               </button>
@@ -3335,7 +2559,7 @@ const PageDefi = ({ joueur, setPage }) => {
             `}</style>
 
             {/* ── Recherche + Tri ── */}
-            <div style={{ display:"flex", gap:10, marginBottom:16 }}>
+            <div ref={listeAmisRef} style={{ display:"flex", gap:10, marginBottom:16, scrollMarginTop:76 }}>
               <div style={{ flex:1, display:"flex", alignItems:"center", gap:11, background:"linear-gradient(160deg,#16161f,#101018)", border:"1px solid #2a2a38", borderRadius:16, padding:"13px 16px", minWidth:0, boxShadow:"0 10px 24px -16px #000000f2, 0 2px 6px -3px #00000080, inset 0 1px 0 #ffffff14" }}>
                 <Search size={17} color={C.accent} style={{ flexShrink:0, filter:`drop-shadow(0 0 6px ${C.accent}66)` }}/>
                 <input
@@ -7260,7 +6484,7 @@ const PageCommunaute = ({ joueur, setPage, bars, focusRefId = null, ongletInitia
   }, [joueur?.asso_slug, joueur?.id, refreshTick]);
 
   const chargerFeed = useCallback(async () => {
-    if (!joueur?.id) return;
+    if (!joueur?.id) { setLoading(false); return; }   // visiteur : sinon le chargement ne finissait jamais
     setErreur(null);
     try {
       // 1. Récupérer les IDs amis
@@ -8206,6 +7430,12 @@ const PageCommunaute = ({ joueur, setPage, bars, focusRefId = null, ongletInitia
             </div>
           ))}
         </div>
+      ) : !joueur ? (
+        <div style={{ background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:"32px 20px",textAlign:"center" }}>
+          <h2 style={{ fontWeight:800,fontSize:18,marginBottom:8 }}>Le Comptoir de tes amis</h2>
+          <p style={{ fontSize:14,lineHeight:1.65,maxWidth:300,margin:"0 auto 18px" }}>Connecte-toi pour voir les matchs et les messages de tes amis.</p>
+          <Btn onClick={()=>demanderConnexion("communaute")} style={{ minHeight:44 }}>Se connecter</Btn>
+        </div>
       ) : feed.length === 0 ? (
         <div style={{ background:"linear-gradient(160deg,#0e0e14,#0b0b10)",border:"1px solid #ffffff08",borderRadius:16,padding:48,textAlign:"center" }}>
           <div style={{ marginBottom:14,display:"flex",justifyContent:"center" }}><EmoIcon e="🎯" size={56} color={C.accent}/></div>
@@ -8226,697 +7456,6 @@ const PageCommunaute = ({ joueur, setPage, bars, focusRefId = null, ongletInitia
 };
 
 // ── PAGE MODE JEU ─────────────────────────────────────────────────────────────
-const PageModeJeu = ({ joueur, setPage, initCat=null }) => {
-  const [categorie, setCategorie] = useState(initCat);
-
-  // ─── Données défis du jour (records + participants) ─────────────────────────
-  const [dailyData, setDailyData] = useState({ finishRecord:null, finishCount:0, scoreurRecord:null, scoreurCount:0, finishPlayed:false, scoreurPlayed:false });
-
-  // ─── Stats fléchettes du jour (count par mode) + partie en cours ───────────
-  const [partieEnCours, setPartieEnCours] = useState(null);
-
-  useEffect(() => {
-    if (categorie !== "sans") return;
-    const today = new Date().toISOString().split("T")[0];
-    const finishPlayed = !!localStorage.getItem(`dp_chrono_${today}`);
-    const scoreurPlayed = localStorage.getItem(`dp_scoreur_locked_${today}`) === "1";
-    Promise.all([
-      sb(`chrono_finish_scores?date_jour=eq.${today}&statut=eq.termine&order=temps_ms.asc&limit=1&select=temps_ms,joueur_pseudo`),
-      sb(`chrono_finish_scores?date_jour=eq.${today}&select=id`),
-      sb(`chrono_scoreur_scores?date_jour=eq.${today}&statut=eq.termine&order=temps_ms.asc&limit=1&select=temps_ms,joueur_pseudo`),
-      sb(`chrono_scoreur_scores?date_jour=eq.${today}&select=id`),
-    ]).then(([fr, fc, sr, sc]) => {
-      setDailyData({
-        finishRecord: fr?.[0] || null,
-        finishCount: fc?.length || 0,
-        scoreurRecord: sr?.[0] || null,
-        scoreurCount: sc?.length || 0,
-        finishPlayed,
-        scoreurPlayed,
-      });
-    });
-  }, [categorie]);
-
-  useEffect(() => {
-    if (categorie !== "fleche") return;
-    // Partie en cours (localStorage scoreur)
-    try {
-      const saved = localStorage.getItem("dp_scoreur_state");
-      if (saved) {
-        const s = JSON.parse(saved);
-        if (s && s.joueurs && s.joueurs.length > 0 && !s.fini) setPartieEnCours(s);
-      }
-    } catch {}
-  }, [categorie]);
-
-  const fmtMs = (ms) => {
-    if (!ms) return "—";
-    const t = Math.floor(ms/100); const d = t%10; const s = Math.floor(t/10)%60; const m = Math.floor(t/600);
-    return m > 0 ? `${m}:${String(s).padStart(2,"0")}.${d}s` : `${s}.${d}s`;
-  };
-
-  // ─── Capsule (Hero header + badges) ─────────────────────────────────────────
-  const Capsule = ({ icon, label, col }) => (
-    <div style={{
-      display:"inline-flex",alignItems:"center",gap:5,
-      padding:"4px 10px",borderRadius:20,
-      background:`linear-gradient(135deg,${col}1f,${col}0a)`,
-      border:`1px solid ${col}55`,
-      fontSize:10,fontWeight:800,color:col,letterSpacing:.5,
-      boxShadow:`0 0 8px ${col}22`,
-      whiteSpace:"nowrap",
-    }}>
-      <EmoIcon e={icon} size={12} style={{verticalAlign:"-2px",marginRight:4}}/>{label}
-    </div>
-  );
-
-  // ─── Carte jeu PREMIUM (refonte) ────────────────────────────────────────────
-  const GameCard = ({ icon: IconComp, label, sub, onClick, col, badge, badgeIcon, played, bgIcon }) => {
-    return (
-      <div onClick={onClick} className="mj-card"
-        style={{
-          position:"relative", overflow:"hidden",
-          // Dégradé raffiné : la couleur du jeu s'éteint en profondeur vers le noir
-          background:`linear-gradient(158deg,${col}3d 0%,${col}1c 34%,#0e0e17 78%,#0b0b12 100%)`,
-          border:`1px solid ${col}59`,
-          borderRadius:22, padding:"16px 16px 14px",
-          cursor:"pointer", userSelect:"none",
-          transition:"transform .18s cubic-bezier(.22,.61,.36,1), box-shadow .18s ease",
-          // Ombre réaliste à 2 couches (contact court + ambiante large) + halo coloré
-          boxShadow:`0 10px 24px -14px #000000e6, 0 2px 6px -3px #00000099, 0 0 18px ${col}1f`,
-          "--mjGlow": `${col}33`,
-        }}>
-        {/* Illustration de fond (inchangée) — mieux intégrée : plus nette et posée en profondeur */}
-        {bgIcon && (
-          <div aria-hidden style={{
-            position:"absolute", right:-10, bottom:-14,
-            fontSize:96, opacity:.07, lineHeight:1,
-            pointerEvents:"none",
-            filter:`drop-shadow(0 2px 6px #000000cc) drop-shadow(0 0 14px ${col}66)`,
-          }}>{bgIcon}</div>
-        )}
-        {/* Halo extérieur diffus */}
-        <div aria-hidden style={{ position:"absolute",top:-34,right:-34,width:150,height:150,borderRadius:"50%",background:`radial-gradient(circle,${col}26 0%,transparent 66%)`,pointerEvents:"none" }}/>
-
-        {/* Top row : icon + badge */}
-        <div style={{ display:"flex",alignItems:"flex-start",gap:13,marginBottom:10,position:"relative" }}>
-          <div style={{
-            flexShrink:0, width:46, height:46, borderRadius:14,
-            background:`linear-gradient(150deg,${col}42,${col}12)`,
-            border:`1px solid ${col}70`,
-            display:"flex",alignItems:"center",justifyContent:"center",
-            boxShadow:`0 4px 12px -6px #000000d9, 0 0 14px ${col}33, inset 0 1px 0 #ffffff24`,
-          }}>
-            <IconComp size={24} color={col} style={{ filter:`drop-shadow(0 1px 1px #00000099) drop-shadow(0 0 5px ${col}5c)` }}/>
-          </div>
-          <div style={{ flex:1,minWidth:0 }}>
-            {/* Hauteur figée : garantit que les cartes restent toutes égales */}
-            <div style={{ display:"flex",alignItems:"center",gap:7,marginBottom:4,flexWrap:"wrap",height:28,overflow:"hidden" }}>
-              <span className="mj-title" style={{ fontWeight:900,color:"#f8fafc",lineHeight:1.15,textShadow:"0 1px 2px #00000080" }}>{label}</span>
-              {badge && (
-                <span className="mj-badge" style={{
-                  background:`linear-gradient(150deg,${col}3d,${col}14)`,
-                  border:`1px solid ${col}7a`,
-                  color:col, fontWeight:900,
-                  borderRadius:999,
-                  textShadow:`0 0 7px ${col}99`,
-                  boxShadow:`inset 0 1px 0 #ffffff2b, 0 1px 5px -2px ${col}80`,
-                  whiteSpace:"nowrap",
-                }}>{badgeIcon} {badge}</span>
-              )}
-              {played && (
-                <span className="mj-badge" style={{
-                  background:"linear-gradient(150deg,#22c55e3d,#22c55e14)", border:"1px solid #22c55e7a",
-                  color:"#4ade80", fontWeight:900,
-                  borderRadius:999,
-                  boxShadow:"inset 0 1px 0 #ffffff2b, 0 1px 5px -2px #22c55e80",
-                  whiteSpace:"nowrap",
-                }}><EmoText s="✓ FAIT" size={9} gap={3}/></span>
-              )}
-            </div>
-            {/* Hauteur figée à 2 lignes → toutes les cartes ont exactement la même taille */}
-            <div style={{
-              fontSize:12, color:"#d3dbe6", lineHeight:1.5,
-              height:"3em", display:"-webkit-box", WebkitLineClamp:2,
-              WebkitBoxOrient:"vertical", overflow:"hidden",
-            }}>{sub}</div>
-          </div>
-        </div>
-
-        {/* Bottom : bouton Jouer */}
-        <div style={{ display:"flex",justifyContent:"flex-end",position:"relative" }}>
-          <span className="mj-play" style={{
-            display:"inline-flex",alignItems:"center",gap:6,
-            padding:"7px 15px",borderRadius:11,
-            background:`linear-gradient(150deg,${col},${col}d0 55%,${col}b0 100%)`,
-            color:"#fff", fontSize:11, fontWeight:900, letterSpacing:1.1,
-            boxShadow:`0 6px 16px -8px ${col}cc, 0 0 14px ${col}3d, inset 0 1px 0 #ffffff5e, inset 0 -2px 6px -2px #00000073`,
-            textShadow:"0 1px 2px #00000073",
-          }}>
-            ▶ JOUER
-          </span>
-        </div>
-      </div>
-    );
-  };
-
-  // ─── Carte jeu IMAGE (bannières fournies : la carte entière est dessinée dans le PNG) ───
-  // Tout est dans l'image (icône, titre, badge, texte, bouton JOUER) : on ne rajoute donc
-  // AUCUN cadre ni fond autour, sinon on doublonnerait la bordure déjà dessinée.
-  // C'est un <button> et pas un <div> : accessible au clavier, et surtout `aria-label` porte
-  // le texte que les lecteurs d'écran ne peuvent pas lire dans une image.
-  // `record` : les 2 bannières de speedrun réservent un encadré vide « RECORD ». On y pose
-  // le temps du jour EN HTML par-dessus l'image — il change tous les jours, donc impossible
-  // de le dessiner dedans. Coordonnées mesurées au pixel sur l'image 1600×360 :
-  // emplacement vide x 744→1054, y 268→328, soit centre 56,2 % / 82,8 %.
-  // La taille du texte suit la largeur de la carte grâce aux unités `cqw` (1 cqw = 1 % de la
-  // largeur du conteneur) : le record reste proportionné du téléphone au grand écran.
-  const GameCardImg = ({ img, label, sub, onClick, priorite = false, record = null }) => (
-    <button
-      type="button" onClick={onClick} className="mj-card mj-card-img"
-      aria-label={record ? `${label} — ${sub} — record du jour ${record}` : `${label} — ${sub}`}
-      style={{
-        display:"block", width:"100%", padding:0, border:"none", background:"none",
-        cursor:"pointer", touchAction:"manipulation", borderRadius:22,
-        transition:"transform .18s cubic-bezier(.22,.61,.36,1), filter .18s ease",
-        position:"relative", containerType:"inline-size",
-      }}
-    >
-      <img
-        src={`/jeux/${img}.webp`} alt=""
-        width={1600} height={360}
-        // Les 2 premières cartes sont visibles d'emblée → chargement immédiat.
-        // Les suivantes attendent le défilement (moins de données au bar, ouverture plus rapide).
-        loading={priorite ? "eager" : "lazy"} decoding="async"
-        style={{ display:"block", width:"100%", height:"auto", borderRadius:22 }}
-      />
-      {record && (
-        <span aria-hidden style={{
-          position:"absolute", left:"56.2%", top:"82.8%", transform:"translate(-50%,-50%)",
-          fontSize:"2.7cqw", fontWeight:900, color:"#fbbf24", letterSpacing:.5,
-          fontVariantNumeric:"tabular-nums", whiteSpace:"nowrap", lineHeight:1,
-          textShadow:"0 0 8px #fbbf2466", pointerEvents:"none",
-        }}>{record}</span>
-      )}
-    </button>
-  );
-
-  // Carte jeu DESSINÉE (sans image). Sert aux jeux qui n'ont pas encore reçu leur
-  // bannière : sinon la carte emprunte celle d'un autre jeu et on se retrouve avec
-  // deux « Double Down » à la suite dans la liste.
-  // ⚠️ Les tailles sont en cqw (pourcentage de la LARGEUR de la carte), comme la
-  // pastille de record : c'est ce qui garde le titre lisible sur un téléphone
-  // comme sur un grand écran, exactement au même format que les bannières
-  // (1600 × 360 → aspect-ratio 40/9).
-  const GameCardTexte = ({ label, sub, badge, onClick, col = "#f59e0b", col2 = "#a855f7" }) => (
-    <button
-      type="button" onClick={onClick} className="mj-card mj-card-img"
-      aria-label={`${label} — ${sub}`}
-      style={{
-        display:"flex", alignItems:"center", gap:"3cqw", width:"100%",
-        padding:"0 4cqw", border:"none", cursor:"pointer", textAlign:"left",
-        touchAction:"manipulation", borderRadius:22, position:"relative",
-        containerType:"inline-size", aspectRatio:"40 / 9", overflow:"hidden",
-        background:"linear-gradient(115deg,#0b0713 0%,#1a0f2e 45%,#2a1108 100%)",
-        boxShadow:`inset 0 0 0 2px ${col}55, inset 0 0 40px ${col2}22`,
-        transition:"transform .18s cubic-bezier(.22,.61,.36,1), filter .18s ease",
-      }}
-    >
-      {/* halo néon décoratif */}
-      <span aria-hidden style={{
-        position:"absolute", right:"-6%", top:"-40%", width:"46%", height:"180%",
-        borderRadius:"50%", pointerEvents:"none",
-        background:`radial-gradient(circle,${col}33 0%,transparent 70%)`,
-      }}/>
-
-      {/* pastille icône, comme sur les bannières */}
-      <span aria-hidden style={{
-        flexShrink:0, width:"9cqw", height:"9cqw", borderRadius:"2.2cqw",
-        background:`linear-gradient(135deg,${col}33,${col2}33)`,
-        boxShadow:`inset 0 0 0 .35cqw ${col}88`,
-        display:"flex", alignItems:"center", justifyContent:"center",
-        fontSize:"4.6cqw", lineHeight:1,
-      }}>🕹️</span>
-
-      <span style={{ flex:1, minWidth:0, display:"flex", flexDirection:"column",
-        alignItems:"flex-start", gap:"1.2cqw", position:"relative" }}>
-        <span aria-hidden style={{
-          fontSize:"7cqw", fontWeight:900, letterSpacing:"-.02em", lineHeight:1,
-          color:"#fff", textShadow:`0 0 2.5cqw ${col}88`,
-        }}>{label}</span>
-        {badge && (
-          <span aria-hidden style={{
-            fontSize:"2.5cqw", fontWeight:900, letterSpacing:".08em", lineHeight:1,
-            color:"#0b0713", background:col, borderRadius:"1cqw", padding:".8cqw 1.5cqw",
-          }}>{badge}</span>
-        )}
-        <span aria-hidden style={{
-          fontSize:"3cqw", fontWeight:600, lineHeight:1.25, color:"#e2e8f0",
-        }}>{sub}</span>
-      </span>
-
-      <span aria-hidden style={{
-        flexShrink:0, display:"flex", alignItems:"center", gap:".8cqw",
-        fontSize:"3.1cqw", fontWeight:900, letterSpacing:".04em", color:"#0b0713",
-        background:`linear-gradient(135deg,${col},#fbbf24)`,
-        borderRadius:"99px", padding:"1.5cqw 2.8cqw", whiteSpace:"nowrap",
-        boxShadow:`0 0 2.5cqw ${col}66`, position:"relative",
-      }}>▶ JOUER</span>
-    </button>
-  );
-
-  // Carte jeu active (ancienne version, encore utilisée pour fléchettes)
-  const ModeBtn = ({ icon: IconComp, label, sub, onClick, col, badge }) => (
-    <div onClick={onClick}
-      style={{ background:"linear-gradient(135deg,#1a1a1a,#141414)",border:`2px solid ${col}33`,borderRadius:16,padding:"18px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:14,transition:"all .15s",userSelect:"none",position:"relative",overflow:"hidden" }}
-      onMouseEnter={e=>{e.currentTarget.style.borderColor=col;e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow=`0 8px 24px ${col}22`;}}
-      onMouseLeave={e=>{e.currentTarget.style.borderColor=col+"33";e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none";}}>
-      <div style={{ flexShrink:0 }}><IconComp size={36} color={col}/></div>
-      <div style={{ flex:1 }}>
-        <div style={{ fontWeight:800,fontSize:16,color:"#f1f5f9",marginBottom:2 }}>{label}</div>
-        <div style={{ fontSize:12,color:"#94a3b8",lineHeight:1.4 }}>{sub}</div>
-      </div>
-      {badge && <span style={{ background:`${col}22`,border:`1px solid ${col}55`,color:col,fontSize:11,fontWeight:700,borderRadius:6,padding:"3px 7px",flexShrink:0 }}>{badge}</span>}
-      {!badge && <ChevronRight size={18} color={col}/>}
-    </div>
-  );
-
-  // Carte jeu à venir (grisée)
-  const SoonBtn = ({ icon: IconComp, label, sub }) => (
-    <div style={{ background:"#111",border:`1px solid #2a2a2a`,borderRadius:16,padding:"16px",display:"flex",alignItems:"center",gap:14,opacity:.5,userSelect:"none" }}>
-      <div style={{ flexShrink:0,filter:"grayscale(1)" }}><IconComp size={34} color={C.muted}/></div>
-      <div style={{ flex:1 }}>
-        <div style={{ fontWeight:700,fontSize:15,color:"#94a3b8" }}>{label}</div>
-        <div style={{ fontSize:12,color:"#64748b",lineHeight:1.4 }}>{sub}</div>
-      </div>
-      <span style={{ background:"#1a1a1a",border:"1px solid #2a2a2a",color:"#64748b",fontSize:11,fontWeight:700,borderRadius:6,padding:"3px 7px",flexShrink:0 }}>Bientôt</span>
-    </div>
-  );
-
-  const CatBtn = ({ icon: IconComp, label, sub, id, col }) => (
-    <div onClick={()=>setCategorie(id)}
-      style={{ background:`linear-gradient(135deg,${col}18,${col}08)`,border:`2px solid ${col}55`,borderRadius:20,padding:"28px 22px",cursor:"pointer",transition:"all .15s",userSelect:"none",textAlign:"center" }}
-      onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-4px)";e.currentTarget.style.boxShadow=`0 14px 32px ${col}33`;}}
-      onMouseLeave={e=>{e.currentTarget.style.transform="translateY(0)";e.currentTarget.style.boxShadow="none";}}>
-      <div style={{ marginBottom:10,display:"flex",justifyContent:"center" }}><IconComp size={52} color={col}/></div>
-      <div style={{ fontWeight:900,fontSize:20,color:col,marginBottom:6 }}>{label}</div>
-      <div style={{ fontSize:13,color:C.muted,lineHeight:1.6,whiteSpace:"pre-line" }}>{sub}</div>
-      <div style={{ marginTop:14,background:col,borderRadius:10,padding:"10px",fontWeight:800,fontSize:14,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:6 }}>Accéder <ChevronRight size={14}/></div>
-    </div>
-  );
-
-  if (!categorie) return (
-    <div style={{ maxWidth:700,margin:"0 auto",padding:"24px 16px" }}>
-      <button onClick={()=>setPage("home")} style={{ background:"none",border:"none",color:C.muted,cursor:"pointer",marginBottom:10,fontSize:13,display:"flex",alignItems:"center",gap:6,padding:"10px 6px",minHeight:44,touchAction:"manipulation" }}>
-        <ArrowLeft size={16}/> Accueil
-      </button>
-      <h1 style={{ fontWeight:800,fontSize:22,marginBottom:4,display:"flex",alignItems:"center",gap:8 }}>
-        <Gamepad2 size={22} color={C.accent}/> Mode de jeu
-      </h1>
-      <p style={{ color:C.muted,fontSize:13,marginBottom:24 }}>Choisis ta catégorie</p>
-      <div style={{ display:"flex",flexDirection:"column",gap:16 }}>
-        <CatBtn id="fleche" icon={Target} label="Jeux avec fléchettes"
-          sub={"501 · 301 · Cricket · Around the Clock\nKiller · Shanghai · Tournoi entre potes"} col="#f59e0b"/>
-        <CatBtn id="sans" icon={Brain} label="Jeux sans fléchettes"
-          sub={"Rush Mode · Calcul finish\nQuiz · Défis mentaux · Jeux communautaires"} col="#ef4444"/>
-      </div>
-    </div>
-  );
-
-  // ─── REFONTE : Jeux avec fléchettes (salle de jeux Dart Point) ─────────────
-  if (categorie === "fleche") {
-    return (
-      <div style={{ maxWidth:700,margin:"0 auto",padding:"18px 14px 32px" }}>
-        <style>{`
-          @keyframes mjCardIn { from{opacity:0;transform:translateY(12px) scale(.985)} to{opacity:1;transform:none} }
-          /* Halo orange sobre : on n'anime qu'une ombre légère (pas de gros flou intérieur = pas de repaint coûteux) */
-          @keyframes mjHeroGlow {
-            0%,100% { box-shadow:0 14px 34px -18px #000000e6, 0 0 20px #f9731614, inset 0 1px 0 #ffffff12; }
-            50%     { box-shadow:0 16px 38px -18px #000000e6, 0 0 32px #f9731628, inset 0 1px 0 #ffffff18; }
-          }
-          @keyframes mjShine { 0%{transform:translateX(-160%) skewX(-20deg)} 100%{transform:translateX(300%) skewX(-20deg)} }
-          @keyframes mjPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
-
-          .mj-card { animation: mjCardIn .5s cubic-bezier(.22,.61,.36,1) both; -webkit-tap-highlight-color: transparent; transform: translateZ(0); }
-
-          /* Effet verre : voile de lumière très léger en haut de la carte */
-          .mj-card::before {
-            content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-            background:linear-gradient(180deg,#ffffff0e 0%,#ffffff06 16%,#ffffff00 46%);
-          }
-          /* Reflet de bordure + assise sombre en bas = profondeur */
-          .mj-card::after {
-            content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-            box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px #ffffff0a, inset 0 -18px 28px -22px #000000a6;
-          }
-
-          /* Cartes-image : tout le décor (cadre, reflet, ombre) est DÉJÀ dessiné dans le PNG.
-             On coupe donc le voile de verre et le liseré interne de .mj-card, sinon ils se
-             superposent à l'illustration — et comme le bouton n'est pas positionné, ils
-             iraient même se coller ailleurs sur la page. */
-          .mj-card-img::before, .mj-card-img::after { content:none; }
-          .mj-card-img:active { transform: scale(.985); }
-          .mj-card-img:focus-visible { outline:3px solid #f97316; outline-offset:3px; }
-          @media (hover:hover) { .mj-card-img:hover { filter:brightness(1.07); } }
-
-          /* Apparition en cascade — uniquement les cartes de la liste (le hero garde son propre délai) */
-          .mj-list > .mj-card:nth-child(2){ animation-delay:.05s }
-          .mj-list > .mj-card:nth-child(3){ animation-delay:.10s }
-          .mj-list > .mj-card:nth-child(4){ animation-delay:.15s }
-          .mj-list > .mj-card:nth-child(5){ animation-delay:.20s }
-          .mj-list > .mj-card:nth-child(6){ animation-delay:.25s }
-          .mj-list > .mj-card:nth-child(7){ animation-delay:.30s }
-
-          /* !important OBLIGATOIRE : une animation en fill-mode "both" bat une déclaration normale. */
-          @media (hover:hover) {
-            .mj-card:hover { transform:translateY(-2px) !important; box-shadow:0 16px 30px -16px #000000f2, 0 0 22px var(--mjGlow,#00000000), inset 0 1px 0 #ffffff1f !important; }
-            .mj-card:hover .mj-play { transform:translateY(-1px); }
-          }
-          .mj-card:active { transform:translateY(-1px) scale(.985) !important; transition-duration:.1s !important; }
-          .mj-card:active .mj-play { transform:scale(.965); }
-          .mj-play { transition: transform .14s cubic-bezier(.22,.61,.36,1), box-shadow .14s ease; }
-
-          .mj-title { font-size:20px; letter-spacing:.2px; }
-          .mj-badge { font-size:9px; padding:3px 8px; letter-spacing:.9px; }
-          /* Très petits écrans : on resserre titre ET badge pour que le badge ne soit jamais coupé */
-          @media (max-width:359px){
-            .mj-title { font-size:15px; letter-spacing:0; }
-            .mj-badge { font-size:8px; padding:2px 6px; letter-spacing:.3px; }
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            .mj-card, .mj-card * { animation:none !important; transition:none !important; }
-            .mj-card { opacity:1 !important; transform:none !important; }
-          }
-        `}</style>
-
-        <button onClick={()=>initCat ? setPage("home") : setCategorie(null)} style={{ background:"none",border:"none",color:C.muted,cursor:"pointer",marginBottom:14,fontSize:13,display:"flex",alignItems:"center",gap:6,padding:0 }}>
-          <ArrowLeft size={16}/> {initCat ? "Accueil" : "Retour"}
-        </button>
-
-        {/* ═══ HERO HEADER ═══ */}
-        <div className="mj-card" style={{
-          position:"relative", overflow:"hidden",
-          background:"radial-gradient(120% 95% at 50% -20%,#f9731622 0%,#f9731608 38%,#00000000 72%),"
-                    +"radial-gradient(ellipse at center,#1a0a00 0%,#0f0500 60%,#0a0306 100%)",
-          border:"1px solid #f9731647",
-          borderRadius:22, padding:"24px 18px 21px",
-          textAlign:"center", marginBottom:16,
-          animation:"mjHeroGlow 6.5s ease-in-out infinite, mjCardIn .55s cubic-bezier(.22,.61,.36,1) both",
-        }}>
-          {/* Reflet balayant : dégradé déjà doux (pas de filter animé) */}
-          <div aria-hidden style={{ position:"absolute",top:0,left:0,bottom:0,width:120,background:"linear-gradient(90deg,#ffffff00 0%,#ffffff05 30%,#ffffff0d 50%,#ffffff05 70%,#ffffff00 100%)",animation:"mjShine 7s ease-in-out infinite",pointerEvents:"none" }}/>
-          <div style={{
-            fontSize:"clamp(20px,5.6vw,26px)",fontWeight:900,lineHeight:1.18,
-            background:"linear-gradient(135deg,#fbbf24 0%,#f97316 52%,#ef4444 100%)",
-            WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", backgroundClip:"text",
-            letterSpacing:2, position:"relative",
-            filter:"drop-shadow(0 1px 0 #00000073) drop-shadow(0 0 14px #f9731630)",
-          }}>
-            LA SALLE DE JEUX DART POINT
-          </div>
-        </div>
-
-        {/* ═══ REPRENDRE UNE PARTIE ═══ */}
-        {partieEnCours && (
-          <div className="mj-card" onClick={()=>setPage("scoreur")} style={{
-            position:"relative", overflow:"hidden",
-            background:"linear-gradient(135deg,#1a0a00,#0f0500)",
-            border:"2px solid #fbbf24",
-            borderRadius:14, padding:"12px 14px",
-            cursor:"pointer", userSelect:"none", marginBottom:12,
-            boxShadow:"0 0 18px #fbbf2466, inset 0 1px 0 #ffffff10",
-            "--mjShadow": "#fbbf2488",
-          }}>
-            <div aria-hidden style={{ position:"absolute",top:0,left:0,bottom:0,width:60,background:"linear-gradient(90deg,transparent,#ffffff20,transparent)",animation:"mjShine 2.5s ease-in-out infinite",pointerEvents:"none" }}/>
-            <div style={{ display:"flex",alignItems:"center",gap:10,position:"relative" }}>
-              <div style={{
-                fontSize:24,width:40,height:40,borderRadius:10,
-                background:"linear-gradient(135deg,#fbbf2444,#fbbf2411)",
-                border:"1px solid #fbbf24aa",
-                display:"flex",alignItems:"center",justifyContent:"center",
-                boxShadow:"0 0 12px #fbbf2466",
-                animation:"mjPulse 1.8s ease-in-out infinite",
-              }}><EmoIcon e="🎯" size={20} color="#fbbf24"/></div>
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:9,fontWeight:900,color:"#fbbf24",letterSpacing:2 }}>━ REPRENDRE MA PARTIE ━</div>
-                <div style={{ fontSize:13,fontWeight:900,color:"#fff",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>
-                  {partieEnCours.mode || "501"} · {(partieEnCours.joueurs || []).map(j => j.nom).join(" vs ")}
-                </div>
-              </div>
-              <span style={{
-                padding:"6px 12px",borderRadius:8,
-                background:"linear-gradient(135deg,#fbbf24,#f59e0b)",
-                color:"#3b1f00",fontSize:11,fontWeight:900,letterSpacing:1,
-                boxShadow:"0 2px 8px #fbbf2488, inset 0 1px 0 #ffffff44",
-              }}>▶ REPRENDRE</span>
-            </div>
-          </div>
-        )}
-
-        {/* ═══ TOUS LES MODES ═══ */}
-        <div className="mj-list" style={{ display:"flex",flexDirection:"column",gap:14 }}>
-          {/* Bannières fournies par l'utilisateur (public/jeux/*.webp). Le libellé et le texte
-              restent ici : ils ne s'affichent plus à l'écran (ils sont dessinés dans l'image)
-              mais servent d'aria-label pour les lecteurs d'écran. */}
-
-          {/* 1. 501 ou 301 — le choix du mode se fait ensuite dans le scoreur */}
-          <GameCardImg img="501-301" label="501 ou 301" priorite
-            sub="Le grand classique. Choisis 501 ou 301, descends à 0 et termine sur un double."
-            onClick={()=>setPage("scoreur")}/>
-
-          {/* 2. Affronte le bot d'un pote — libellé recopié de la bannière (v2 des images) */}
-          <GameCardImg img="bot" label="Affronte le bot d'un pote" priorite
-            sub="Joue contre le bot de ton pote comme s'il était à côté de toi, avec son véritable niveau et son style de jeu."
-            onClick={()=>setPage("scoreur-bot")}/>
-
-          {/* 3. Cricket */}
-          <GameCardImg img="cricket" label="Cricket"
-            sub="Ferme les zones 15-20 + Bull avant ton adversaire."
-            onClick={()=>setPage("cricket-config")}/>
-
-          {/* 4. Tournoi */}
-          <GameCardImg img="tournoi" label="Tournoi"
-            sub="Organise ton propre tournoi privé entre amis."
-            onClick={()=>setPage("tournois-potes")}/>
-
-          {/* 5. Arcade — X01 avec cadeaux et pouvoirs.
-              Carte DESSINÉE en attendant sa vraie bannière : avec l'image de Double
-              Down, la liste affichait deux « Double Down » identiques à la suite. */}
-          <GameCardTexte label={JEU.toUpperCase()} badge="BÊTA"
-            sub="Cadeaux, pouvoirs et crasses : tout peut basculer."
-            onClick={()=>setPage("arcade")}/>
-
-          {/* 6. Double Down */}
-          <GameCardImg img="double-down" label="Double Down"
-            sub="Atteins la cible imposée sur 9 manches. Rate-la et ton score est divisé par deux !"
-            onClick={()=>setPage("double-down")}/>
-
-          {/* 6. Capital */}
-          <GameCardImg img="capital" label="Capital"
-            sub="Précision et stratégie. Chaque cible compte."
-            onClick={()=>setPage("jeux-capital")}/>
-
-          {/* 7. Touché-Coulé */}
-          <GameCardImg img="touche-coule" label="Touché-Coulé"
-            sub="Bataille navale sur cible : place ta flotte, coule celle de l'adversaire."
-            onClick={()=>setPage("touche-coule")}/>
-
-          {/* 8. Horloge Double (Around the Clock) */}
-          <GameCardImg img="horloge-double" label="Horloge Double"
-            sub="Enchaîne D1 à D20, Bull et Double Bull. Chrono par cible."
-            onClick={()=>setPage("horloge-double")}/>
-        </div>
-      </div>
-    );
-  }
-
-  // ─── REFONTE : Mini Jeux & Défis ────────────────────────────────────────────
-  // Les 2 défis du jour featured en tête de liste
-  const featuredList = [
-    { name:"Finish Speedrun", img:"finish-speedrun", target:"chrono-finish", col:"#a78bfa", icon:Timer, record:dailyData.finishRecord, count:dailyData.finishCount, played:dailyData.finishPlayed, drix:"+5 à +20", desc:"5 finishes le plus vite possible" },
-    { name:"Scoreur Speedrun", img:"scoreur-speedrun", target:"chrono-scoreur", col:"#60a5fa", icon:Zap, record:dailyData.scoreurRecord, count:dailyData.scoreurCount, played:dailyData.scoreurPlayed, drix:"+5 à +20", desc:"501 → 0 en calcul mental" },
-  ];
-
-  const dailyChallenges = [
-    { name:"Finish Speedrun", done:dailyData.finishPlayed, col:"#a78bfa" },
-    { name:"Scoreur Speedrun", done:dailyData.scoreurPlayed, col:"#60a5fa" },
-  ];
-  const doneCount = dailyChallenges.filter(d => d.done).length;
-
-  return (
-    <div style={{ maxWidth:700,margin:"0 auto",padding:"18px 14px 32px" }}>
-      <style>{`
-        @keyframes mjCardIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes mjHeroGlow { 0%,100%{box-shadow:0 0 24px #f9731633,inset 0 0 40px #f9731611} 50%{box-shadow:0 0 40px #f9731655,inset 0 0 60px #f9731622} }
-        @keyframes mjShine { 0%{transform:translateX(-150%) skewX(-22deg)} 100%{transform:translateX(280%) skewX(-22deg)} }
-        @keyframes mjPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
-        .mj-card { animation: mjCardIn .35s cubic-bezier(.34,1.2,.64,1) both; }
-        .mj-card:hover, .mj-card:active { transform:translateY(-3px) !important; box-shadow:0 8px 28px var(--mjShadow,#0006), inset 0 1px 0 #ffffff15 !important; }
-      `}</style>
-
-      <button onClick={()=>initCat ? setPage("home") : setCategorie(null)} style={{ background:"none",border:"none",color:C.muted,cursor:"pointer",marginBottom:14,fontSize:13,display:"flex",alignItems:"center",gap:6,padding:0 }}>
-        <ArrowLeft size={16}/> {initCat ? "Accueil" : "Retour"}
-      </button>
-
-      {/* ═══ HERO HEADER ═══ */}
-      <div className="mj-card" style={{
-        position:"relative", overflow:"hidden",
-        background:"radial-gradient(ellipse at center,#1a0a00 0%,#0f0500 60%,#0a0306 100%)",
-        border:"1.5px solid #f9731677",
-        borderRadius:18, padding:"16px 14px 14px",
-        textAlign:"center", marginBottom:12,
-        animation:"mjHeroGlow 3.5s ease-in-out infinite, mjCardIn .35s cubic-bezier(.34,1.2,.64,1) both",
-      }}>
-        <div aria-hidden style={{ position:"absolute",top:0,left:0,bottom:0,width:100,background:"linear-gradient(90deg,transparent,#ffffff10,transparent)",animation:"mjShine 4s ease-in-out infinite",pointerEvents:"none" }}/>
-        <div style={{ fontSize:9,fontWeight:900,color:"#f97316",letterSpacing:3,marginBottom:4,textShadow:"0 0 8px #f9731688" }}>━ SALLE D'ENTRAÎNEMENT ━</div>
-        <div style={{
-          fontSize:"clamp(22px,6vw,28px)",fontWeight:900,lineHeight:1,
-          background:"linear-gradient(135deg,#fbbf24 0%,#f97316 50%,#ef4444 100%)",
-          WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent",
-          letterSpacing:1.5, marginBottom:10,
-        }}>
-          MINI JEUX & DÉFIS
-        </div>
-        <div style={{ display:"flex",justifyContent:"center",gap:6,flexWrap:"wrap" }}>
-          <Capsule icon="🏆" label="CLASSEMENTS QUOTIDIENS" col="#fbbf24"/>
-          <Capsule icon="💎" label="DRIX À GAGNER" col="#a78bfa"/>
-          <Capsule icon="🔥" label="BADGES À DÉBLOQUER" col="#ef4444"/>
-        </div>
-      </div>
-
-      {/* ═══ PROGRESSION QUOTIDIENNE ═══ */}
-      <div className="mj-card" style={{
-        background:"linear-gradient(135deg,#0a0a14,#08080f)",
-        border:"1px solid #2a2a3a",
-        borderRadius:14, padding:"10px 12px", marginBottom:12,
-      }}>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
-          <span style={{ fontSize:10,fontWeight:900,color:"#94a3b8",letterSpacing:2 }}><EmoText s="🎯 TES DÉFIS AUJOURD'HUI" size={11} gap={4}/></span>
-          <span style={{ fontSize:10,fontWeight:900,color:doneCount===dailyChallenges.length?"#22c55e":"#fbbf24",letterSpacing:1 }}>
-            {doneCount}/{dailyChallenges.length} {doneCount===dailyChallenges.length?<Check size={10} strokeWidth={3} style={{verticalAlign:"-1px"}}/>:""}
-          </span>
-        </div>
-        <div style={{ display:"flex",gap:6,flexWrap:"wrap" }}>
-          {dailyChallenges.map((d,i) => (
-            <div key={i} style={{
-              flex:"1 1 calc(50% - 3px)",
-              display:"flex",alignItems:"center",gap:6,
-              padding:"6px 10px",borderRadius:8,
-              background: d.done ? "#052e1633" : "#0f0f18",
-              border: d.done ? "1px solid #22c55e55" : `1px solid ${d.col}33`,
-            }}>
-              <EmoIcon e={d.done ? "✅" : "⏳"} size={14} color={d.done?"#22c55e":d.col}/>
-              <span style={{ fontSize:11,fontWeight:800,color:d.done?"#22c55e":d.col,flex:1 }}>{d.name}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ═══ DÉFIS DU JOUR FEATURED (Finish + Scoreur) ═══ */}
-      {/* Les 2 défis du jour, en bannière. Le titre, le badge et l'illustration sont
-          dessinés dans l'image ; seul le RECORD du jour est posé par-dessus, car il
-          change chaque jour. L'info « déjà joué » reste visible juste au-dessus, dans
-          « TES DÉFIS AUJOURD'HUI ». */}
-      {featuredList.map((featured) => (
-        <div key={featured.target} style={{ marginBottom:12 }}>
-          <GameCardImg img={featured.img} label={featured.name} sub={featured.desc} priorite
-            record={featured.record ? fmtMs(featured.record.temps_ms) : "—"}
-            onClick={()=>setPage(featured.target)}/>
-        </div>
-      ))}
-
-      {/* ═══ AUTRES JEUX ═══ */}
-      <div style={{ fontSize:10,fontWeight:900,color:"#64748b",letterSpacing:2.5,marginBottom:8,paddingLeft:4 }}>
-        <EmoIcon e="🎮" size={11} color="#64748b" style={{verticalAlign:"-2px",marginRight:5}}/>TOUS LES MODES
-      </div>
-      <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
-        <GameCardImg img="rush-mode" label="Rush Mode" priorite
-          sub="Calcul mental sous pression : score, finishes, bust, routes."
-          onClick={()=>setPage("rush-mode")}/>
-
-        <GameCardImg img="calcul-finish" label="Calcul Finish" priorite
-          sub="Entraîne-toi à construire tes finishes en 1, 2 ou 3 fléchettes."
-          onClick={()=>setPage("entrainement-finish")}/>
-      </div>
-    </div>
-  );
-};
-
-// ── PAGE HOME ─────────────────────────────────────────────────────────────────
-const Home = ({ joueur, setJoueur, defisCount, demandesAmisCount=0, bars, associations, tournois, setPage, setBarSlug, setAssoSlug, setTournoiSlug, setVilleFilter, barsActifs }) => {
-  if (joueur) return <HomeDashboard joueur={joueur} setJoueur={setJoueur} setPage={setPage} bars={bars} defisCount={defisCount} demandesAmisCount={demandesAmisCount} associations={associations} tournois={tournois} barsActifs={barsActifs} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug} setTournoiSlug={setTournoiSlug}/>;
-
-  // ── Landing page publique ─────────────────────────────────────────────────────
-  return (
-    <div style={{
-      minHeight:"100vh",
-      background:"linear-gradient(160deg,#0a0a0a 0%,#1a0800 50%,#0a0a10 100%)",
-      display:"flex", flexDirection:"column", alignItems:"center",
-      justifyContent:"center", padding:"32px 20px",
-      fontFamily:"Inter,sans-serif",
-    }}>
-      <style>{`
-        @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
-        @keyframes glow   { 0%,100% { filter:drop-shadow(0 0 18px #f9731655); } 50% { filter:drop-shadow(0 0 36px #f97316aa); } }
-        .lp-btn { transition: transform .15s, box-shadow .15s; }
-        .lp-btn:active { transform:scale(0.97) !important; }
-      `}</style>
-
-      {/* Logo */}
-      <div style={{ animation:"fadeUp .5s ease-out both", marginBottom:40 }}>
-        <img
-          src="/logo dart point/logo 2 accueil.png"
-          alt="DartPoint"
-          style={{ width:"clamp(160px,42vw,240px)", borderRadius:22, animation:"glow 3s ease-in-out infinite" }}
-        />
-      </div>
-
-      {/* Boutons */}
-      <div style={{ width:"100%", maxWidth:420, display:"flex", flexDirection:"column", gap:16, animation:"fadeUp .5s .1s ease-out both" }}>
-
-        {/* Bouton 1 — Trouve ton spot (image 16:9) */}
-        <div
-          className="lp-btn"
-          onClick={() => setPage("bars")}
-          style={{ borderRadius:18, overflow:"hidden", cursor:"pointer", userSelect:"none", boxShadow:"0 8px 32px #f9731644" }}
-          onMouseEnter={e=>{ e.currentTarget.style.transform="translateY(-3px)"; e.currentTarget.style.boxShadow="0 14px 40px #f9731666"; }}
-          onMouseLeave={e=>{ e.currentTarget.style.transform="translateY(0)";    e.currentTarget.style.boxShadow="0 8px 32px #f9731644"; }}
-        >
-          <img src="/trouve ton spot 16.92.png" alt="Trouve ton spot" style={{ width:"100%", display:"block" }}/>
-        </div>
-
-        {/* Bouton 2 — Scoreur rapide */}
-        <div
-          className="lp-btn"
-          onClick={() => setPage("scoreur-libre")}
-          style={{ borderRadius:18, overflow:"hidden", cursor:"pointer", userSelect:"none", boxShadow:"0 8px 32px #22c55e22" }}
-          onMouseEnter={e=>{ e.currentTarget.style.transform="translateY(-3px)"; e.currentTarget.style.boxShadow="0 14px 40px #22c55e44"; }}
-          onMouseLeave={e=>{ e.currentTarget.style.transform="translateY(0)";    e.currentTarget.style.boxShadow="0 8px 32px #22c55e22"; }}
-        >
-          <img src="/scoreur 16.9.png" alt="Scoreur" style={{ width:"100%", display:"block" }}/>
-        </div>
-
-        {/* Bouton 3 — Créer mon compte */}
-        <div
-          className="lp-btn"
-          onClick={() => setPage("connexion")}
-          style={{ borderRadius:18, overflow:"hidden", cursor:"pointer", userSelect:"none", boxShadow:"0 8px 32px #a78bfa22" }}
-          onMouseEnter={e=>{ e.currentTarget.style.transform="translateY(-3px)"; e.currentTarget.style.boxShadow="0 14px 40px #a78bfa44"; }}
-          onMouseLeave={e=>{ e.currentTarget.style.transform="translateY(0)";    e.currentTarget.style.boxShadow="0 8px 32px #a78bfa22"; }}
-        >
-          <img src="/créer un compte 16.9.png" alt="Créer mon compte" style={{ width:"100%", display:"block" }}/>
-        </div>
-      </div>
-
-      {/* Signature discrète */}
-      <div style={{ marginTop:40, color:"#ffffff22", fontSize:11, letterSpacing:1, animation:"fadeUp .5s .2s ease-out both" }}>
-        DART POINT · Le réseau fléchettes
-      </div>
-    </div>
-  );
-};
-
 // ── PAGE BARS — REWORK COMPLET ────────────────────────────────────────────────
 const Bars = ({ bars, associations=[], setPage, setBarSlug, setAssoSlug=()=>{}, villeFilter, setVilleFilter, barsActifs }) => {
   const [search, setSearch]       = useState("");
@@ -9322,7 +7861,7 @@ const Bars = ({ bars, associations=[], setPage, setBarSlug, setAssoSlug=()=>{}, 
           )}
 
           {/* FABs */}
-          <div style={{ position:"fixed",bottom:24,right:16,zIndex:500,display:"flex",flexDirection:"column",gap:10,alignItems:"flex-end" }}>
+          <div style={{ position:"fixed",bottom:"calc(var(--bas-fixe) + 16px)",right:16,zIndex:250,display:"flex",flexDirection:"column",gap:10,alignItems:"flex-end" }}>
             {barsActifs.length>0&&(
               <button onClick={()=>{ setChipFilter("actifs"); setView("liste"); }} style={{ background:"linear-gradient(135deg,#22c55e,#16a34a)",color:"#fff",border:"none",borderRadius:50,padding:"10px 14px",cursor:"pointer",fontSize:12,fontWeight:700,boxShadow:"0 4px 20px #22c55e55",display:"flex",alignItems:"center",gap:6 }}>
                 <Target size={14}/> Partie
@@ -9428,7 +7967,7 @@ const Bars = ({ bars, associations=[], setPage, setBarSlug, setAssoSlug=()=>{}, 
           </div>
 
           {/* FAB asso */}
-          <div style={{ position:"fixed",bottom:24,right:16,zIndex:500 }}>
+          <div style={{ position:"fixed",bottom:"calc(var(--bas-fixe) + 16px)",right:16,zIndex:250 }}>
             <button onClick={()=>setPage("proposer-asso")} style={{ background:"linear-gradient(135deg,#7c3aed,#6d28d9)",color:"#fff",border:"none",borderRadius:50,padding:"11px 18px",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 20px #7c3aed55",display:"flex",alignItems:"center",gap:7 }}>
               <span style={{ fontSize:16 }}>+</span> Ajouter une asso
             </button>
@@ -9811,7 +8350,7 @@ const BarDetail = ({ slug, allBars, associations, setBars, setPage, setAssoSlug,
       </div>
 
       {/* ── STICKY CTA ── */}
-      <div style={{ position:"fixed",bottom:0,left:0,right:0,zIndex:200,padding:"10px 16px 22px",background:"linear-gradient(transparent,#0f0f0f 35%)",pointerEvents:"none" }}>
+      <div className="rf-cta-bas" style={{ position:"fixed",bottom:"var(--bas-fixe)",left:0,right:0,zIndex:200,padding:"10px 16px 22px",background:"linear-gradient(transparent,#0f0f0f 35%)",pointerEvents:"none" }}>
         <div style={{ maxWidth:860,margin:"0 auto",display:"flex",gap:10,pointerEvents:"auto" }}>
           <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ flex:1,textDecoration:"none" }}>
             <button style={{ width:"100%",background:C.card,color:C.text,border:`1px solid ${C.border}`,borderRadius:14,padding:"13px 0",fontSize:14,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6 }}><MapPin size={15}/> Itinéraire</button>
@@ -9852,7 +8391,7 @@ const Associations = ({ associations, setPage, setAssoSlug }) => {
         <Btn onClick={()=>setPage("proposer-asso")} style={{ background:"#7c3aed",fontSize:13 }}>🫂 Proposer une association</Btn>
       </div>
       {/* FAB */}
-      <div style={{ position:"fixed",bottom:24,right:16,zIndex:500 }}>
+      <div style={{ position:"fixed",bottom:"calc(var(--bas-fixe) + 16px)",right:16,zIndex:250 }}>
         <button onClick={()=>setPage("proposer-asso")} style={{ background:"linear-gradient(135deg,#7c3aed,#6d28d9)",color:"#fff",border:"none",borderRadius:50,padding:"11px 18px",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 20px #7c3aed55",display:"flex",alignItems:"center",gap:7 }}>
           <span style={{ fontSize:16 }}>+</span> Ajouter une asso
         </button>
@@ -10904,7 +9443,7 @@ function MapPicker({ value, onChange, address, ville, cp, height=220, quoi="le b
       </div>
       <div style={{ position:"relative", height, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
         {!ready && <div style={{ position:"absolute", inset:0, background:"#1a1f2e", display:"flex", alignItems:"center", justifyContent:"center", gap:8, zIndex:10, color:C.muted, fontSize:13 }}><EmoIcon e="🗺️" size={15}/>Chargement de la carte…</div>}
-        <div ref={divRef} style={{ width:"100%", height:"100%" }} />
+        <div ref={divRef} style={{ width:"100%", height:"100%", isolation:"isolate" }} />
       </div>
       <div style={{ fontSize:12, color: value && value.lat != null ? C.green : C.muted }}>
         {value && value.lat != null
@@ -11449,7 +9988,7 @@ const ProposerAsso = ({ onSubmit, associations = [], bars = [], setPage, setAsso
 
       {err && <div style={{ background:"#1a0000", border:`1px solid ${C.red}44`, borderRadius:11, padding:12, marginBottom:12 }}><p style={{ color:C.red, fontSize:13, margin:0 }}>{err}</p></div>}
 
-      <Btn onClick={envoyer} disabled={sending} style={{ padding:"14px 22px", fontSize:15.5, background:"#7c3aed" }}>
+      <Btn onClick={envoyer} disabled={sending} style={{ padding:"14px 22px", fontSize:15.5, background:"#7c3aed", color:"#fff", WebkitTextFillColor:"#fff" }}>
         {sending ? "Envoi…" : "Envoyer →"}
       </Btn>
       {manquants.length > 0 && (
@@ -14685,6 +13224,7 @@ const ONBOARDING_SECTIONS = [
 // ── APP ───────────────────────────────────────────────────────────────────────
 // ── HELP CONTENT par page ─────────────────────────────────────────────────────
 // ── Écran d'accueil / onboarding : carrousel multi-pages « donne envie de créer un compte » ──
+const AIDE_PASSEE = "dp_aide_auto_off";
 const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
   const SLIDES = [
     { key:"welcome", emoji:"🎯", accent:"#f97316", title:"Bienvenue sur Dart Point",
@@ -14710,7 +13250,10 @@ const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
   const s = SLIDES[idx];
 
   const done = () => { try { localStorage.setItem("dp_onboarding_done", "true"); } catch(e){ /* ignore */ } onDone && onDone(); };
-  const creerCompte = () => { done(); setPage && setPage("connexion"); };
+  const creerCompte = () => { done(); setPage && setPage("inscription"); };
+  // « Passer » = plus aucun tutoriel : les fiches d'aide ne s'ouvrent plus toutes seules non plus
+  // (elles restent dans le menu, « Aide de cette page »).
+  const passer = () => { try { localStorage.setItem(AIDE_PASSEE, "1"); } catch { /* stockage indisponible */ } done(); };
   const next = () => setIdx(i => Math.min(last, i + 1));
   const prev = () => setIdx(i => Math.max(0, i - 1));
   const onTS = e => { touchX.current = e.touches[0].clientX; };
@@ -14802,13 +13345,13 @@ const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
       <style>{`@keyframes obIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}`}</style>
 
       {/* Progression + Passer */}
-      <div style={{ flexShrink:0, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 18px 10px" }}>
+      <div style={{ flexShrink:0, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"calc(8px + env(safe-area-inset-top)) 10px 4px 18px" }}>
         <div style={{ display:"flex", gap:6 }}>
           {SLIDES.map((_, i) => (
             <div key={i} style={{ width:i===idx?22:7, height:7, borderRadius:4, background:i===idx?s.accent:(i<idx?"#3a3a44":"#26262e"), transition:"all .25s" }}/>
           ))}
         </div>
-        <button onClick={done} style={{ background:"none", border:"none", color:"#6b7280", fontSize:13, fontWeight:700, cursor:"pointer", padding:6, touchAction:"manipulation" }}>Passer</button>
+        <button onClick={passer} style={{ background:"none", border:"none", color:"#C9C6C1", fontSize:15, fontWeight:700, cursor:"pointer", padding:"0 10px", minHeight:44, touchAction:"manipulation" }}>Passer</button>
       </div>
 
       {/* Slide (swipe) */}
@@ -14851,12 +13394,13 @@ const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
 };
 
 const HELP_CONTENT = {
-  home:           { emoji:"🏠", title:"Tableau de bord", items:[
-    {icon:"💬",label:"Le Comptoir",text:"Le Comptoir, c'est le fil social de DartPoint. Retrouve les posts, victoires et présences de tes amis. Tu peux aussi publier un message ou partager un résultat depuis cette section."},
-    {icon:"⚔️",label:"Défis",text:"Consulte les défis reçus et envoyés. Un badge rouge indique les défis en attente de réponse. Les duels classés impactent ton score DRIX."},
-    {icon:"💎",label:"Classement DRIX",text:"Ton classement DRIX évolue à chaque duel enregistré. Clique sur la tuile Classement pour voir ton rang et l'historique de ta progression."},
-    {icon:"🎮",label:"Modes de jeu",text:"Accède directement aux mini-jeux : Scoreur 501/301, Cricket, Rush Mode et Le Capital. Lance une partie en solo ou avec des amis."},
-    {icon:"🍺",label:"Trouve un bar",text:"Localise les bars à fléchettes près de chez toi. Les bars avec des joueurs présents ce soir sont mis en avant."},
+  home:           { emoji:"🏠", title:"Accueil", items:[
+    {icon:"🎯",label:"Lancer une partie",text:"Choisis ton jeu : 501, 301, Cricket, Le Capital, Rush Mode ou un tournoi entre potes. Pas besoin de compte pour jouer."},
+    {icon:"⚔️",label:"Match DRIX",text:"Choisis un adversaire et règle le match : un match classé change ton score DRIX, un match amical non."},
+    {icon:"🍺",label:"Où jouer ?",text:"Trouve les bars et les clubs de fléchettes près de chez toi, sur la carte ou en liste."},
+    {icon:"⏱",label:"Défis du jour",text:"Deux défis chaque jour, une tentative chacun : Finish Speedrun et Scoreur Speedrun."},
+    {icon:"💬",label:"Le Comptoir",text:"Les matchs, les victoires et les messages de tes amis."},
+    {icon:"☰",label:"Menu",text:"Tout le reste est dans le menu, en haut à droite : amis, tournois, autres jeux, proposer un bar…"},
   ]},
   bars:           { emoji:"🍺", title:"Bars & Associations", items:[
     {icon:"🔍",label:"Recherche",text:"Tape le nom d'une ville ou d'un bar pour filtrer les résultats instantanément. Tu peux aussi utiliser ta géolocalisation pour trouver les bars près de toi."},
@@ -14885,11 +13429,11 @@ const HELP_CONTENT = {
     {icon:"📅",label:"Onglet Événements",text:"Les tournois organisés par ce club apparaissent ici, avec les événements à venir et passés."},
     {icon:"✏️",label:"Modifier",text:"Le bouton ✏️ Modifier à côté du nom du club permet de corriger les informations (réservé aux membres et admins)."},
   ]},
-  jeux:           { emoji:"🎮", title:"Mini-jeux", items:[
-    {icon:"🎯",label:"Jeux avec fléchettes",text:"Lance un Scoreur 501/301 pour t'entraîner ou jouer avec des amis. Tu peux aussi lancer une partie de Cricket, Around the Clock ou un tournoi entre potes."},
-    {icon:"🧠",label:"Jeux sans fléchettes",text:"Entraîne ton mental avec le Rush Mode (calcul rapide de finishes), les quiz de règles et d'autres jeux de réflexion."},
-    {icon:"⚔️",label:"Duel officiel",text:"Pour enregistrer un duel qui compte dans le classement DRIX, utilise l'onglet Défi depuis ton profil."},
-    {icon:"📊",label:"Scores sauvegardés",text:"Les parties jouées via le scoreur sont enregistrées dans ton historique de profil si tu es connecté."},
+  jeux:           { emoji:"🎮", title:"Choisis ton jeu", items:[
+    {icon:"🎯",label:"Jeux",text:"501, 301, Cricket, Le Capital, Rush Mode et tournoi entre potes. « Rejouer » reprend les réglages de ta dernière partie libre, avec les scores à zéro."},
+    {icon:"🧠",label:"Entraînement",text:"Calcul mental, Finish Speedrun et Scoreur Speedrun."},
+    {icon:"⚔️",label:"Compétition",text:"Les matchs qui comptent pour le classement DRIX, tes amis à défier et les défis du jour."},
+    {icon:"📊",label:"Ce qui est enregistré",text:"Une partie libre n'est pas enregistrée. Seuls les matchs lancés contre un joueur comptent dans tes stats."},
   ]},
   defi:           { emoji:"⚔️", title:"Défis", items:[
     {icon:"🎯",label:"Lancer un défi",text:"Choisis un ami dans la liste et configure le duel : mode (501/301/Cricket), nombre de manches, et type (classé ou amical). Le duel classé affecte vos DRIX."},
@@ -15128,8 +13672,6 @@ export default function App() {
   useEffect(() => { window.dpToast = showToast; return () => { delete window.dpToast; }; }, [showToast]);
   const [installPrompt,setInstallPrompt]=useState(null);
   const [isInstalled,setIsInstalled]=useState(false);
-  const [showChronoPopup,setShowChronoPopup]=useState(false);
-  const [chronoLeader,setChronoLeader]=useState(null);
   const [showEmailRequired,setShowEmailRequired]=useState(false);
   // Tant que la vérif/réparation de session du boot n'est pas finie, on n'affiche pas la
   // popup email (évite de la montrer à tort à un joueur dont le cache a perdu l'email).
@@ -15140,7 +13682,6 @@ export default function App() {
   const [emailReqErr,setEmailReqErr]=useState("");
   const [showLegal,setShowLegal]=useState(null); // null | "cgu" | "privacy"
   const [chronoDrixNotif,setChronoDrixNotif]=useState(null);
-  const [showDefiHebdoUnlock,setShowDefiHebdoUnlock]=useState(false);
 
   // ── Récompense Chrono Finish : minuit automatique ─────────────────────────
   // 1) Au démarrage : n'importe quel utilisateur ouvrant l'app déclenche le check
@@ -15287,33 +13828,10 @@ export default function App() {
       .then(a => {
         if (Array.isArray(a) && a.length >= 10) {
           localStorage.setItem(flagKey, "1");
-          setTimeout(() => setShowDefiHebdoUnlock(true), 1500);
+          showToast("Défi de la Semaine débloqué : un rival t'attend chaque lundi dans Rivalité", "success", 8000);
         }
       }).catch(() => {});
   }, [joueur?.id]); // eslint-disable-line
-
-  // ── Popup défi quotidien Chrono Finish ────────────────────────────────────────
-  useEffect(()=>{
-    if (!joueur) return;
-    const today = new Date().toISOString().split("T")[0];
-    const popupKey = `dp_chrono_popup_${today}`;
-    const finishDone = !!localStorage.getItem(`dp_chrono_${today}`);
-    const scoreurDone = localStorage.getItem(`dp_scoreur_locked_${today}`) === "1";
-    if (!localStorage.getItem(popupKey) && !(finishDone && scoreurDone)) {
-      localStorage.setItem(popupKey, "1");
-      // Récupérer le leader du jour + sa photo
-      sb(`chrono_finish_scores?date_jour=eq.${today}&order=temps_ms.asc&limit=1&select=joueur_id,joueur_pseudo,temps_ms`)
-        .then(async r=>{
-          if(!r||!r[0]) return;
-          const leader = r[0];
-          const jArr = await sb(`joueurs?id=eq.${leader.joueur_id}&select=photo`).catch(()=>null);
-          leader.photo = jArr?.[0]?.photo || null;
-          setChronoLeader(leader);
-        })
-        .catch(()=>{});
-      setTimeout(() => setShowChronoPopup(true), 1200);
-    }
-  },[joueur?.id]);
 
   // Lien de partage tournoi entre potes (#t=UUID) et fiche d'un bar (/bars/<slug>)
   useEffect(()=>{
@@ -15431,7 +13949,14 @@ export default function App() {
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
   },[joueur?.id]);
 
-  const handleLogin=(j)=>{ setJoueur(j); localStorage.setItem("dp_joueur",JSON.stringify(j)); nav("home"); };
+  const handleLogin=(j)=>{
+    const destination = lireDestination();   // la page que le visiteur voulait ouvrir
+    oublierDestination();
+    setJoueur(j); localStorage.setItem("dp_joueur",JSON.stringify(j));
+    // Les écrans de connexion sortent de l'historique : « Retour » ne doit pas y ramener.
+    setHistory(h => { const n = h.filter(x => !pageConnexion(x)); return n.length ? n : ["home"]; });
+    nav(destination || "home");
+  };
   const handleProposal=async f=>{
     // Slug unique : suffixe -2/-3… si un bar partage déjà le même slug (évite l'écrasement par-slug)
     const base = slugify(f.nom+"-"+f.ville);
@@ -15475,15 +14000,17 @@ export default function App() {
   const handleProposalTournoi=async f=>{ await db.addProposition({...f,slug:slugify(f.nom+"-"+f.ville),statut:"en_attente",date:Date.now(),type_prop:"tournoi"}); };
 
   // ── NAVIGATION ────────────────────────────────────────────────────────────────
-  // nav() : déduplique les pages consécutives identiques, limite l'historique à 60 entrées
+  // nav() : revenir à la page d'où l'on vient dépile l'historique (voir refonte/historique.js)
   const nav = (p) => {
-    setHistory(h => {
-      if (h[h.length - 1] === p) return h;   // ne pas doubler la même page
-      return [...h.slice(-59), p];            // max 60 entrées
-    });
+    // La destination d'après connexion ne survit qu'aux écrans de connexion (et aux CGU qu'on y lit).
+    if (!pageConnexion(p)) { if (p !== "mentions") oublierDestination(); }
+    else if (!lireDestination() && pageRef.current !== "home" && pageRef.current !== "mentions") retenirDestination(pageRef.current);
+    setHistory(h => empiler(h, p));
     setPage(p);
     try { window.scrollTo(0, 0); } catch {}
   };
+  // Changer d'onglet dans « Choisis ton jeu » : « Retour » quitte l'écran, il ne remonte pas les onglets.
+  const navOnglet = (p) => { setHistory(h => remplacer(h, p)); setPage(p); };
 
   // goBack() via refs pour éviter les closures périmées
   const historyRef = useRef(history);
@@ -15491,31 +14018,35 @@ export default function App() {
   useEffect(() => { historyRef.current = history; }, [history]);
   useEffect(() => { pageRef.current    = page;    }, [page]);
 
-  const goBack = useCallback(() => {
-    const h = historyRef.current;
-    if (h.length <= 1) return;
-    const nh = h.slice(0, -1);
-    setHistory(nh);
-    setPage(nh[nh.length - 1]);
-    try { window.scrollTo(0, 0); } catch {}
-  }, []);
-
   const [pendingNav, setPendingNav] = useState(null);
   const isGamePage = (p) =>
     p === "jeux-capital" || p === "touche-coule" || p === "double-down" || p === "arcade" || p === "scoreur" || p === "scoreur-bot" || p === "scoreur-libre" || p === "scoreur-doublette" ||
     p === "cricket-config" || p === "rush-mode" || p === "chrono-finish" || p === "entrainement-finish" ||
     p === "chrono-scoreur" || p === "horloge-double" ||
+    p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
   const navSafe = (targetPage) => {
     if (isGamePage(pageRef.current)) { setPendingNav(targetPage); }
     else { nav(targetPage); }
   };
+  useZoneSure(!isGamePage(page));
+
+  const retour = () => {
+    const h = reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x));
+    setHistory(h); setPage(h[h.length - 1]);
+    try { window.scrollTo(0, 0); } catch {}
+  };
 
   // ── Auto-ouvre l'aide à la première visite de chaque page ────────────────────
+  // Jamais sur l'accueil ni sur « Choisis ton jeu », jamais pour un visiteur devant une page de
+  // membre, et plus nulle part si le tutoriel a été passé : l'aide s'ouvrait SOUS le tutoriel et
+  // « Passer » semblait en lancer un second.
   useEffect(() => {
     const h = HELP_CONTENT[page];
-    if (!h) { setHelpOpen(false); return; }
+    let coupee = false; try { coupee = localStorage.getItem(AIDE_PASSEE) === "1"; } catch { /* rien */ }
+    const invitation = !joueur && (page === "communaute" || pageReservee(page));   // écran « connecte-toi » : ne rien poser dessus
+    if (!h || coupee || invitation || page === "home" || page === "jeux") { setHelpOpen(false); return; }
     const key = `dp_help_seen_${page}`;
     if (!localStorage.getItem(key)) {
       setHelpOpen(true);
@@ -15563,6 +14094,11 @@ export default function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []); // [] = monté une seule fois, les refs gèrent la fraîcheur
+
+  // Écrans de la refonte : même gabarit, sans le pied de page (ses liens sont dans le menu).
+  const ecranRefonte = page === "home" || !!ONGLETS_JEUX[page] || page === "jeux-flechettes" || page === "defis-jour";
+  const visiteurRefuse = !joueur && pageReservee(page);
+  const compteurs = { defis:notifCount, amis:demandesAmisCount, messages:unreadMessages, badges:newBadgesCount, actu:actuCount };
 
   if(loading) return (
     <div style={{ height:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:C.bg,flexDirection:"column",gap:16 }}>
@@ -15730,100 +14266,11 @@ export default function App() {
         </div>
       )}
 
-      {/* ── Popup déblocage Défi de la Semaine ── */}
-      {showDefiHebdoUnlock && (
-        <div onClick={()=>setShowDefiHebdoUnlock(false)}
-          style={{ position:"fixed",inset:0,zIndex:3000,background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20 }}>
-          <div onClick={e=>e.stopPropagation()}
-            style={{ background:"#0d0d0d",borderRadius:24,padding:28,maxWidth:360,width:"100%",border:"1px solid #f9731644",boxShadow:"0 0 60px rgba(249,115,22,0.25)",textAlign:"center" }}>
-            {/* Icône */}
-            <div style={{ width:72,height:72,borderRadius:"50%",background:"linear-gradient(135deg,#f97316,#a78bfa)",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px",boxShadow:"0 0 30px rgba(249,115,22,0.5)" }}>
-              <Trophy size={32} color="#fff"/>
-            </div>
-            {/* Titre */}
-            <div style={{ fontWeight:900,fontSize:22,marginBottom:8,background:"linear-gradient(90deg,#f97316,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent" }}>
-              Défi de la Semaine débloqué !
-            </div>
-            {/* Texte */}
-            <p style={{ color:"#cbd5e1",fontSize:14,lineHeight:1.7,marginBottom:24 }}>
-              Tu as atteint <strong style={{ color:"#f97316" }}>10 amis</strong> sur DartPoint 🎉<br/>
-              Chaque lundi, un adversaire te sera proposé pour maximiser tes gains DRIX. Bats-le pour remporter un <strong style={{ color:"#f97316" }}>gain × 2</strong> et <strong style={{ color:"#a78bfa" }}>+25 DRIX</strong> de participation.
-            </p>
-            {/* Boutons */}
-            <div style={{ display:"flex",gap:10 }}>
-              <button onClick={()=>{ setShowDefiHebdoUnlock(false); nav("defi"); }}
-                style={{ flex:2,background:"linear-gradient(135deg,#f97316,#ea580c)",border:"none",color:"#fff",borderRadius:14,padding:"14px 0",fontSize:14,fontWeight:800,cursor:"pointer",boxShadow:"0 4px 20px rgba(249,115,22,0.4)",display:"flex",alignItems:"center",justifyContent:"center",gap:7 }}>
-                <Swords size={15}/> Voir mes défis
-              </button>
-              <button onClick={()=>setShowDefiHebdoUnlock(false)}
-                style={{ flex:1,background:"#1a1a1a",border:`1px solid ${C.border}`,color:C.muted,borderRadius:14,padding:"14px 0",fontSize:13,fontWeight:600,cursor:"pointer" }}>
-                Plus tard
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Popup défi quotidien Chrono Finish ── */}
-      {showChronoPopup && (()=>{
-        const fmtMs = (ms)=>{
-          const t=Math.floor(ms/100); const d=t%10; const s=Math.floor(t/10)%60; const m=Math.floor(t/600);
-          return m>0?`${m}:${String(s).padStart(2,"0")}.${d}s`:`${s}.${d}s`;
-        };
-        const today = new Date().toISOString().split("T")[0];
-        const finishDone = !!localStorage.getItem(`dp_chrono_${today}`);
-        const scoreurDone = localStorage.getItem(`dp_scoreur_locked_${today}`) === "1";
-        const restants = (finishDone?0:1) + (scoreurDone?0:1);
-        const gameBtn = (done,grad,emoji,titre,desc,target)=>(
-          <button onClick={()=>{ if(done)return; setShowChronoPopup(false); nav(target); }} disabled={done}
-            style={{ width:"100%",background:done?"#ffffff0d":grad,color:done?"#64748b":"#fff",border:done?"1px solid #ffffff14":"none",borderRadius:14,padding:"13px 16px",fontWeight:900,cursor:done?"default":"pointer",touchAction:"manipulation",boxShadow:done?"none":"0 4px 18px #00000055",textAlign:"left",display:"flex",alignItems:"center",gap:12,opacity:done?0.75:1 }}>
-            <span style={{ fontSize:22,flexShrink:0 }}>{done?"✅":emoji}</span>
-            <span style={{ flex:1 }}>
-              <span style={{ display:"block",fontWeight:900,fontSize:15 }}>{titre}</span>
-              <span style={{ display:"block",fontWeight:600,fontSize:11.5,opacity:.85,marginTop:2 }}>{done?"Déjà fait aujourd'hui ✓":desc}</span>
-            </span>
-          </button>
-        );
-        return (
-          <div style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:1500,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:"0 16px 80px" }} onClick={()=>setShowChronoPopup(false)}>
-            <div onClick={e=>e.stopPropagation()} style={{ background:"linear-gradient(135deg,#1a1030,#0f0f20)",border:"2px solid #a78bfa",borderRadius:24,padding:"28px 24px 24px",maxWidth:400,width:"100%",textAlign:"center",boxShadow:"0 24px 64px #000000bb,0 0 40px #a78bfa33",position:"relative" }}>
-              <button onClick={()=>setShowChronoPopup(false)} style={{ position:"absolute",top:12,right:14,background:"none",border:"none",color:"#64748b",fontSize:20,cursor:"pointer",lineHeight:1,padding:4,touchAction:"manipulation" }}><X size={18}/></button>
-              <div style={{ fontSize:48,marginBottom:10 }}>⏱️</div>
-              <div style={{ fontWeight:900,fontSize:20,color:"#a78bfa",marginBottom:8,lineHeight:1.25 }}>
-                {restants>=2?<>Tu n'as pas fait<br/>tes défis quotidiens !</>:<>Il te reste<br/>un défi quotidien !</>}
-              </div>
-              <div style={{ fontSize:14,color:"#94a3b8",lineHeight:1.65,marginBottom:chronoLeader?16:24 }}>
-                {restants>=2?<>2 speedruns t'attendent — montre à tes amis<br/>que tu es le plus rapide !</>:<>Termine ton dernier speedrun du jour<br/>et rafle les DRIX !</>}
-              </div>
-              {chronoLeader && (
-                <div style={{ background:"#ffffff0d",border:"1px solid #f59e0b55",borderRadius:14,padding:"12px 16px",marginBottom:20 }}>
-                  <div style={{ fontSize:11,color:"#64748b",marginBottom:8,letterSpacing:1,display:"flex",alignItems:"center",gap:5 }}><EmoIcon e="🏆" size={12}/>RECORD À BATTRE</div>
-                  <div style={{ display:"flex",alignItems:"center",gap:12 }}>
-                    {chronoLeader.photo
-                      ? <img src={chronoLeader.photo} alt="" style={{ width:44,height:44,borderRadius:"50%",objectFit:"cover",border:"2px solid #f59e0b",flexShrink:0 }}/>
-                      : <div style={{ width:44,height:44,borderRadius:"50%",background:"#1a1a2e",border:"2px solid #f59e0b",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}><EmoIcon e="🎯" size={20} color="#f59e0b"/></div>
-                    }
-                    <div style={{ flex:1,textAlign:"left" }}>
-                      <div style={{ fontWeight:800,fontSize:15,color:"#f1f5f9" }}>{chronoLeader.joueur_pseudo}</div>
-                      <div style={{ fontSize:11,color:"#64748b",marginTop:1 }}>meilleur temps du jour</div>
-                    </div>
-                    <div style={{ fontWeight:900,fontSize:20,color:"#f59e0b",fontVariantNumeric:"tabular-nums",flexShrink:0 }}>{fmtMs(chronoLeader.temps_ms)}</div>
-                  </div>
-                </div>
-              )}
-              <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
-                {gameBtn(finishDone,"linear-gradient(135deg,#a78bfa,#7c3aed)","⏱","Finish Speedrun","5 finishes le plus vite possible","chrono-finish")}
-                {gameBtn(scoreurDone,"linear-gradient(135deg,#60a5fa,#2563eb)","⚡","Scoreur Speedrun","501 → 0 en calcul mental","chrono-scoreur")}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-        html, body, #root { background:#0f0f0f !important; color:#f1f5f9 !important; color-scheme:dark; }
-        body { font-family:'Inter',sans-serif; -webkit-text-fill-color:#f1f5f9; }
+        html, body, #root { background:#0B0B0F !important; color:#FFF3D9 !important; color-scheme:dark; }
+        body { font-family:'Inter',sans-serif; -webkit-text-fill-color:#FFF3D9; }
         input, select, textarea, button { font-family:inherit; -webkit-text-fill-color:inherit; }
         /* Un exemple doit se VOIR comme un exemple (cf. index.css) */
         ::placeholder { color:#5b6478; -webkit-text-fill-color:#5b6478; font-style:italic; opacity:1; }
@@ -15846,7 +14293,7 @@ export default function App() {
       )}
       {/* Bannière installation PWA */}
       {installPrompt && !isInstalled && (
-        <div style={{ position:"fixed",bottom:64,left:"50%",transform:"translateX(-50%)",zIndex:999,width:"calc(100% - 32px)",maxWidth:420 }}>
+        <div style={{ position:"fixed",bottom:"calc(var(--bas-fixe) + 12px)",left:"50%",transform:"translateX(-50%)",zIndex:999,width:"calc(100% - 32px)",maxWidth:420 }}>
           <div style={{ background:"linear-gradient(135deg,#1a1a1a,#111)",border:`1px solid ${C.accent}55`,borderRadius:16,padding:"14px 16px",display:"flex",alignItems:"center",gap:12,boxShadow:"0 8px 32px #00000088" }}>
             <EmoIcon e="🎯" size={28} color={C.accent} style={{ flexShrink:0 }}/>
             <div style={{ flex:1 }}>
@@ -15885,13 +14332,19 @@ export default function App() {
           </div>
         </div>
       )}
-      <Nav page={page} setPage={navSafe} isAdmin={isAdmin} joueur={joueur} setJoueur={setJoueur} defisCount={notifCount} demandesAmisCount={demandesAmisCount} unreadMessages={unreadMessages} newBadgesCount={newBadgesCount} actuCount={actuCount} onBadgesSeen={()=>setNewBadgesCount(0)} onBack={goBack} canGoBack={history.length>1} bars={bars} barsActifs={barsActifs} associations={associations} tournois={tournois} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug}/>
+      <EnTete onRetour={ecranRefonte && page !== "home" ? retour : null} page={page} aller={navSafe} joueur={joueur} isAdmin={isAdmin} lire={sb}
+        compteurs={compteurs} titreRang={joueur ? getDrixTitre(joueur.drix ?? 1000).titre : ""}
+        bars={bars} barsActifs={barsActifs} associations={associations} tournois={tournois}
+        ouvrirBar={(slug)=>{ setBarSlug(slug); navSafe("bar"); }} ouvrirAsso={(slug)=>{ setAssoSlug(slug); navSafe("asso"); }}
+        onAide={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}
+        onBadgesSeen={()=>{ try { localStorage.setItem(`dp_badges_seen_${joueur.id}`, String(getBadgesStored(joueur.id).size)); } catch { /* rien */ } setNewBadgesCount(0); }}
+        onDeconnexion={()=>{ setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); nav("home"); }}/>
       {isOffline && (
         <div style={{
           position:"sticky", top:0, zIndex:1500,
           background:"linear-gradient(135deg,#7f1d1d,#991b1b)",
           color:"#fff", textAlign:"center",
-          padding:"8px 14px", fontSize:12, fontWeight:800, letterSpacing:.5,
+          padding:"calc(8px + env(safe-area-inset-top)) 14px 8px", fontSize:12, fontWeight:800, letterSpacing:.5,
           boxShadow:"0 2px 12px #ef444466",
           display:"flex", alignItems:"center", justifyContent:"center", gap:8,
         }}>
@@ -15900,7 +14353,7 @@ export default function App() {
       )}
       {/* ── Toast container ── */}
       {toasts.length > 0 && (
-        <div style={{ position:"fixed", top:isOffline?44:12, left:"50%", transform:"translateX(-50%)", zIndex:9999, display:"flex", flexDirection:"column", gap:8, pointerEvents:"none", maxWidth:"calc(100% - 24px)" }}>
+        <div style={{ position:"fixed", top:`calc(env(safe-area-inset-top) + ${isOffline?44:12}px)`, left:"50%", transform:"translateX(-50%)", zIndex:9999, display:"flex", flexDirection:"column", gap:8, pointerEvents:"none", maxWidth:"calc(100% - 24px)" }}>
           {toasts.map(t => {
             const colors = {
               success: { bg:"linear-gradient(135deg,#14532d,#052e16)", border:"#22c55e", icon:"✓" },
@@ -15966,9 +14419,11 @@ export default function App() {
       })()}
 
       <main style={{ flex:1 }}>
-        <ErrorBoundary key={page} page={page}>
-        {page==="home"             && <Home joueur={joueur} setJoueur={setJoueur} defisCount={notifCount} demandesAmisCount={demandesAmisCount} bars={bars} associations={associations} tournois={tournois} setPage={nav} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug} setTournoiSlug={setTournoiSlug} setVilleFilter={setVilleFilter} barsActifs={barsActifs}/>}
-        {page==="defi"             && joueur && <PageDefi joueur={joueur} setPage={nav}/>}
+        {/* Même clé pour les 3 onglets de « Choisis ton jeu » : on ne remonte pas l'écran (le clavier garde sa place). */}
+        <ErrorBoundary key={ONGLETS_JEUX[page] ? "jeux" : page} page={page}>
+        {visiteurRefuse && <PorteConnexion page={page} onRetour={retour}/>}
+        {page==="home"             && <Accueil joueur={joueur} setJoueur={setJoueur} chargerJoueur={dbJoueurs.getJoueur} demandesAmis={demandesAmisCount} aller={nav} lire={sb}/>}
+        {(page==="defi" || page==="defi-ami") && joueur && <PageDefi joueur={joueur} setPage={nav} choisirAmi={page==="defi-ami"}/>}
         {/* « communaute » seul = le Comptoir normal. « communaute-<refId> » = arrivée depuis
             l'Actualité : on ouvre le Comptoir SUR la carte concernée. Attention, c'était la
             seule route en égalité stricte : sans ce startsWith on obtenait un écran blanc. */}
@@ -15995,16 +14450,20 @@ export default function App() {
         {page==="connexion"        && <Connexion onLogin={handleLogin} setPage={nav} associations={associations}/>}
         {page==="inscription"      && <Connexion onLogin={handleLogin} setPage={nav} associations={associations} initMode="register"/>}
         {page==="scoreur"          && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
+        {(page==="scoreur-501" || page==="scoreur-301") && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} modeInitial={page.slice(-3)}/>}
+        {page==="scoreur-rejouer"  && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} configInitiale={lireDernierePartie(joueur?.id)}/>}
         {page==="scoreur-bot"      && joueur && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} botStart/>}
         {page.startsWith("scoreur-bot-") && joueur && <Scoreur setPage={nav} joueur={joueur} setJoueur={setJoueur} botStart initBotAmiId={page.replace("scoreur-bot-","")}/>}
         {page.startsWith("scoreur-online-new-") && joueur && <ScoreurOnline mode="create" adversaireId={page.replace("scoreur-online-new-","")} joueur={joueur} setPage={nav}/>}
         {page.startsWith("scoreur-online-play-") && joueur && <ScoreurOnline mode="play" duelId={page.replace("scoreur-online-play-","")} joueur={joueur} setPage={nav}/>}
         {page==="scoreur-libre"    && <ScoreurLibre setPage={nav}/>}
-        {page==="jeux"             && <PageModeJeu joueur={joueur} setPage={nav}/>}
-        {page==="jeux-flechettes"       && <PageModeJeu joueur={joueur} setPage={nav} initCat="fleche"/>}
-        {page==="jeux-sans"             && <PageModeJeu joueur={joueur} setPage={nav} initCat="sans"/>}
+        {ONGLETS_JEUX[page]        && <ChoisirJeu page={page} onOnglet={navOnglet} joueur={joueur} aller={nav} lire={sb}/>}
+        {page==="jeux-flechettes"       && <AutresJeux aller={nav}/>}
+        {page==="defis-jour"            && <DefisDuJour joueur={joueur} aller={nav} lire={sb}/>}
         {page==="cricket-config"        && <ConfigCricket joueur={joueur} setPage={nav}/>}
+        {page==="cricket-rejouer"       && <ConfigCricket joueur={joueur} setPage={nav} configInitiale={lireDernierePartie(joueur?.id)?.config}/>}
         {page==="jeux-capital"          && <JeuCapital setPage={nav} joueur={joueur}/>}
+        {page==="capital-rejouer"       && <JeuCapital setPage={nav} joueur={joueur} nomsInitiaux={lireDernierePartie(joueur?.id)?.noms}/>}
         {page==="touche-coule"          && <ToucheCoule setPage={nav} joueur={joueur}/>}
         {page==="double-down"           && <DoubleDown setPage={nav} joueur={joueur}/>}
         {page==="arcade"                && <Arcade setPage={nav} joueur={joueur}/>}
@@ -16050,11 +14509,11 @@ export default function App() {
         {page==="admin"            && (isAdmin?<Admin joueur={joueur} bars={bars} setBars={setBars} associations={associations} setAssociations={setAssociations} tournois={tournois} setTournois={setTournois} setPage={nav} setBarSlug={setBarSlug} setAssoSlug={setAssoSlug} setTournoiSlug={setTournoiSlug} onLogout={()=>{try{sessionStorage.removeItem("dp_admin_pw");}catch(e){/*ignore*/}setIsAdmin(false);nav("home");}}/>:<AdminLogin onLogin={()=>{setIsAdmin(true);nav("admin");}}/>)}
         </ErrorBoundary>
       </main>
-      <Footer setPage={nav} onOpenHelp={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}/>
+      {!ecranRefonte && <Footer setPage={nav} onOpenHelp={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}/>}
 
       {/* ── Bouton flottant : reprendre le tournoi en cours ── */}
       {activeTournoi && !isGamePage(page) && page !== "tournoi-potes-"+activeTournoi.id && page !== "tournoi-live-"+activeTournoi.id && (
-        <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom: joueur ? "calc(58px + env(safe-area-inset-bottom) + 34px)" : "calc(env(safe-area-inset-bottom) + 16px)", zIndex:250, display:"flex", alignItems:"stretch", maxWidth:"calc(100% - 24px)", boxShadow:"0 8px 28px #000000bb", borderRadius:26, overflow:"hidden", border:"1px solid #f9731566" }}>
+        <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom: joueur ? "calc(62px + env(safe-area-inset-bottom) + 12px)" : "calc(env(safe-area-inset-bottom) + 16px)", zIndex:250, display:"flex", alignItems:"stretch", maxWidth:"calc(100% - 24px)", boxShadow:"0 8px 28px #000000bb", borderRadius:26, overflow:"hidden", border:"1px solid #f9731566" }}>
           <button onClick={()=>nav("tournoi-potes-"+activeTournoi.id)} style={{ background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", border:"none", padding:"11px 18px", fontWeight:800, fontSize:14, cursor:"pointer", display:"inline-flex", alignItems:"center", gap:8, touchAction:"manipulation", overflow:"hidden" }}>
             <span style={{ fontSize:16, flexShrink:0 }}>🏆</span>
             <span style={{ whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", maxWidth:220 }}>Reprendre : {activeTournoi.nom}</span>
@@ -16063,73 +14522,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ── Barre de navigation fixe (mobile), style Dart Point ── */}
-      {joueur && !isGamePage(page) && (<>
-        <style>{`
-          @keyframes rivaliteGlow {
-            0%,100% { box-shadow:0 0 10px #a78bfa88, 0 0 22px #a78bfa55, 0 6px 16px rgba(0,0,0,0.6), inset 0 1px 0 #ffffff66, inset 0 -3px 8px #4c1d9555; }
-            50%     { box-shadow:0 0 14px #a78bfaaa, 0 0 34px #a78bfa77, 0 6px 16px rgba(0,0,0,0.6), inset 0 1px 0 #ffffff66, inset 0 -3px 8px #4c1d9555; }
-          }
-          .rivalite-fab { animation:rivaliteGlow 2.2s ease-in-out infinite; }
-          @media (prefers-reduced-motion: reduce) { .rivalite-fab { animation:none; } }
-        `}</style>
-        <div style={{ height:"calc(58px + env(safe-area-inset-bottom))" }} aria-hidden="true"/>
-        <nav style={{ position:"fixed", bottom:0, left:0, right:0, zIndex:300,
-          background:"rgba(8,8,13,0.97)", borderTop:"1px solid #1a1a26",
-          backdropFilter:"blur(20px)", WebkitBackdropFilter:"blur(20px)", overflow:"visible",
-          display:"flex", paddingBottom:"env(safe-area-inset-bottom)", boxShadow:"0 -4px 22px rgba(0,0,0,0.5)" }}>
-          {/* 2 onglets + un espace central invisible + 2 onglets = 5 slots égaux.
-              Le slot 3 (vide) est PILE au centre : le gros bouton RIVALITÉ (hors flux) s'y pose
-              avec exactement le même espace à gauche et à droite, sans jamais recouvrir un label.
-              (« Amis » reste accessible via l'avatar en haut à droite → « Mes amis ».) */}
-          {[
-            { key:"home",         label:"Accueil",    icon:<HomeIcon size={20}/>,   badge:0 },
-            { key:"mon-profil",   label:"Profil",     icon:<User size={20}/>,       badge:newBadgesCount },
-            { key:"__spacer__",   spacer:true },
-            { key:"profil-stats", label:"Stats",      icon:<TrendingUp size={20}/>, badge:0 },
-            { key:"drix",         label:"Classement", icon:<Trophy size={20}/>,     badge:0 },
-          ].map(t => {
-            if (t.spacer) return <div key={t.key} aria-hidden="true" style={{ flex:1 }}/>;
-            const actif = page === t.key;
-            const pad = "8px 2px 9px";
-            return (
-              <button key={t.key} onClick={()=>navSafe(t.key)} aria-label={t.label}
-                style={{ flex:1, background:"none", border:"none", cursor:"pointer", display:"flex", flexDirection:"column",
-                  alignItems:"center", justifyContent:"center", gap:3, padding:pad,
-                  color: actif ? "#f97316" : "#64748b", position:"relative", touchAction:"manipulation", minHeight:54, transition:"color .15s" }}>
-                {actif && <div style={{ position:"absolute", top:0, left:"50%", transform:"translateX(-50%)", width:26, height:3, borderRadius:"0 0 4px 4px", background:"#f97316", boxShadow:"0 0 10px #f97316" }}/>}
-                <div style={{ position:"relative", display:"flex" }}>
-                  {t.icon}
-                  {t.badge > 0 && <span style={{ position:"absolute", top:-5, right:-8, minWidth:15, height:15, padding:"0 3px", borderRadius:8, background:"#ef4444", color:"#fff", fontSize:9, fontWeight:900, display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 6px #ef444488" }}>{t.badge > 9 ? "9+" : t.badge}</span>}
-                </div>
-                <span style={{ fontSize:10, fontWeight: actif ? 800 : 600, letterSpacing:.2 }}>{t.label}</span>
-              </button>
-            );
-          })}
-
-          {/* ═══ BOUTON RIVALITÉ : gros disque central « en avant » (épées) → page Défi DRIX ═══ */}
-          {/* Hors flux (position:absolute) : posé pile au centre grâce à l'espace invisible (slot 3). */}
-          <button key="rivalite" onClick={()=>navSafe("defi")} aria-label="Rivalité"
-            style={{ position:"absolute", left:"50%", bottom:"calc(6px + env(safe-area-inset-bottom, 0px))",
-              transform:"translateX(-50%)", zIndex:2,
-              background:"none", border:"none", padding:0, margin:0, cursor:"pointer", touchAction:"manipulation",
-              display:"flex", flexDirection:"column", alignItems:"center", gap:3 }}>
-            <div className="rivalite-fab" style={{
-              position:"relative",
-              width:60, height:60, borderRadius:"50%",
-              display:"flex", alignItems:"center", justifyContent:"center",
-              background:"linear-gradient(135deg,#c4b5fd 0%,#a78bfa 45%,#7c3aed 100%)",
-              color:"#1e0b3a",
-              border:"3px solid rgba(8,8,13,0.97)",
-              boxShadow:"0 0 10px #a78bfa88, 0 0 22px #a78bfa55, 0 6px 16px rgba(0,0,0,0.6), inset 0 1px 0 #ffffff66, inset 0 -3px 8px #4c1d9555",
-            }}>
-              <Swords size={27} strokeWidth={2.5} style={{ filter:"drop-shadow(0 1px 1px #00000055)" }}/>
-              {notifCount > 0 && <span style={{ position:"absolute", top:-2, right:-2, minWidth:18, height:18, padding:"0 4px", borderRadius:9, background:"#ef4444", color:"#fff", fontSize:10, fontWeight:900, display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 8px #ef4444aa", border:"2px solid rgba(8,8,13,0.97)" }}>{notifCount > 9 ? "9+" : notifCount}</span>}
-            </div>
-            <span style={{ fontSize:10, fontWeight:800, letterSpacing:.3, color:"#c4b5fd", textShadow:"0 0 6px #a78bfa88" }}>RIVALITÉ</span>
-          </button>
-        </nav>
-      </>)}
+      {joueur && !isGamePage(page) && <BarreBas page={page} aller={navSafe} compteurs={compteurs}/>}
 
       {/* Fenêtre de confirmation Dart Point — montée une seule fois, tout en haut de la pile.
           Sans elle, confirmer() retombe sur la boîte grise du navigateur (cf. uiConfirm.jsx). */}

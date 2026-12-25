@@ -8,18 +8,18 @@
 
 html {
   color-scheme: dark !important;
-  background: #0f0f0f !important;
+  background: #0B0B0F !important;
 }
 
 body {
   font-family: 'Inter', sans-serif;
-  background: #0f0f0f !important;
-  color: #f1f5f9 !important;
-  -webkit-text-fill-color: #f1f5f9;
+  background: #0B0B0F !important;
+  color: #FFF3D9 !important;
+  -webkit-text-fill-color: #FFF3D9;
 }
 
 #root {
-  background: #0f0f0f !important;
+  background: #0B0B0F !important;
   min-height: 100vh;
 }
 
@@ -47,6 +47,9 @@ input, select, textarea, button {
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: #111; }
 ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+/* Navigation au clavier : on voit toujours où l'on est. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid #FF851B; outline-offset: 2px; }
 
 /* ─── Keyframes globales (utilisables sans redéclaration dans les composants) ─── */
 @keyframes spin { to { transform: rotate(360deg); } }

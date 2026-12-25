@@ -1,0 +1,33 @@
+// Illustrations de la refonte, en WebP (public/refonte). Les PNG d'origine restent hors du site.
+// Largeur et hauteur réelles : le navigateur réserve la place avant que l'image arrive.
+const TAILLES = {
+  "301": [997, 1176], "501": [902, 1192], ami: [1104, 864], calcul: [945, 991], capital: [1113, 1146],
+  comptoir: [1176, 1058], cricket: [895, 1230], defis: [1041, 1099], drix: [1008, 1014],
+  "finish-speedrun": [931, 1078], lieux: [1224, 1086], rush: [1165, 1200],
+  "scoreur-speedrun": [1086, 1059], tournoi: [1040, 1061],
+};
+const LARGEURS = [256, 512, 768];
+
+// Toujours décorative (alt vide) : le nom est porté par le bouton qui la contient.
+export const Illustration = ({ nom, sizes = "(min-width: 768px) 190px, 120px", className = "", prioritaire = false }) => {
+  const [w, h] = TAILLES[nom];
+  return (
+    <img className={`rf-illu ${className}`} alt="" width={w} height={h} decoding={prioritaire ? "sync" : "async"}
+      loading={prioritaire ? "eager" : "lazy"} sizes={sizes}
+      srcSet={LARGEURS.map((l) => `/refonte/${nom}-${l}.webp ${l}w`).join(", ")}
+      src={`/refonte/${nom}-512.webp`}/>
+  );
+};
+
+export const Logo = ({ className = "" }) => (
+  <img className={`rf-logo ${className}`} alt="Dart Point" width={1999} height={414} decoding="async"
+    srcSet="/refonte/logo-400.webp 400w, /refonte/logo-800.webp 800w" sizes="190px" src="/refonte/logo-400.webp"/>
+);
+
+// Bannière du pub : chargée en priorité (voir aussi le <link rel="preload"> d'index.html,
+// dont `imagesrcset` et `imagesizes` doivent rester identiques à ceux d'ici).
+export const Banniere = () => (
+  <img className="rf-banniere-img" alt="" width={1983} height={793} decoding="async" loading="eager" fetchPriority="high"
+    srcSet="/refonte/banniere-800.webp 800w, /refonte/banniere-1200.webp 1200w, /refonte/banniere-1600.webp 1600w"
+    sizes="(min-width: 1040px) 1008px, (min-width: 510px) 100vw, 476px" src="/refonte/banniere-1200.webp"/>
+);

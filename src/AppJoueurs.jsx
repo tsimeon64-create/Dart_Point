@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useId, useRef } from "react";
 import { PanneauStatsMatch } from "./StatsMatchPanel";
 import { moyenneDernieresManches, dernieresManchesDrix, MANCHES_RECENTES } from "./moyenneRecente";
 import { creneauDuDuel, sessionsDuDuel, manchesDrixDepuisVolees } from "./botFleche";
@@ -353,8 +353,8 @@ export const depuisReset = (liste, resetAt) => (resetAt ? (liste || []).filter(x
 
 // ── Couleurs ──────────────────────────────────────────────────────────────────
 const CJ = {
-  bg:"#0f0f0f", card:"#1a1a1a", border:"#2a2a2a",
-  accent:"#f97316", text:"#f1f5f9", muted:"#94a3b8",
+  bg:"#0B0B0F", card:"#17171F", border:"#34343E",
+  accent:"#f97316", text:"#FFF3D9", muted:"#C9C6C1",
   green:"#22c55e", red:"#ef4444", yellow:"#f59e0b", purple:"#a78bfa", blue:"#60a5fa",
 };
 
@@ -669,7 +669,7 @@ const MoyenneEvolution = ({ moyMvts = [] }) => {
 
 const BtnJ = ({ children, onClick, variant="primary", style={}, disabled=false }) => {
   const variants = {
-    primary:{ background:CJ.accent, color:"#fff", border:"none" },
+    primary:{ background:"#FF851B", color:"#0B0B0F", WebkitTextFillColor:"#0B0B0F", border:"none" },
     ghost:{ background:"transparent", color:CJ.accent, border:`1px solid ${CJ.accent}` },
     dark:{ background:CJ.card, color:CJ.text, border:`1px solid ${CJ.border}` },
     danger:{ background:"#7f1d1d", color:CJ.red, border:`1px solid ${CJ.red}44` },
@@ -677,18 +677,25 @@ const BtnJ = ({ children, onClick, variant="primary", style={}, disabled=false }
     yellow:{ background:"#78350f", color:CJ.yellow, border:`1px solid ${CJ.yellow}44` },
   };
   const variantStyle = variants[variant];
-  const disabledStyle = disabled ? { background:"#2a2a2a", color:"#64748b", border:"1px solid #333", opacity:.6 } : {};
-  return <button onPointerDown={disabled?undefined:(e)=>{e.preventDefault();onClick&&onClick(e);}} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",WebkitTapHighlightColor:"transparent",minHeight:40,...variantStyle,...disabledStyle,...style }}>{children}</button>;
+  const disabledStyle = disabled ? { background:"#2a2a33", color:"#B9B6B1", WebkitTextFillColor:"#B9B6B1", border:"1px solid #3d3d48" } : {};
+  // Entrée et Espace envoient un `click` sans appui (detail 0) ; un vrai appui est déjà traité.
+  return <button onPointerDown={disabled?undefined:(e)=>{e.preventDefault();onClick&&onClick(e);}} onClick={disabled?undefined:(e)=>{ if(e.detail===0) onClick&&onClick(e); }} style={{ cursor:disabled?"not-allowed":"pointer",borderRadius:8,fontWeight:600,fontSize:14,padding:"10px 20px",transition:"all .15s",touchAction:"manipulation",WebkitTapHighlightColor:"transparent",minHeight:44,...variantStyle,...disabledStyle,...style }}>{children}</button>;
 };
 
-const FieldJ = ({ label, value, onChange, placeholder, type="text", as="input", options }) => (
-  <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-    {label && <label style={{ fontSize:13, fontWeight:500, color:CJ.muted }}>{label}</label>}
+// ⚠️ `width:100%` et `minWidth:0` OBLIGATOIRES : un champ garde sinon sa largeur naturelle, et
+// Prénom / Nom côte à côte dépassaient de la carte sur un téléphone.
+const FieldJ = ({ label, value, onChange, placeholder, type="text", as="input", options, onEntree, autoComplete }) => {
+  const id = useId();
+  return (
+  <div style={{ display:"flex", flexDirection:"column", gap:6, minWidth:0 }}>
+    {label && <label htmlFor={id} style={{ fontSize:13, fontWeight:500, color:CJ.muted }}>{label}</label>}
     {as==="select"
-      ? <select value={value} onChange={e=>onChange(e.target.value)} style={{ background:CJ.card,border:`1px solid ${CJ.border}`,borderRadius:8,padding:"10px 14px",color:CJ.text,fontSize:14 }}>{options.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>
-      : <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={{ background:CJ.card,border:`1px solid ${CJ.border}`,borderRadius:8,padding:"10px 14px",color:CJ.text,fontSize:14 }}/>}
+      ? <select id={id} value={value} onChange={e=>onChange(e.target.value)} style={{ width:"100%",minWidth:0,minHeight:44,background:CJ.card,border:`1px solid ${CJ.border}`,borderRadius:8,padding:"10px 14px",color:CJ.text,fontSize:16 }}>{options.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>
+      : <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete}
+          onKeyDown={onEntree ? e=>{ if(e.key==="Enter") onEntree(); } : undefined} style={{ width:"100%",minWidth:0,minHeight:44,background:CJ.card,border:`1px solid ${CJ.border}`,borderRadius:8,padding:"10px 14px",color:CJ.text,fontSize:16 }}/>}
   </div>
-);
+  );
+};
 
 const SpinnerJ = () => <div style={{ display:"flex",alignItems:"center",justifyContent:"center",padding:40 }}><div style={{ width:32,height:32,border:`3px solid ${CJ.border}`,borderTop:`3px solid ${CJ.accent}`,borderRadius:"50%",animation:"spin 0.8s linear infinite" }}/></div>;
 
@@ -871,20 +878,20 @@ export const Connexion = ({ onLogin, setPage, associations=[], initMode="login" 
         {mode !== "reset" ? (<>
           <div style={{ display:"flex", gap:4, marginBottom:20, background:"#111", borderRadius:10, padding:4 }}>
             {[["login","Connexion"],["register","Inscription"]].map(([m,l])=>(
-              <button key={m} onClick={()=>{setMode(m);setErr("");}} style={{ flex:1,background:mode===m?CJ.accent:"transparent",color:mode===m?"#fff":CJ.muted,border:"none",borderRadius:8,padding:"8px",cursor:"pointer",fontWeight:600,fontSize:14 }}>{l}</button>
+              <button key={m} onClick={()=>{setMode(m);setErr("");}} aria-pressed={mode===m} style={{ flex:1,background:mode===m?"#FF851B":"transparent",color:mode===m?"#0B0B0F":CJ.muted,WebkitTextFillColor:mode===m?"#0B0B0F":CJ.muted,border:"none",borderRadius:8,padding:"8px",minHeight:44,cursor:"pointer",fontWeight:700,fontSize:15 }}>{l}</button>
             ))}
           </div>
 
           {/* ── CONNEXION ── */}
           {mode === "login" && (
             <div style={{ display:"flex",flexDirection:"column",gap:12 }}>
-              <FieldJ label="Pseudo" value={pseudo} onChange={setPseudo} placeholder="VotrePseudo"/>
-              <FieldJ label="Mot de passe" value={pwd} onChange={setPwd} placeholder="••••••••" type="password"/>
+              <FieldJ label="Pseudo" value={pseudo} onChange={setPseudo} placeholder="TonPseudo" autoComplete="username"/>
+              <FieldJ label="Mot de passe" value={pwd} onChange={setPwd} placeholder="••••••••" type="password" autoComplete="current-password" onEntree={()=>{ if(!loading) login(); }}/>
               {err && <p style={{ color:CJ.red, fontSize:13 }}>⚠️ {err}</p>}
               <BtnJ onClick={login} disabled={loading} style={{ marginTop:4 }}>
                 {loading ? "Chargement…" : "Se connecter →"}
               </BtnJ>
-              <button onClick={()=>{setMode("reset");resetFields();}} style={{ background:"none",border:"none",color:CJ.muted,fontSize:12,cursor:"pointer",textAlign:"center",marginTop:2 }}>
+              <button onClick={()=>{setMode("reset");resetFields();}} style={{ background:"none",border:"none",color:CJ.muted,fontSize:14,cursor:"pointer",textAlign:"center",minHeight:44 }}>
                 Mot de passe oublié ?
               </button>
             </div>
@@ -895,9 +902,9 @@ export const Connexion = ({ onLogin, setPage, associations=[], initMode="login" 
             <div style={{ display:"flex",flexDirection:"column",gap:11 }}>
               {/* Identité */}
               <div style={{ fontSize:11,fontWeight:700,color:CJ.muted,letterSpacing:.5,marginBottom:2 }}>IDENTITÉ</div>
-              <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
-                <FieldJ label="Prénom *" value={prenom} onChange={setPrenom} placeholder="Jean"/>
-                <FieldJ label="Nom *" value={nom} onChange={setNom} placeholder="Dupont"/>
+              <div style={{ display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10 }}>
+                <FieldJ label="Prénom *" value={prenom} onChange={setPrenom} placeholder="Jean" autoComplete="given-name"/>
+                <FieldJ label="Nom *" value={nom} onChange={setNom} placeholder="Dupont" autoComplete="family-name"/>
               </div>
               <FieldJ label="Adresse e-mail *" value={email} onChange={setEmail} placeholder="jean@email.com" type="email"/>
               <FieldJ label="Ville de résidence *" value={ville} onChange={setVille} placeholder="Bayonne"/>
@@ -1407,6 +1414,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, setB
 
   const termines = duels.filter(d => d.statut === "termine");
   const winRate  = stats && stats.parties > 0 ? Math.round((stats.victoires / stats.parties) * 100) : 0;
+  const aucunMatch = !(stats?.parties > 0) && termines.length === 0;   // ratio « — », rang provisoire
 
   // ── Forme (10 derniers duels terminés) — pour les capsules ──
   const sortedTermines = [...termines].sort((a,b)=>(b.date||0)-(a.date||0));
@@ -1545,7 +1553,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, setB
             </div>
             <div style={{ display:"flex", gap:7, marginTop:8, flexWrap:"wrap" }}>
               {classement?.position && (
-                <span style={{ fontSize:12, color:"#fbbf24", fontWeight:900, background:"#f59e0b18", border:"1px solid #fbbf2466", borderRadius:8, padding:"3px 9px", boxShadow:"0 0 10px #fbbf2433" }}><EmoIcon e="🏆" size={11} color="#fbbf24" style={{verticalAlign:"-2px",marginRight:3}}/>#{classement.position} FRANCE</span>
+                <span style={{ fontSize:12, color:"#fbbf24", fontWeight:900, background:"#f59e0b18", border:"1px solid #fbbf2466", borderRadius:8, padding:"3px 9px", boxShadow:"0 0 10px #fbbf2433" }}><EmoIcon e="🏆" size={11} color="#fbbf24" style={{verticalAlign:"-2px",marginRight:3}}/>#{classement.position} FRANCE{aucunMatch ? " · provisoire" : ""}</span>
               )}
               {serieVictoires>=2 && (
                 <span style={{ fontSize:12, color:CJ.green, fontWeight:800, background:"#22c55e18", border:"1px solid #22c55e44", borderRadius:8, padding:"3px 9px" }}><EmoIcon e="🔥" size={11} color={CJ.green} style={{verticalAlign:"-2px",marginRight:3}}/>{serieVictoires} de suite</span>
@@ -1730,7 +1738,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, setB
       <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:6, marginBottom:14 }}>
         {[
           {icon:Flame,val:formeShort,lbl:"Forme",c:formeColorCap},
-          {icon:Trophy,val:winRate+"%",lbl:"Win rate",c:CJ.yellow},
+          {icon:Trophy,val:stats?.parties>0?winRate+"%":"—",lbl:"Win rate",c:CJ.yellow},
           {icon:Zap,val:(var7j>=0?"+":"")+var7j,lbl:"7 jours",c:var7j>=0?CJ.green:CJ.red},
           {icon:Crosshair,val:plusGrosFinish||"—",lbl:"Finish",c:CJ.accent},
         ].map((x,i)=>(
@@ -2291,7 +2299,7 @@ export const PageProfilStats = ({ joueur, setJoueur, bars, associations, setPage
     </div>
   );
 
-  const CircularStat = ({ pct, label, sub, color, size=98 }) => {
+  const CircularStat = ({ pct, vide=false, label, sub, color, size=98 }) => {
     const sw=9, r=(size-sw)/2, cc=2*Math.PI*r, off=cc*(1-Math.max(0,Math.min(100,pct))/100);
     return (
       <div style={{ ...card, padding:"14px 10px 12px", display:"flex", flexDirection:"column", alignItems:"center", gap:6, animation:"dpStatIn .45s ease both" }}>
@@ -2303,7 +2311,7 @@ export const PageProfilStats = ({ joueur, setJoueur, bars, associations, setPage
             </circle>
           </svg>
           <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <span style={{ fontSize:24, fontWeight:900, color }}>{pct}%</span>
+            <span style={{ fontSize:24, fontWeight:900, color }}>{vide ? "—" : `${pct}%`}</span>
           </div>
         </div>
         <div style={{ fontSize:12, color:CJ.text, fontWeight:800 }}>{label}</div>
@@ -2353,6 +2361,7 @@ export const PageProfilStats = ({ joueur, setJoueur, bars, associations, setPage
                   <div style={{ fontSize:10, color:CJ.yellow, fontWeight:800, letterSpacing:.5 }}>RANG</div>
                   <div style={{ fontSize:30, fontWeight:900, color:CJ.yellow, lineHeight:1 }}>#{classement.position}</div>
                   <div style={{ fontSize:10, color:CJ.muted }}>/ {classement.total}</div>
+                  {!(stats?.parties>0) && <div style={{ fontSize:10, fontWeight:700, marginTop:2 }}>provisoire</div>}
                 </div>
               )}
             </div>
@@ -2390,7 +2399,7 @@ export const PageProfilStats = ({ joueur, setJoueur, bars, associations, setPage
       <div style={secBox(CJ.green)}>
         <SectionTitle icon={Trophy} color={CJ.green}>Performance</SectionTitle>
         <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", gap:10, marginBottom:10 }}>
-          <CircularStat pct={winRate} label="Win Rate" color={CJ.green} sub={`${stats?.victoires??0} V · ${stats?.defaites??0} D`}/>
+          <CircularStat pct={winRate} vide={!(stats?.parties>0)} label="Win Rate" color={CJ.green} sub={`${stats?.victoires??0} V · ${stats?.defaites??0} D`}/>
           <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
             <WideStat icon={Check} label="Victoires" value={stats?.victoires??0} color={CJ.green}/>
             <WideStat icon={X} label="Défaites" value={stats?.defaites??0} color={CJ.red}/>
@@ -2399,7 +2408,7 @@ export const PageProfilStats = ({ joueur, setJoueur, bars, associations, setPage
         <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8 }}>
           <StatCard i={0} label="Matchs joués" value={stats?.parties??0} color={CJ.blue}/>
           {flechettes>0 && <StatCard i={1} label="Fléchettes lancées" value={flechettes.toLocaleString("fr-FR")} color={CJ.accent} sub={flechettesExactes?null:"environ"}/>}
-          <StatCard i={1} label="Ratio V/D" value={stats?.defaites>0?(stats.victoires/stats.defaites).toFixed(1):"∞"} color={CJ.accent}/>
+          <StatCard i={1} label="Ratio V/D" value={!(stats?.parties>0)?"—":stats.defaites>0?(stats.victoires/stats.defaites).toFixed(1):"∞"} color={CJ.accent}/>
           <StatCard i={2} label="Série actuelle" value={serieActuelle>0?(serieType==="win"?`${serieActuelle}🔥`:`${serieActuelle}💔`):"—"} color={serieType==="win"?CJ.green:CJ.red}/>
           {meilleureSerieW>0 && <StatCard i={3} label="Plus longue série V" value={`${meilleureSerieW}🔥`} color={CJ.green}/>}
           {meilleureSerieL>0 && <StatCard i={4} label="Plus longue série D" value={`${meilleureSerieL}💧`} color={CJ.red}/>}
@@ -3349,7 +3358,7 @@ export const PageJoueurs = ({ joueur, setPage }) => {
       {!joueur && (
         <div style={{ background:CJ.card,border:`1px solid ${CJ.border}`,borderRadius:12,padding:20,marginTop:28,textAlign:"center" }}>
           <p style={{ color:CJ.muted,fontSize:14,marginBottom:12 }}>Rejoignez la communauté !</p>
-          <BtnJ onClick={()=>setPage("connexion")}>Créer mon compte</BtnJ>
+          <BtnJ onClick={()=>setPage("inscription")}>Créer mon compte</BtnJ>
         </div>
       )}
     </div>
@@ -4592,7 +4601,7 @@ export const FicheJoueur = ({ joueurId, joueur:moi, bars, associations, setPage,
       <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:10,...sec(1)}}>
         {[
           {icon:Flame,val:formeShort,lbl:"Forme",c:formeColor},
-          {icon:Trophy,val:winRate+"%",lbl:"Win rate",c:CJ.yellow},
+          {icon:Trophy,val:stats?.parties>0?winRate+"%":"—",lbl:"Win rate",c:CJ.yellow},
           {icon:Zap,val:(var7j>=0?"+":"")+var7j,lbl:"7 jours",c:var7j>=0?CJ.green:CJ.red},
           {icon:Crosshair,val:(plusGrosFinish||A.bestFinish)||"—",lbl:"Finish",c:CJ.accent},
         ].map((x,i)=>(
@@ -5030,7 +5039,7 @@ export const FicheJoueur = ({ joueurId, joueur:moi, bars, associations, setPage,
 
             {/* Ligne 1 — Win Rate · Moyenne · Parties */}
             <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6,marginBottom:6}}>
-              <StatCell icon={Trophy} value={winRate+"%"} label="Win Rate" color={wrColor} strong={winRate>=60} gaugePct={winRate} gaugeColor={wrColor} context={ctxWR} delay={7}/>
+              <StatCell icon={Trophy} value={stats?.parties>0?winRate+"%":"—"} label="Win Rate" color={wrColor} strong={winRate>=60} gaugePct={winRate} gaugeColor={wrColor} context={ctxWR} delay={7}/>
               <StatCell icon={BarChart2} value={moyDisplay} label="Moyenne / volée" color={moyColor} strong={moyNum!=null&&moyNum>=52} gaugePct={moyNum!=null?moyPct:undefined} gaugeColor={moyColor} context={ctxMoy} delay={7.5}/>
               <StatCell icon={Swords} value={stats?.parties??0} label="Matchs joués" color={CJ.text} context={ctxParties} delay={8}/>
             </div>
@@ -5135,7 +5144,7 @@ export const FicheJoueur = ({ joueurId, joueur:moi, bars, associations, setPage,
                 <SecLabel icon={Scale}>COMPARAISON</SecLabel>
                 {[
                   {l:"Moyenne",mine:maMoy,sienne:moyenneDuels,higher:maMoy&&moyenneDuels&&parseFloat(maMoy)>parseFloat(moyenneDuels)},
-                  {l:"Win Rate",mine:monWR+"%",sienne:winRate+"%",higher:monWR>winRate},
+                  {l:"Win Rate",mine:mesStats?.parties>0?monWR+"%":"—",sienne:stats?.parties>0?winRate+"%":"—",higher:monWR>winRate},
                   {l:"Finishes",mine:"—",sienne:plusGrosFinish>0?plusGrosFinish:"—",higher:null},
                   {l:"DRIX",mine:monDrix,sienne:drix,higher:monDrix>drix},
                 ].map(({l,mine,sienne,higher})=>(
@@ -5308,8 +5317,8 @@ export const FicheJoueur = ({ joueurId, joueur:moi, bars, associations, setPage,
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,background:"#ffffff08",borderRadius:12,padding:10}}>
                     {[
                       [maMoyFF??"—","Moy.","left"],
-                      [monWRFF+"%","Win Rate","left"],
-                      [sonWRFF+"%","Win Rate","right"],
+                      [faceAFace.length>0?monWRFF+"%":"—","Win Rate","left"],
+                      [faceAFace.length>0?sonWRFF+"%":"—","Win Rate","right"],
                       [saMoyFF??"—","Moy.","right"],
                     ].map(([v,l,side],i)=>(
                       <div key={i} style={{textAlign:"center"}}>
@@ -5726,7 +5735,7 @@ export const JoueurAnalyse = ({ j, stats, duels:duelsRaw=[], drixMvts=[] }) => {
           </div>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6,marginBottom:6}}>
-          <StatCell icon={Trophy} value={winRate+"%"} label="Win Rate" color={wrColor} strong={winRate>=60} gaugePct={winRate} gaugeColor={wrColor} context={ctxWR} delay={7}/>
+          <StatCell icon={Trophy} value={stats?.parties>0?winRate+"%":"—"} label="Win Rate" color={wrColor} strong={winRate>=60} gaugePct={winRate} gaugeColor={wrColor} context={ctxWR} delay={7}/>
           <StatCell icon={BarChart2} value={moyDisplay} label="Moyenne / volée" color={moyColor} strong={moyNum!=null&&moyNum>=52} gaugePct={moyNum!=null?moyPct:undefined} gaugeColor={moyColor} context={ctxMoy} delay={7.5}/>
           <StatCell icon={Swords} value={stats?.parties??0} label="Matchs joués" color={CJ.text} context={ctxParties} delay={8}/>
         </div>
@@ -6803,6 +6812,7 @@ export const PageDrix = ({ setPage, bars=[], associations=[], joueur, setJoueurI
               <div style={{ textAlign:"center", minWidth:48 }}>
                 <div style={{ fontSize:9, color:CJ.muted, fontWeight:700, letterSpacing:1 }}>MON RANG</div>
                 <div style={{ fontWeight:900, fontSize:28, color:CJ.text, lineHeight:1.1, marginTop:2 }}>#{monRangGlobal || "—"}</div>
+                {monStats.matches === 0 && <div style={{ fontSize:11, fontWeight:700, marginTop:2 }}>provisoire</div>}
               </div>
               <div style={{ flex:1, display:"flex", justifyContent:"center" }}>
                 <div style={{ position:"relative" }}>
@@ -6818,6 +6828,10 @@ export const PageDrix = ({ setPage, bars=[], associations=[], joueur, setJoueurI
                 <div style={{ fontSize:9, color:monRangInfo.color, fontWeight:700, marginTop:2 }}>{monRangInfo.titre.toUpperCase()}</div>
               </div>
             </div>
+
+            {monStats.matches === 0 && (
+              <p style={{ fontSize:13, lineHeight:1.5, textAlign:"center", margin:"18px 0 0" }}>Classement provisoire : joue ton premier match DRIX de la saison pour obtenir ton vrai rang.</p>
+            )}
 
             {/* Stat row : semaine / série / matchs */}
             <div style={{ display:"flex", gap:7, marginTop:16 }}>

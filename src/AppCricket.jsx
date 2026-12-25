@@ -3,6 +3,7 @@ import { ArrowLeft, Target, Swords, Home, Crown, Lock } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { verserBonusBulleFinDeMatch, bonusDejaVerseCeJour, debutDuJour, nouvelEtatBulle, XP_BULLE } from "./bulleXp";
 import { BoutonPartagerComptoir } from "./partageComptoir";
+import { retenirCricket } from "./refonte/dernierePartie";
 
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
 const SB_KEY = "sb_publishable_kx6R8ywhyheCFwYMlYwSdA_L9MfqWyC";
@@ -61,8 +62,11 @@ const Counter = ({ label, value, min, max, onChange, col }) => (
 );
 
 // ── CONFIG CRICKET ────────────────────────────────────────────────────────────
-export const ConfigCricket = ({ joueur, setPage }) => {
+// `configInitiale` : réglages de la dernière partie libre (« Rejouer »). On passe le réglage et on
+// ouvre la bulle, ou la partie si l'ordre est tiré au sort. Jamais mélangé à un défi en attente.
+export const ConfigCricket = ({ joueur, setPage, configInitiale = null }) => {
   const defiData = (() => {
+    if (configInitiale) return null;
     try { return JSON.parse(localStorage.getItem("dp_cricket_duel")||"null"); } catch { return null; }
   })();
 
@@ -73,7 +77,10 @@ export const ConfigCricket = ({ joueur, setPage }) => {
     sets: 1,
     legs: 3,
     random: false,
-    joueurs: defiData
+    ...configInitiale,
+    joueurs: configInitiale
+      ? configInitiale.joueurs.map((j) => ({ ...j, photo: j.id === joueur?.id ? joueur.photo || null : null }))
+      : defiData
       ? [
           { id: defiData.challengerId, pseudo: defiData.challengerPseudo, photo: null },
           { id: defiData.defiId, pseudo: defiData.defiPseudo, photo: null },
@@ -87,7 +94,7 @@ export const ConfigCricket = ({ joueur, setPage }) => {
   const [gameConfig, setGameConfig] = useState(null);
   // La bulle, comme au 501 : on touche les joueurs dans l'ordre de passage, celui qui
   // commence d'abord. Sautée seulement si « Ordre aléatoire » est coché (partie libre).
-  const [etape, setEtape] = useState("config");      // "config" | "bulle"
+  const [etape, setEtape] = useState(configInitiale ? "bulle" : "config");      // "config" | "bulle"
   const [ordreBulle, setOrdreBulle] = useState([]);  // indices de config.joueurs, dans l'ordre de passage
   const [partie, setPartie] = useState(0);           // numéro de partie : remonte un scoreur NEUF à chaque lancement
 
@@ -114,6 +121,7 @@ export const ConfigCricket = ({ joueur, setPage }) => {
   const lancer = (js) => {
     let legs = config.legs;
     if (config.format === "bestOf" && legs % 2 === 0) legs++;
+    if (!defiData) retenirCricket(config, joueur?.id);   // pour « Rejouer »
     setGameConfig({ ...config, joueurs: js, legs });
     setPartie((p) => p + 1);
     setStarted(true);
@@ -154,6 +162,9 @@ export const ConfigCricket = ({ joueur, setPage }) => {
     if (restants.length === 1) next = [...next, restants[0]];
     setOrdreBulle(next);
   };
+
+  // « Rejouer » avec un ordre tiré au sort : nouveau tirage, et on joue.
+  useEffect(() => { if (configInitiale?.random) lancer(config.joueurs.map(avecNom).sort(() => Math.random() - 0.5)); }, []); // eslint-disable-line
 
   if (started && gameConfig) return <ScoreurCricket key={partie} config={gameConfig} setPage={setPage} onRejouer={defiData ? null : rejouer} joueur={joueur} />;
 
@@ -221,7 +232,7 @@ export const ConfigCricket = ({ joueur, setPage }) => {
     <div style={{ minHeight:"100vh", background:C.bg, color:C.text, fontFamily:"Inter,sans-serif", paddingBottom:90 }}>
       {/* Header */}
       <div style={{ padding:"16px 16px 0", display:"flex", alignItems:"center", gap:12, borderBottom:`1px solid ${C.border}`, paddingBottom:12, marginBottom:4 }}>
-        <button onClick={() => { if (defiData) localStorage.removeItem("dp_cricket_duel"); setPage(defiData ? "defi" : "jeux-flechettes"); }}
+        <button onClick={() => { if (defiData) localStorage.removeItem("dp_cricket_duel"); setPage(defiData ? "defi" : "jeux"); }}
           style={{ display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:C.muted, cursor:"pointer", fontSize:13, padding:0 }}>
           <ArrowLeft size={16}/> Retour
         </button>
@@ -868,7 +879,7 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
               <EmoIcon e="🔄" size={15} style={{verticalAlign:"-2px",marginRight:6}}/>Rejouer
             </button>
           )}
-          <button onClick={() => setPage(config.defi ? "home" : "jeux-flechettes")}
+          <button onClick={() => setPage(config.defi ? "home" : "jeux")}
             style={{ flex:1, padding:"16px", borderRadius:12, border:`1px solid ${C.border}`, fontWeight:800, fontSize:15, cursor:"pointer", background:C.card, color:C.muted }}>
             {config.defi
             ? <span style={{ display:"flex", alignItems:"center", gap:6 }}><Home size={16}/> Accueil</span>
@@ -977,7 +988,7 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
                       } catch { /* hors ligne : le duel reste « en cours », il pourra être repris */ }
                     }
                   }
-                  setPage(d ? "defi" : "jeux-flechettes");
+                  setPage(d ? "defi" : "jeux");
                 }}
                 style={{ flex:1, padding:"13px", borderRadius:10, border:"none", background:"#7f1d1d", color:C.red, fontWeight:700, cursor:"pointer" }}>
                 Quitter

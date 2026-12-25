@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ArrowLeft, Target, Zap, Flame, Gem, X, Timer } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
+import { demanderConnexion } from "./refonte/destination";
 
 const C = {
   bg:"#0f0f0f", card:"#1a1a1a", card2:"#141414", border:"#2a2a2a",
@@ -102,7 +103,7 @@ const SelectionMode = ({ onSelect, setPage, joueur }) => {
   }}>
     {/* Header */}
     <div style={{ background:C.card, borderBottom:`1px solid ${C.border}`, padding:"10px 14px", display:"flex", alignItems:"center", gap:10, flexShrink:0 }}>
-      <button onClick={()=>window.history.back()} style={{ display:"flex",alignItems:"center",gap:6,background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:13,padding:0 }}><ArrowLeft size={16}/> Retour</button>
+      <button onClick={()=>setPage("jeux-sans")} style={{ display:"flex",alignItems:"center",gap:6,background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:14,padding:"0 6px",minHeight:44 }}><ArrowLeft size={16}/> Retour</button>
       <div style={{ flex:1, fontWeight:800, fontSize:16, color:C.text, display:"flex", alignItems:"center", gap:8 }}><Target size={20} color={C.accent}/> Comptage de finish</div>
     </div>
 
@@ -133,7 +134,7 @@ const SelectionMode = ({ onSelect, setPage, joueur }) => {
       </div>
 
       {/* ── Mode DRIX ── */}
-      <div onClick={()=>joueur ? onSelect("drix") : null}
+      <div onClick={()=>joueur ? onSelect("drix") : demanderConnexion("entrainement-finish")}
         style={{ background:"linear-gradient(135deg,#1a0a00,#1a1a00)", border:`2px solid ${C.accent}`, borderRadius:20, padding:"22px 18px", cursor:"pointer", transition:"all .15s" }}>
         <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:6 }}>
           <div style={{ display:"flex" }}><EmoIcon e="⚡" size={40} color={C.accent}/></div>
@@ -182,7 +183,7 @@ const SelectionMode = ({ onSelect, setPage, joueur }) => {
 
         {!joueur
           ? <div style={{ marginTop:4, background:"#1a1a1a", border:`1px solid ${C.border}`, borderRadius:10, padding:"11px", textAlign:"center", fontSize:13, color:C.muted }}>
-              <EmoIcon e="🔒" size={13} style={{verticalAlign:"-2px",marginRight:5}}/>Connecte-toi pour jouer ce mode
+              <EmoIcon e="🔒" size={13} style={{verticalAlign:"-2px",marginRight:5}}/>Se connecter pour jouer ce mode
             </div>
           : <div style={{ marginTop:4, background:`linear-gradient(135deg,${C.accent},#ea580c)`, borderRadius:10, padding:"11px", textAlign:"center", fontWeight:800, fontSize:15, color:"#fff" }}>
               <EmoIcon e="⚡" size={15} style={{verticalAlign:"-2px",marginRight:5}}/>Jouer pour les DRIX →

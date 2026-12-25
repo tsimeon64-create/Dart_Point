@@ -3,6 +3,7 @@ import { ArrowLeft, Timer, Trophy, Zap, Target } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { confirmer } from "./uiConfirm.jsx";
 import { distribuerVainqueursServeur } from "./vainqueursSpeedrun.js";
+import { demanderConnexion } from "./refonte/destination";
 
 const C = {
   bg:"#0f0f0f", card:"#1a1a1a", card2:"#141414", border:"#2a2a2a",
@@ -773,7 +774,7 @@ export const ChronoScoreur = ({ joueur, setPage }) => {
 
           {/* ─── CTAs ─── */}
           <div className="cs-section" style={{ display:"flex",flexDirection:"column",gap:8,marginTop:2 }}>
-            <button onClick={commencer}
+            <button onClick={joueur?.id ? commencer : () => demanderConnexion("chrono-scoreur")}
               disabled={alreadyPlayed || checking}
               style={{
                 width:"100%", position:"relative", overflow:"hidden",
@@ -796,7 +797,7 @@ export const ChronoScoreur = ({ joueur, setPage }) => {
                 <span aria-hidden style={{ position:"absolute",top:0,left:0,bottom:0,width:70,background:"linear-gradient(90deg,transparent,#ffffff44,transparent)",animation:"csShine 2.8s ease-in-out infinite",pointerEvents:"none" }}/>
               )}
               <span style={{ position:"relative" }}>
-                {checking ? <EmoText s="⏳ VÉRIFICATION…" size={15} gap={6}/> : alreadyPlayed ? <EmoText s="🔒 BLOQUÉ JUSQU'À DEMAIN" size={15} gap={6}/> : <EmoText s="⚡ COMMENCER LE RUN" size={15} gap={6}/>}
+                {checking ? <EmoText s="⏳ VÉRIFICATION…" size={15} gap={6}/> : alreadyPlayed ? <EmoText s="🔒 BLOQUÉ JUSQU'À DEMAIN" size={15} gap={6}/> : <EmoText s={joueur?.id ? "⚡ COMMENCER LE RUN" : "🔑 SE CONNECTER POUR JOUER"} size={15} gap={6}/>}
               </span>
             </button>
 
