@@ -71,9 +71,14 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   const victoires = vues.filter((v) => v.gagne).length;
   const age = (v) => maintenant - (v.date || 0);
 
-  const s = { n180: 0, n140: 0, n100: 0, n80: 0, n60: 0, n26: 0 };
+  // Une mesure absente d'une manche (match en ligne, vieille manche) n'est pas un zéro : cette
+  // manche ne compte alors ni dans le total de la mesure, ni dans les volées qui la divisent.
+  const CHAMPS = { n180: "180", n140: "140plus", n100: "100plus", n80: "80plus", n60: "60plus", n26: "26" };
+  const s = {}, connues = {}, base = {};   // total, manches où elle est notée, volées de ces manches
+  Object.keys(CHAMPS).forEach((c) => { s[c] = 0; connues[c] = 0; base[c] = 0; });
+  let cent = 0, centQuarante = 0;
   let detaillees = 0, gagnees = 0, volees = 0, points = 0, flechettes = 0, flechettesExactes = true;
-  let poids = 0, somme = 0, avecScoring = false, meilleurScore = 0;
+  let poids = 0, somme = 0, meilleurScore = 0;
   let essais = 0, conclues = 0, essais30 = 0, conclues30 = 0;
   let premieres = 0, premieresGagnees = 0, decG = 0, decP = 0, revenant = 0, remontee = 0, manches = 0;
   let record180 = 0, record100 = 0, recordFinishs = 0;
@@ -96,9 +101,9 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
       // Mêmes poids que analyserJoueur (AppJoueurs.jsx) et que la vue SQL des bots.
       if (moy > 0) { moysManche.push(moy); somme += moy * Math.max(1, vol); poids += Math.max(1, vol); }
       volees += vol; points += moy * vol;
-      if (m.winner_180 !== undefined) avecScoring = true;
-      s.n180 += num(lire("180")); s.n140 += num(lire("140plus")); s.n100 += num(lire("100plus"));
-      s.n80 += num(lire("80plus")); s.n60 += num(lire("60plus")); s.n26 += num(lire("26"));
+      for (const [c, champ] of Object.entries(CHAMPS)) if (lire(champ) != null) { s[c] += num(lire(champ)); connues[c]++; base[c] += vol; }
+      if (lire("140plus") != null) centQuarante += num(lire("180")) + num(lire("140plus"));
+      if (lire("100plus") != null) cent += num(lire("180")) + num(lire("140plus")) + num(lire("100plus"));
       d180 += num(lire("180")); d100 += num(lire("180")) + num(lire("140plus")) + num(lire("100plus"));
       meilleurScore = Math.max(meilleurScore, num(lire("max")));
       const fl = lire("flech");
@@ -128,7 +133,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   }
 
   const moys = vues.map((v) => v.moy).filter((x) => x != null);
-  const parMatch = (filtre) => { const l = vues.filter(filtre); return { valeur: moyenne(l.map((v) => v.moy)), matchs: l.length }; };
+  const parMatch = (filtre) => { const l = vues.filter(filtre); return { valeur: moyenne(l.map((v) => v.moy)), matchs: l.length, mesures: l.filter((v) => v.moy != null).length }; };   // un Cricket n'a pas de moyenne
   const moyVolee = poids > 0 ? { valeur: somme / poids, sur: detaillees, unite: "manche" }
     : moys.length ? { valeur: moyenne(moys), sur: moys.length, unite: "match" } : null;
 
@@ -152,6 +157,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   if (!parJour.has(cleJour(j0))) j0.setDate(j0.getDate() - 1);
   while (parJour.has(cleJour(j0))) { suite++; j0.setDate(j0.getDate() - 1); }
 
+  const vu = (c, v) => (connues[c] ? v : null);
   const gros = finishs.reduce((m, f) => (!m || f.valeur > m.valeur ? f : m), null);
   return {
     id, vues, matchs, victoires, defaites: matchs - victoires, tauxVictoire: taux(victoires, matchs),
@@ -169,10 +175,10 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
       progression30: m30 != null && mAvant != null ? m30 - mAvant : null,
       paliers: [60, 70, 80, 100].map((p) => [p, moys.filter((x) => x >= p).length]).filter(([, n]) => n > 0) },
     points30: vues.filter((v) => v.date && v.moy != null).map((v) => ({ t: v.date, v: v.moy })),
-    scoring: { ...s, connu: avecScoring, volees, points: Math.round(points), flechettes, flechettesExactes, meilleurScore,
-      cent: s.n100 + s.n140 + s.n180, tauxCent: avecScoring ? taux(s.n100 + s.n140 + s.n180, volees) : null,
-      tauxCentQuarante: avecScoring ? taux(s.n140 + s.n180, volees) : null,
-      taux26: avecScoring ? taux(s.n26, volees) : null, parManche180: detaillees ? s.n180 / detaillees : null, record180, record100 },
+    scoring: { ...Object.fromEntries(Object.keys(CHAMPS).map((c) => [c, vu(c, s[c])])), volees, points: Math.round(points), flechettes, flechettesExactes, meilleurScore,
+      cent: vu("n100", cent), voleesCent: base.n100, tauxCent: vu("n100", taux(cent, base.n100)),
+      tauxCentQuarante: vu("n140", taux(centQuarante, base.n140)), voleesCentQuarante: base.n140,
+      taux26: vu("n26", taux(s.n26, base.n26)), volees26: base.n26, manches180: connues.n180, parManche180: vu("n180", s.n180 / connues.n180), record180, record100 },
     fermeture: { essais, conclues, taux: taux(conclues, essais), taux30: taux(conclues30, essais30), essais30,
       meilleur: gros?.valeur ?? null, meilleurDate: gros?.date ?? null, total: finishs.length,
       moyen: finishs.length ? Math.round(finishs.reduce((a, f) => a + f.valeur, 0) / finishs.length) : null,
@@ -194,8 +200,12 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
 // ── DRIX : mouvements depuis la remise à zéro (hors lignes « saison ») ─────────
 export const statsDrix = (mouvements, { drix = 1000, tous = mouvements, maintenant = Date.now() } = {}) => {
   const l = (mouvements || []).filter((m) => m && m.resultat !== "saison");
-  const cumul = (cle) => { const m = new Map(); l.forEach((x) => { if (x.date) m.set(cle(x.date), (m.get(cle(x.date)) || 0) + num(x.variation)); }); return [...m.values()]; };
-  const jours = cumul(cleJour), mois = cumul(cleMois), vars = l.map((m) => num(m.variation));
+  // Un match annulé et son remboursement ne sont ni un gain ni une perte. Et « en un match » veut
+  // dire en un match : pas un geste de l'administrateur ni une récompense de Speedrun.
+  const annules = new Set(l.filter((m) => m.resultat === "annule" && m.duel_id != null).map((m) => m.duel_id));
+  const vrais = l.filter((m) => m.duel_id == null || !annules.has(m.duel_id));
+  const cumul = (cle) => { const m = new Map(); vrais.forEach((x) => { if (x.date) m.set(cle(x.date), (m.get(cle(x.date)) || 0) + num(x.variation)); }); return [...m.values()]; };
+  const jours = cumul(cleJour), mois = cumul(cleMois), vars = vrais.filter((m) => m.duel_id != null).map((m) => num(m.variation));
   const pos = (x) => (x > 0 ? x : null), neg = (x) => (x < 0 ? x : null);
   return {
     semaine: l.filter((m) => maintenant - num(m.date) < 7 * JOUR).reduce((a, m) => a + num(m.variation), 0),
@@ -298,7 +308,7 @@ export const composantesDanger = ({ winRate = 0, formePct = 0, drix = 1000, avgR
     { nom: "Niveau DRIX", points: Math.min(20, Math.max(0, (drix - 900) / 50)), max: 20, detail: `${nombre(drix)} DRIX` },
     { nom: "Moyenne par volée", points: avgReel != null ? Math.min(15, Math.max(0, (avgReel - 30) / 3)) : 0, max: 15, detail: avgReel != null ? `${nombre(avgReel)} points` : "pas encore connue" },
     { nom: "Réussite en fermeture", points: checkoutPct != null ? Math.min(10, checkoutPct / 10) : 0, max: 10, detail: checkoutPct != null ? `${nombre(checkoutPct)} %` : "pas encore connue" },
-    { nom: "180 réalisés", points: Math.min(5, n180), max: 5, detail: compte(n180, "180", "180") },
+    { nom: "180 réalisés", points: Math.min(5, n180), max: 5, detail: `${nombre(n180)} fois 180` },
   ];
   return { lignes: c, total: Math.min(100, Math.round(c.reduce((a, x) => a + x.points, 0))) };
 };

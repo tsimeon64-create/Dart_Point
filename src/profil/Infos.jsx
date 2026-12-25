@@ -6,7 +6,7 @@ import { compte } from "./formats.js";
 const CIBLE = { electronique: "Électronique", traditionnel: "Traditionnelle", "les deux": "Électronique et traditionnelle" };
 export const InfosJoueur = ({ joueur, carto, bar, asso, ouvrirBar, ouvrirAsso, children }) => {
   const age = ageDepuisNaissance(carto?.date_naissance) ?? joueur.age;
-  const lien = (nom, action) => <button type="button" className="pf-lien soul neutre" style={{ minHeight: 32, fontWeight: 800, textAlign: "right" }} onClick={action}>{nom}</button>;
+  const lien = (nom, action) => <button type="button" className="pf-lien soul neutre serre" style={{ fontWeight: 800, textAlign: "right" }} onClick={action}>{nom}</button>;
   const lignes = [
     ["Association", asso && lien(asso.nom, () => ouvrirAsso(asso.slug))], ["Bar", bar && lien(bar.nom, () => ouvrirBar(bar.slug))],
     ["Département", carto?.departement && `${carto.departement} · ${nomDepartement(carto.departement)}`], ["Ligue", carto?.ligue && carto.ligue.replace(/^Ligue\s+/i, "")],

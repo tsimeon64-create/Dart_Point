@@ -35,7 +35,7 @@ const Cadre = ({ titre, page, cle, auto, trace, decimales = 0, unite, vide, sous
     <section className="pf-carte" aria-label={titre}>
       <div className="pf-entre"><h2 className="pf-h2">{titre}</h2>{c && <p style={{ fontWeight: 800 }}>{signe(c.variation, decimales)} {unite(c.variation)} <span className="pf-mini">{NOMS[periode]}</span></p>}</div>
       {c ? (<>
-        {sous && <p className="pf-mini">{sous(c)}</p>}
+        {sous?.(c) && <p className="pf-mini">{sous(c)}</p>}
         <Trace c={c} decimales={decimales} resume={`${titre} ${NOMS[periode]} : de ${nombre(vals[0], decimales)} à ${nombre(vals[vals.length - 1], decimales)}. Plus bas ${nombre(Math.min(...vals), decimales)}, plus haut ${nombre(Math.max(...vals), decimales)}.`}/>
       </>) : <p className="pf-leg" style={{ padding: "14px 0" }}>{vide(periode)}</p>}
       <Segments nom={`Période : ${titre}`} liste={PERIODES.map((p) => [p.cle, p.nom])} actif={periode} onChange={setChoix}/>
@@ -48,12 +48,13 @@ export const CourbeDrix = ({ mouvements, actuel, page }) => {
   const auto = useMemo(() => periodeDrix(mouvements), [mouvements]);
   const trace = useMemo(() => (p) => { const c = courbeDrix(mouvements, actuel, p); return c?.nb ? c : null; }, [mouvements, actuel]);
   return <Cadre titre="Évolution du DRIX" page={page} cle="drix" auto={auto} trace={trace} unite={() => "DRIX"}
+    sous={(c) => (c.saison ? "Le DRIX est revenu à 1 000 au début de la saison : ce retour n'est pas compté dans l'écart." : null)}
     vide={(p) => (mouvements.length ? `Aucun mouvement de DRIX ${NOMS[p]}.` : "La courbe commencera au premier match classé.")}/>;
 };
 export const CourbeMoyenne = ({ matchs, page }) => {
   const auto = useMemo(() => periodeMoyenne(matchs), [matchs]);
   const trace = useMemo(() => (p) => courbeMoyenne(matchs, p), [matchs]);
-  return <Cadre titre="Évolution de la moyenne" page={page} cle="moyenne" auto={auto} trace={trace} decimales={1} unite={(v) => accord(Math.abs(v), "point")}
+  return <Cadre titre="Évolution de la moyenne" page={page} cle="moyenne" auto={auto} trace={trace} decimales={1} unite={(v) => accord(Number(v.toFixed(1)), "point")}
     sous={(c) => `Moyenne par match : un repère par ${c.unite} joué, ${compte(c.nb, "match")}. L'écart affiché va du premier au dernier repère.`}
-    vide={(p) => `Pas assez de matchs ${NOMS[p]} : il faut au moins deux ${p === "7j" || p === "30j" ? "jours" : "mois"} de jeu.`}/>;
+    vide={(p) => `Pas assez de matchs ${NOMS[p]} : il faut au moins deux jours de jeu.`}/>;
 };

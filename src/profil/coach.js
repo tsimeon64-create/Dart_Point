@@ -15,15 +15,15 @@ const mesures = (s) => {
   if (moy && moy.sur >= MANCHES_MIN) ajoute({ cle: "scoring", nom: "Scoring", valeur: moy.valeur, bon: 50, faible: null,
     fait: `${nombre(moy.valeur, 1)} de moyenne par volée`, objectif: `${nombre(moy.valeur, 1)} de moyenne par volée` });
   if (sc.n180 >= 3) ajoute({ cle: "maximums", nom: "Les 180", valeur: Math.min(100, 50 + sc.n180), bon: 50, faible: null,
-    fait: `${compte(sc.n180, "180", "180")} en ${compte(s.manches.detaillees, "manche")}` });
-  if (sc.connu && sc.volees >= VOLEES_MIN) ajoute({ cle: "volees26", nom: "Volées à 26", valeur: sc.taux26, bon: null, faible: 12, inverse: true,
+    fait: `${nombre(sc.n180)} fois 180 en ${compte(sc.manches180, "manche")}` });
+  if (sc.taux26 != null && sc.volees26 >= VOLEES_MIN) ajoute({ cle: "volees26", nom: "Volées à 26", valeur: sc.taux26, bon: null, faible: 12, inverse: true,
     fait: `${pourcent(sc.taux26)} de tes volées`, faitAutre: `${pourcent(sc.taux26)} de ses volées`, objectif: `${pourcent(sc.taux26)} de volées à 26` });
   if (s.regularite.indice != null && s.regularite.manches >= MANCHES_MIN) ajoute({ cle: "regularite", nom: "Régularité", valeur: s.regularite.indice, bon: 60, faible: 40,
     fait: `indice ${nombre(s.regularite.indice)} sur 100, sur ${compte(s.regularite.manches, "manche")}`, objectif: `un indice de régularité de ${nombre(s.regularite.indice)}` });
   if (s.premiere.taux != null) ajoute({ cle: "premiere", nom: "Première manche", valeur: s.premiere.taux, bon: 55, faible: 40,
-    fait: `${nombre(s.premiere.gagnees)} gagnées sur ${nombre(s.premiere.jouees)}`, objectif: `${pourcent(s.premiere.taux)} de premières manches gagnées` });
+    fait: `${compte(s.premiere.gagnees, "gagnée")} sur ${nombre(s.premiere.jouees)}`, objectif: `${pourcent(s.premiere.taux)} de premières manches gagnées` });
   if (s.decisive.taux != null) ajoute({ cle: "decisive", nom: "Manches décisives", valeur: s.decisive.taux, bon: 55, faible: 40,
-    fait: `${nombre(s.decisive.gagnees)} gagnées sur ${nombre(s.decisive.jouees)}`, objectif: `${pourcent(s.decisive.taux)} de manches décisives gagnées` });
+    fait: `${compte(s.decisive.gagnees, "gagnée")} sur ${nombre(s.decisive.jouees)}`, objectif: `${pourcent(s.decisive.taux)} de manches décisives gagnées` });
   if (s.matchs >= MATCHS_MIN) ajoute({ cle: "victoires", nom: "Taux de victoire", valeur: s.tauxVictoire, bon: 58, faible: 42, general: true,
     fait: `${pourcent(s.tauxVictoire)} sur ${compte(s.matchs, "match")}`, objectif: `${pourcent(s.tauxVictoire)} de victoires` });
   return l;
@@ -47,7 +47,7 @@ const CONSEIL = {
   regularite: "Profite de ses manches en dessous de sa moyenne.",
   premiere: "Attaque dès la première manche.",
   decisive: "Accroche-toi jusqu'à la manche décisive.",
-  victoires: "Joue ton jeu : rien de précis ne se détache dans le sien.",
+  victoires: "Joue ton jeu : aucun point faible précis ne se détache dans le sien.",
 };
 
 export const lireCoach = (s, id) => {
@@ -59,9 +59,11 @@ export const lireCoach = (s, id) => {
     // Un point précis passe avant « taux de victoire » : on ne travaille pas un taux, on travaille un geste.
     .sort((a, b) => (a.general ? 1 : 0) - (b.general ? 1 : 0) || recul(b) - recul(a))[0] || null;
   // Aucune règle de l'appli ne fixe un chiffre à atteindre : l'objectif se mesure donc au joueur lui-même.
-  const repere = priorite || l.find((m) => m.cle === "scoring") || l.find((m) => m.objectif) || null;
+  // Sans priorité, seule la moyenne sert de repère : elle peut toujours monter (« dépasser 100 % de
+  // victoires » ou « descendre sous 0 % » n'auraient aucun sens).
+  const repere = priorite || l.find((m) => m.cle === "scoring") || null;
   return {
-    pret: s.matchs > 0 && l.length > 0, force, priorite,
+    pret: s.matchs >= MATCHS_MIN && l.length > 0, force, priorite,
     objectif: repere ? `${repere.inverse ? "Descendre sous" : "Dépasser"} ${repere.objectif} sur tes prochains matchs.` : null,
     exercice: (() => { const e = (priorite && EXERCICES[priorite.cle]) || LIBRE; return { ...e, page: e.page(id) }; })(),
     conseil: priorite ? CONSEIL[priorite.cle] : "Aucun point faible net : joue ton jeu.",
@@ -76,7 +78,7 @@ export const styleDeJeu = (s) => {
   if (moy != null && moy >= 55 && s.scoring.n180 >= 5) return { nom: "Le Bulldozer", texte: "marque lourd à chaque volée" };
   if (r.indice != null && r.manches >= MANCHES_MIN && r.indice >= 65 && wr >= 48) return { nom: "Le Métronome", texte: "joue presque toujours au même niveau" };
   if (wr >= 60 && s.matchs >= 20) return { nom: "Le Champion", texte: "gagne la majorité de ses matchs" };
-  if (s.scoring.volees >= VOLEES_MIN && s.scoring.taux26 >= 14) return { nom: "Le Flambeur", texte: "alterne grosses volées et volées à 26" };
+  if (s.scoring.volees26 >= VOLEES_MIN && s.scoring.taux26 >= 14) return { nom: "Le Flambeur", texte: "alterne grosses volées et volées à 26" };
   if (s.serie.type === "victoires" && s.serie.enCours >= 3) return { nom: "En série", texte: `${compte(s.serie.enCours, "victoire")} de suite` };
   return { nom: "Le Combattant", texte: "profil polyvalent" };
 };

@@ -5,7 +5,8 @@ import { Camera, ChevronDown, X } from "lucide-react";
 import { getDrixProgression, getDrixTitre } from "../AppJoueurs";
 import { initiales } from "../refonte/Avatar";
 import { borne, texteProgression, texteRang } from "./statsJoueur.js";
-import { VIDE, compte, dateLongue, nombre, pourcent } from "./formats.js";
+import { VIDE, compte, dateCourte, dateLongue, nombre, pourcent } from "./formats.js";
+import { inscrireFenetre } from "./memoire.js";
 import "./profil.css";
 
 // Un seul envoi à la fois, même si deux touchers arrivent avant que le bouton ait eu le temps de se griser.
@@ -19,6 +20,13 @@ export const useEnvoi = () => {
   return [enCours, envoyer];
 };
 
+// L'écran est-il encore affiché ? Une réponse en retard ne doit pas changer de page à sa place.
+export const useVivant = () => {
+  const vivant = useRef(false);
+  useEffect(() => { vivant.current = true; return () => { vivant.current = false; }; }, []);
+  return vivant;
+};
+
 // ── États d'un écran ───────────────────────────────────────────────────────────
 export const Attente = ({ hauteurs = [150, 90, 60, 220], texte = "Chargement…" }) => (
   <div className="pf-col" role="status">
@@ -29,6 +37,9 @@ export const Attente = ({ hauteurs = [150, 90, 60, 220], texte = "Chargement…"
 export const Panne = ({ texte = "Impossible de charger ces informations.", onReessayer }) => (
   <div className="rf-carte rf-message" role="alert"><span>{texte}</span><button type="button" onClick={onReessayer}>Réessayer</button></div>
 );
+// La relecture a échoué, mais on a les chiffres de la visite d'avant : on les montre en le disant.
+export const Perime = ({ lecture }) => (lecture.ancien && lecture.etat === "ok"
+  ? <div className="rf-carte rf-message" role="status"><span>Mise à jour impossible : voici les chiffres de ta dernière visite.</span><button type="button" onClick={lecture.relire}>Réessayer</button></div> : null);
 export const Vide = ({ titre, texte, children }) => (
   <div className="pf-carte pf-col">
     <div><h3 className="pf-h3">{titre}</h3>{texte && <p className="pf-leg" style={{ marginTop: 4 }}>{texte}</p>}</div>
@@ -50,7 +61,7 @@ export const Section = ({ titre, note, large = false, children }) => {
 // lignes : [libellé, valeur, précision]. Une valeur absente ne prend pas de place.
 export const Lignes = ({ lignes }) => {
   const l = lignes.filter((x) => x && x[1] !== null && x[1] !== undefined && x[1] !== false);
-  return l.length ? <dl className="pf-lignes">{l.map(([nom, valeur, note]) => <div key={nom}><dt>{nom}{note && <small>{note}</small>}</dt><dd>{valeur}</dd></div>)}</dl> : null;
+  return l.length ? <dl className="pf-lignes">{l.map(([nom, valeur, note], i) => <div key={`${i}-${nom}`}><dt>{nom}{note && <small>{note}</small>}</dt><dd>{valeur}</dd></div>)}</dl> : null;
 };
 export const Deplier = ({ titre, ouvert = false, onBascule, children }) => (
   <details className="pf-plus" open={ouvert} onToggle={onBascule ? (e) => { if (e.currentTarget.open !== ouvert) onBascule(e.currentTarget.open); } : undefined}>
@@ -104,7 +115,8 @@ export const Fenetre = ({ titre, onFermer, children }) => {
       if (document.activeElement === bord || !ref.current.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? l[l.length - 1] : l[0])?.focus(); }
     };
     document.addEventListener("keydown", touche);
-    return () => { document.removeEventListener("keydown", touche); document.body.style.overflow = defilement; avant?.focus?.({ preventScroll: true }); };
+    const sortir = inscrireFenetre(() => fermer.current());   // « Retour » du téléphone
+    return () => { sortir(); document.removeEventListener("keydown", touche); document.body.style.overflow = defilement; avant?.focus?.({ preventScroll: true }); };
   }, []);
   return createPortal(
     <div className="pf-voile" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
@@ -160,25 +172,32 @@ export const Indicateurs = ({ s }) => {
   return (
     <div className="pf-carte pf-indic-bloc" style={{ padding: "0 0 10px" }}>
       <dl className="pf-indic" style={{ margin: 0 }}>{cases.map(([nom, v]) => <div key={nom}><dt>{nom}</dt><dd>{v}</dd></div>)}</dl>
-      <p className="pf-mini pf-indic-note">{s.matchs === 0 ? "Les chiffres arrivent après le premier match."
-        : <>{compte(s.victoires, "victoire")}, {compte(s.defaites, "défaite")} · {m ? `moyenne sur ${compte(m.sur, m.unite)}` : "moyenne pas encore mesurée"}</>}</p>
+      <p className="pf-mini pf-indic-note">{s.matchs === 0 ? (s.resetAt > 0 ? `Aucun match depuis la remise à zéro du ${dateLongue(s.resetAt)}.` : "Les chiffres arrivent après le premier match.")
+        : <>{compte(s.victoires, "victoire")}, {compte(s.defaites, "défaite")} · {m ? `moyenne sur ${compte(m.sur, m.unite)}` : "moyenne pas encore mesurée"}{s.resetAt > 0 && ` · depuis la remise à zéro du ${dateLongue(s.resetAt)}`}</>}</p>
     </div>
   );
 };
 
 export const Pastille = ({ gagne }) => <span className={`pf-vd ${gagne ? "v" : "d"}`} aria-hidden="true">{gagne ? "V" : "D"}</span>;
 
+// « Du 3 nov. au 14 nov. 2026 » : les pastilles se lisent dans cet ordre, de gauche à droite.
+const periodeEcrite = (de, a) => {
+  if (!de || !a) return "Le plus récent à droite";
+  const debut = dateCourte(de), fin = dateCourte(a), an = ` ${new Date(a).getFullYear()}`;
+  return debut === fin ? `Le ${fin}` : `Du ${debut.endsWith(an) ? debut.slice(0, -an.length) : debut} au ${fin}`;
+};
 export const DerniersResultats = ({ s }) => {
   const n = s.cinq.length;
   if (!n) return null;
   return (
     <div className="pf-carte pf-derniers">
-      <div><h2 className="pf-h3">{n > 1 ? `${n} derniers matchs` : "Dernier match"}</h2><p className="pf-mini">{n > 1 ? "Le plus récent à droite" : dateLongue(s.dernier.date)}</p></div>
+      <div><h2 className="pf-h3">{n > 1 ? `${n} derniers matchs` : "Dernier match"}</h2></div>
       <ol className="pf-suite">
         {s.cinq.map((v) => (
           <li key={v.id} title={dateLongue(v.date)}><Pastille gagne={v.gagne}/><span className="rf-cache">{v.gagne ? "Victoire" : "Défaite"} contre {v.advPseudo}, le {dateLongue(v.date)}</span></li>
         ))}
       </ol>
+      <p className="pf-mini">{n > 1 ? periodeEcrite(s.cinq[0].date, s.dernier.date) : dateLongue(s.dernier.date)} · V victoire, D défaite</p>
     </div>
   );
 };

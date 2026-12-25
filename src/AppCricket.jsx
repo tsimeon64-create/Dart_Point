@@ -673,7 +673,36 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
     const K          = 32 * manches;
     const plancher   = 7 * manches;            // un gain ou une perte ne descend jamais sous ça
     const isRivalite = d.type === "rivalite";
-    const EA = 1/(1+Math.pow(10,(d.defiDrix - d.challengerDrix)/400)); // P(le challenger gagne)
+    const loserPseudo = challengerWon ? d.defiPseudo : d.challengerPseudo;
+    const now = Date.now();
+
+    // Async IIFE : relire les deux joueurs, calculer, puis tout publier
+    (async () => {
+    // ⚠️ Le DRIX du MOMENT, relu ici comme au 501. Celui gardé à la création du défi peut dater
+    // (d'autres matchs joués entre-temps) : l'écrire effaçait les DRIX gagnés ou perdus depuis.
+    // Trois essais ; la valeur gardée ne sert que si la base reste injoignable.
+    const relire = async (chemin) => {
+      for (let i = 0; i < 3; i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, 700));
+        const r = await sbC(chemin).catch(() => null);
+        if (Array.isArray(r)) return r[0] || null;
+      }
+      return null;
+    };
+    const [jCFull, jDFull, etatDuel] = await Promise.all([
+      relire(`joueurs?id=eq.${d.challengerId}&select=photo,drix,id`),
+      relire(`joueurs?id=eq.${d.defiId}&select=photo,drix,id`),
+      relire(`duels?id=eq.${d.duelId}&select=statut,gagnant_id`),
+    ]);
+    // Défi terminé ou abandonné entre-temps (autre téléphone) : on ne compte pas ses DRIX deux fois.
+    if (etatDuel && (etatDuel.gagnant_id || etatDuel.statut === "termine" || etatDuel.statut === "abandonne")) {
+      localStorage.removeItem("dp_cricket_duel");
+      window.dpToast?.("Ce défi était déjà clos : aucun DRIX n'a été compté.", "info", 5000);
+      return;
+    }
+    const drixC = Number(jCFull?.drix) || d.challengerDrix || 1000;
+    const drixD = Number(jDFull?.drix) || d.defiDrix || 1000;
+    const EA = 1/(1+Math.pow(10,(drixD - drixC)/400)); // P(le challenger gagne)
     const EB = 1 - EA;
     // Rivalité hebdo : +50 au vainqueur, le perdant ne perd rien. Sinon ELO avec plancher.
     const challengerGain = isRivalite
@@ -685,22 +714,13 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
       : (challengerWon ? -Math.max(plancher, Math.round(K*EB))
                        :  Math.max(plancher, Math.round(K*EA)));
 
-    setDrixInfo({ challengerGain, defiGain, winnerId });
+    if (d.type !== "amical") setDrixInfo({ challengerGain, defiGain, winnerId, avantC: drixC, avantD: drixD });
 
     // Plancher à 100 DRIX comme en 501 (c'était 0 ici : on pouvait tomber à zéro).
-    const newChallengerDrix = Math.max(100, d.challengerDrix + challengerGain);
-    const newDefiDrix = Math.max(100, d.defiDrix + defiGain);
-    const loserPseudo = challengerWon ? d.defiPseudo : d.challengerPseudo;
-
-    const now = Date.now();
+    const newChallengerDrix = Math.max(100, drixC + challengerGain);
+    const newDefiDrix = Math.max(100, drixD + defiGain);
     const winnerGain = challengerWon ? challengerGain : defiGain;
 
-    // Async IIFE pour récupérer les photos puis tout publier
-    (async () => {
-      const [jCFull, jDFull] = await Promise.all([
-        sbC(`joueurs?id=eq.${d.challengerId}&select=photo,drix,id`).then(r=>r?.[0]).catch(()=>null),
-        sbC(`joueurs?id=eq.${d.defiId}&select=photo,drix,id`).then(r=>r?.[0]).catch(()=>null),
-      ]);
       const winnerPhoto = challengerWon ? jCFull?.photo : jDFull?.photo;
 
       // Score affiché sur la carte = LEGS gagnés / perdus (jamais les points, même en
@@ -747,8 +767,8 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
         sbC(`joueurs?id=eq.${d.challengerId}`, { method:"PATCH", body:JSON.stringify({ drix:newChallengerDrix }), prefer:"return=minimal" }).catch(()=>{}),
         sbC(`joueurs?id=eq.${d.defiId}`,       { method:"PATCH", body:JSON.stringify({ drix:newDefiDrix }),       prefer:"return=minimal" }).catch(()=>{}),
         // Historique DRIX mouvements (pour le Comptoir + classement)
-        sbC("drix_mouvements", { method:"POST", body:JSON.stringify({ joueur_id:d.challengerId, joueur_pseudo:d.challengerPseudo, adversaire_pseudo:d.defiPseudo,    variation:challengerGain, drix_avant:d.challengerDrix, drix_apres:newChallengerDrix, resultat:challengerWon?"victoire":"defaite", duel_id:d.duelId, date:now }) }).catch(()=>{}),
-        sbC("drix_mouvements", { method:"POST", body:JSON.stringify({ joueur_id:d.defiId,       joueur_pseudo:d.defiPseudo,       adversaire_pseudo:d.challengerPseudo, variation:defiGain,       drix_avant:d.defiDrix,       drix_apres:newDefiDrix,       resultat:challengerWon?"defaite":"victoire", duel_id:d.duelId, date:now }) }).catch(()=>{}),
+        sbC("drix_mouvements", { method:"POST", body:JSON.stringify({ joueur_id:d.challengerId, joueur_pseudo:d.challengerPseudo, adversaire_pseudo:d.defiPseudo,    variation:challengerGain, drix_avant:drixC, drix_apres:newChallengerDrix, resultat:challengerWon?"victoire":"defaite", duel_id:d.duelId, date:now }) }).catch(()=>{}),
+        sbC("drix_mouvements", { method:"POST", body:JSON.stringify({ joueur_id:d.defiId,       joueur_pseudo:d.defiPseudo,       adversaire_pseudo:d.challengerPseudo, variation:defiGain,       drix_avant:drixD,       drix_apres:newDefiDrix,       resultat:challengerWon?"defaite":"victoire", duel_id:d.duelId, date:now }) }).catch(()=>{}),
         // Mise à jour stats_joueurs (victoires / défaites / parties)
         sbC(`stats_joueurs?joueur_id=eq.${d.challengerId}&select=id,parties,victoires,defaites`).then(r => {
           const s = r?.[0]; if (!s) return;
@@ -821,8 +841,8 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
           <div style={{ background:"#111", border:"1px solid #7c3aed44", borderRadius:16, padding:16, width:"100%", maxWidth:380, marginBottom:12 }}>
             <div style={{ fontSize:11, color:"#a78bfa", fontWeight:700, letterSpacing:1, marginBottom:10 }}>DRIX MIS À JOUR</div>
             {[
-              { id: config.defi.challengerId, pseudo: config.defi.challengerPseudo, ancien: config.defi.challengerDrix, gain: drixInfo.challengerGain },
-              { id: config.defi.defiId, pseudo: config.defi.defiPseudo, ancien: config.defi.defiDrix, gain: drixInfo.defiGain },
+              { id: config.defi.challengerId, pseudo: config.defi.challengerPseudo, ancien: drixInfo.avantC, gain: drixInfo.challengerGain },
+              { id: config.defi.defiId, pseudo: config.defi.defiPseudo, ancien: drixInfo.avantD, gain: drixInfo.defiGain },
             ].map(p => (
               <div key={p.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderBottom:"1px solid #222" }}>
                 <div style={{ flex:1, fontWeight:700, fontSize:14,display:"flex",alignItems:"center",gap:4 }}>{p.pseudo}{p.id===drixInfo.winnerId&&<EmoIcon e="🏆" size={13} color="#fbbf24"/>}</div>
@@ -881,9 +901,7 @@ export const ScoreurCricket = ({ config, setPage, onRejouer = null, joueur = nul
           )}
           <button onClick={() => setPage(config.defi ? "home" : "jeux")}
             style={{ flex:1, padding:"16px", borderRadius:12, border:`1px solid ${C.border}`, fontWeight:800, fontSize:15, cursor:"pointer", background:C.card, color:C.muted }}>
-            {config.defi
-            ? <span style={{ display:"flex", alignItems:"center", gap:6 }}><Home size={16}/> Accueil</span>
-            : <span style={{ display:"flex", alignItems:"center", gap:6 }}><ArrowLeft size={16}/> Quitter</span>}
+            <span style={{ display:"flex", alignItems:"center", gap:6 }}><ArrowLeft size={16}/> Quitter</span>
           </button>
         </div>
       </div>

@@ -18,6 +18,14 @@ export const idDeLien = (texte) => {
   return m && UUID.test(m[1]) ? m[1].toLowerCase() : null;
 };
 
+// Page demandée par la fin d'une adresse partagée : profil (#j=) ou tournoi entre potes (#t=).
+export const pageDeLien = (fragment) => {
+  const f = String(fragment || "");
+  if (f.startsWith("#t=")) return f.length > 3 ? `tournoi-potes-${f.slice(3)}` : null;
+  const id = idDeLien(f);
+  return id ? pageJoueur(id) : null;
+};
+
 // Ce que lit le scanner : le nouveau QR (lien) ET les anciens, déjà imprimés ou enregistrés
 // (JSON { app:"dartpoint", id, pseudo }). `pseudo` est null avec un lien : à relire par l'id.
 export const lireQrProfil = (texte) => {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, Fragment } from "react";
 import { EmoIcon, EmoText } from "./icons";
 import { alerter, confirmer } from "./uiConfirm.jsx";
+import { useEtatEcran } from "./profil/memoire";
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
@@ -405,8 +406,10 @@ const ConversationsList=({joueur,onOpen,activeId,modeSuppr=false,selection=[],on
 };
 
 // ── PAGE MESSAGERIE ───────────────────────────────────────────────────────────
-export const MessagesPage=({joueur,setPage,targetId=null,targetPseudo=null})=>{
-  const [convId,setConvId]=useState(targetId);
+// La conversation ouverte est gardée par la mémoire des écrans : « Voir sa fiche », puis « Retour »,
+// ramène à CETTE conversation, et pas à la liste ni à celle d'un autre joueur.
+export const MessagesPage=({page="messagerie",joueur,setPage,targetId=null,targetPseudo=null})=>{
+  const [convId,setConvId]=useEtatEcran(page,"conv",targetId);
   // Mode « corbeille » : on coche des conversations puis on les supprime.
   const [modeSuppr,setModeSuppr]=useState(false);
   const [selection,setSelection]=useState([]);
@@ -435,12 +438,7 @@ export const MessagesPage=({joueur,setPage,targetId=null,targetPseudo=null})=>{
     if(selection.includes(convId))setConvId(null);
     setSelection([]); setModeSuppr(false); setRechargeKey(k=>k+1);
   };
-  const [convPseudo,setConvPseudo]=useState(targetPseudo);
-
-  useEffect(()=>{
-    if(targetId)setConvId(targetId);
-    if(targetPseudo)setConvPseudo(targetPseudo);
-  },[targetId,targetPseudo]);
+  const [convPseudo,setConvPseudo]=useEtatEcran(page,"convPseudo",targetPseudo);
 
   if(!joueur){
     return(

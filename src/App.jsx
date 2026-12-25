@@ -47,9 +47,9 @@ import { FicheJoueur } from "./profil/FicheJoueur";
 import { PageStats } from "./profil/Stats";
 import { Reglages } from "./profil/Reglages";
 import { ModifierProfil } from "./profil/ModifierProfil";
-import { estPageProfil, idDeLien, idDePage, pageJoueur, versMoi } from "./profil/liens";
+import { estPageProfil, idDePage, pageDeLien, pageJoueur, versMoi } from "./profil/liens";
 import { oublierProfils } from "./profil/donnees";
-import { ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
+import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
 import "./profil/profil.css";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
@@ -533,7 +533,7 @@ function LeafletMap({ bars=[], associations=[], tournois=[], onBarClick, onAssoC
     map.flyTo([userPos.lat,userPos.lng],13,{duration:0.8});
   }, [ready, userPos]);
 
-  useEffect(() => { if (mapRef.current) setTimeout(()=>mapRef.current.invalidateSize(),100); }, [ready]);
+  useEffect(() => { const t = setTimeout(()=>mapRef.current?.invalidateSize(),100); return () => clearTimeout(t); }, [ready]);   // page quittée avant : rien à faire
 
   return (
     <div style={{ position:"relative", height, borderRadius:12, overflow:"hidden", border:`1px solid ${C.border}` }}>
@@ -1249,6 +1249,7 @@ const MatchActifCard = ({ d, joueur, setPage, onAbandon }) => {
       }
     } catch {}
     await sb(`duels?id=eq.${d.id}`, { method:"PATCH", body:JSON.stringify({ statut:"abandonne" }), prefer:"return=minimal" });
+    oublierDefiCricket(d.id);
     onAbandon();
   };
   // Un défi CRICKET se reprend dans le scoreur Cricket : le scoreur 501 plantait dessus
@@ -12664,7 +12665,7 @@ const ScoreurOnlinePlay = ({ duelId, joueur, setPage }) => {
           </div>
           <div style={{ marginTop:14, fontSize:12, color:"#6ee7b7", fontWeight:700 }}>Sans DRIX · XP et stats crédités</div>
         </div>
-        <button onClick={()=>setPage("home")} style={{ width:"100%", background:C.accent, border:"none", color:"#fff", borderRadius:12, padding:"14px 0", cursor:"pointer", fontWeight:800, fontSize:15 }}>Retour à l'accueil</button>
+        <button onClick={()=>setPage("home")} style={{ width:"100%", background:C.accent, border:"none", color:"#fff", borderRadius:12, padding:"14px 0", cursor:"pointer", fontWeight:800, fontSize:15 }}>Quitter</button>
       </div>
     );
   }
@@ -13789,17 +13790,10 @@ export default function App() {
 
   // Lien de partage tournoi entre potes (#t=UUID) et fiche d'un bar (/bars/<slug>)
   useEffect(()=>{
-    const hash=window.location.hash;
-    if(hash.startsWith("#t=")){
-      const tid=hash.replace("#t=","");
-      if(tid){ setShowOnboarding(false); nav("tournoi-potes-"+tid); } // invité : on saute l'onboarding pour aller direct au tournoi
-      window.history.replaceState(null,"",window.location.pathname);
-      return;
-    }
-    // QR code ou lien d'un profil (#j=<identifiant public>)
-    const jid=idDeLien(hash);
-    if(jid){
-      setShowOnboarding(false); nav(pageJoueur(jid));
+    // … ou QR code d'un profil (#j=<identifiant public>). Invité : on saute le tutoriel d'accueil.
+    const hash=window.location.hash, lien=pageDeLien(hash);
+    if(lien||hash.startsWith("#t=")){
+      if(lien){ setShowOnboarding(false); nav(lien); }
       window.history.replaceState(null,"",window.location.pathname);
       return;
     }
@@ -13922,8 +13916,10 @@ export default function App() {
     nav(destination && !perdue ? versMoi(destination, j.id) : "home");
   };
   const deconnecter=()=>{
-    oublierProfils();
-    setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token"); nav("home");
+    oublierProfils(); oublierDestination(); oublierDefiCricket();
+    setJoueur(null); localStorage.removeItem("dp_joueur"); localStorage.removeItem("dp_token");
+    // L'historique repart de l'accueil : « Retour » ne doit pas parcourir les pages de l'ancien compte.
+    setHistory(["home"]); setPage("home"); remettrePosition(0);
   };
   const handleProposal=async f=>{
     // Slug unique : suffixe -2/-3… si un bar partage déjà le même slug (évite l'écrasement par-slug)
@@ -13973,7 +13969,8 @@ export default function App() {
   // la page d'avant la remet comme elle était (onglet, filtres, position).
   const nav = (cible, neuf = false) => {
     const p = versMoi(cible, joueurRef.current?.id), ici = pageRef.current, h = historyRef.current;
-    const revient = !neuf && h.length > 1 && h[h.length - 2] === p;
+    // « Message » ouvre toujours la conversation demandée, jamais celle laissée ouverte avant.
+    const revient = !neuf && !p.startsWith("messages-") && h.length > 1 && h[h.length - 2] === p;
     if (p !== ici) { quitterEcran(ici, window.scrollY); if (!revient) ouvrirEcran(p); }
     // La destination d'après connexion ne survit qu'aux écrans de connexion (et aux CGU qu'on y lit).
     if (!pageConnexion(p)) { if (p !== "mentions") oublierDestination(); }
@@ -13995,6 +13992,7 @@ export default function App() {
   useEffect(() => { historyRef.current = history; }, [history]);
   useEffect(() => { pageRef.current    = page;    }, [page]);
 
+  const RETOUR = "@retour";
   const [pendingNav, setPendingNav] = useState(null);
   const isGamePage = (p) =>
     p === "jeux-capital" || p === "touche-coule" || p === "double-down" || p === "arcade" || p === "scoreur" || p === "scoreur-bot" || p === "scoreur-libre" || p === "scoreur-doublette" ||
@@ -14007,8 +14005,9 @@ export default function App() {
   const quitterDefi = (p) => sortirDuJeu((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
   const quitterArcade = (p) => nav(p === "jeux" ? "jeux-flechettes" : p);
   // Un match ou un exercice lancé depuis un profil y revient, sur le même onglet.
+  const horsJeu = () => reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x) || x.startsWith("scoreur-online-new-"));
   const sortirDuJeu = (p) => {
-    const h = reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x) || x.startsWith("scoreur-online-new-"));
+    const h = horsJeu();
     const profil = estPageProfil(h[h.length - 1]) && ["home", "defi", "mon-profil", "jeux", "jeux-sans", "jeux-flechettes"].includes(p);
     if (!profil) { nav(p); return; }
     ouvrirPage(h);
@@ -14019,6 +14018,13 @@ export default function App() {
   };
 
   const ouvrirPage = (h) => { const p = h[h.length - 1]; setHistory(h); setPage(p); replacer(p, true); };
+  // « Quitter la partie ? » : après le « Retour » du téléphone, c'est un vrai retour (onglet, filtres
+  // et position retrouvés) ; après un choix dans le menu, on va à la page choisie.
+  const quitterPartie = () => {
+    const p = pendingNav; setPendingNav(null);
+    if (pageRef.current === "cricket-config") oublierDefiCricket();
+    if (p === RETOUR) { oublierDestination(); ouvrirPage(horsJeu()); } else nav(p);
+  };
   const retour = () => {
     oublierDestination();
     ouvrirPage(reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x)));
@@ -14055,16 +14061,23 @@ export default function App() {
   // ── HANDLER POPSTATE — monté UNE SEULE FOIS, utilise les refs ─────────────────
   useEffect(() => {
     // Injecter un état initial pour toujours avoir quelque chose à intercepter
+    // L'appli remet elle-même chaque écran à sa place : laissé au navigateur, fermer une fenêtre
+    // avec « Retour » faisait remonter la page tout en haut. À régler avant l'entrée ajoutée ici.
+    try { window.history.scrollRestoration = "manual"; } catch { /* vieux navigateur */ }
     window.history.pushState({ dp: true }, "");
 
     const onPop = () => {
       const p = pageRef.current;
       const h = historyRef.current;
 
+      // Lien partagé ouvert alors que l'appli est déjà affichée : seule la fin de l'adresse change,
+      // le navigateur ne recharge rien et prévient comme pour un « Retour ».
+      if (ouvrirLien()) return;
+      // Fenêtre ouverte (défi, QR code) : « Retour » la ferme, sans quitter l'écran.
+      if (fermerFenetre()) { window.history.pushState({ dp: true }, ""); return; }
+
       if (isGamePage(p)) {
-        // Page de jeu → modale de confirmation
-        const prev = reculer(h, isGamePage);
-        setPendingNav(prev[prev.length - 1]);
+        setPendingNav(RETOUR);   // page de jeu : on demande d'abord
       } else if (h.length > 1) {
         // Navigation normale → retour dans l'historique interne
         // (sans rouvrir un jeu déjà quitté)
@@ -14078,8 +14091,18 @@ export default function App() {
       window.history.pushState({ dp: true }, "");
     };
 
+    const ouvrirLien = () => {
+      const lien = pageDeLien(window.location.hash);
+      if (!lien) return false;
+      window.history.replaceState({ dp: true }, "", window.location.pathname);
+      window.history.pushState({ dp: true }, "");
+      if (isGamePage(pageRef.current)) setPendingNav(lien); else { setShowOnboarding(false); nav(lien); }
+      return true;
+    };
+
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("hashchange", ouvrirLien);
+    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", ouvrirLien); };
   }, []); // [] = monté une seule fois, les refs gèrent la fraîcheur
 
   // Écrans de la refonte : même gabarit, sans le pied de page (ses liens sont dans le menu).
@@ -14302,9 +14325,10 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Modale confirmation quitter partie */}
+      {/* Modale confirmation quitter partie. Au-dessus des écrans de jeu (jusqu'à 100001) : à 2000,
+          elle s'ouvrait DERRIÈRE Double Down et ses règles, et « Retour » semblait ne rien faire. */}
       {pendingNav && (
-        <div onClick={()=>setPendingNav(null)} style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center",padding:20 }}>
+        <div onClick={()=>setPendingNav(null)} style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:100002,display:"flex",alignItems:"center",justifyContent:"center",padding:20 }}>
           <div onClick={e=>e.stopPropagation()} style={{ position:"relative",background:"#1a1a1a",border:"1px solid #2a2a2a",borderRadius:20,padding:32,maxWidth:320,width:"100%",textAlign:"center",boxShadow:"0 24px 64px #000000aa" }}>
             <button onClick={()=>setPendingNav(null)} aria-label="Fermer" style={{ position:"absolute",top:10,right:10,background:"none",border:"none",color:C.muted,fontSize:22,cursor:"pointer",lineHeight:1,padding:"4px 8px",touchAction:"manipulation" }}><X size={18}/></button>
             <div style={{ marginBottom:12,display:"flex",justifyContent:"center" }}><EmoIcon e="⚠️" size={44} color={C.yellow}/></div>
@@ -14315,7 +14339,7 @@ export default function App() {
                 style={{ background:"#14532d",border:"1px solid #22c55e44",borderRadius:12,color:"#22c55e",fontSize:14,fontWeight:700,padding:"13px",cursor:"pointer",touchAction:"manipulation" }}>
                 ▶ Continuer
               </button>
-              <button onClick={()=>{ nav(pendingNav); setPendingNav(null); }}
+              <button onClick={quitterPartie}
                 style={{ background:"#7f1d1d",border:"1px solid #ef444444",borderRadius:12,color:"#ef4444",fontSize:14,fontWeight:700,padding:"13px",cursor:"pointer",touchAction:"manipulation" }}>
                 <EmoIcon e="🚪" size={14} style={{verticalAlign:"-2px",marginRight:5}}/>Quitter
               </button>
@@ -14470,7 +14494,7 @@ export default function App() {
         {page.startsWith("tournoi-revoir-") && <TournoiRevoir tournoiId={page.replace("tournoi-revoir-","")} joueurConnecte={joueur} setPage={nav} onRetour={retour}/>}
         {page.startsWith("tournoi-live-") && <TournoiLiveView tournoiId={page.replace("tournoi-live-","")} joueur={joueur} setPage={nav}/>}
         {page.startsWith("scoreur-potes-") && <ScoreurPotesWrapper matchId={page.replace("scoreur-potes-","")} joueurConnecte={joueur} setPage={nav}/>}
-        {page==="messagerie"       && <MessagesPage joueur={joueur} setPage={nav}/>}
+        {page==="messagerie"       && <MessagesPage page={page} joueur={joueur} setPage={nav}/>}
         {page.startsWith("messages-") && (()=>{
           // Nouveau format : "messages-<id>|<encodedPseudo>" (le | est encodé par encodeURIComponent donc safe)
           // Fallback ancien format : "messages-<uuid-v4>-<encodedPseudo>" (5 segments UUID + reste = pseudo)
@@ -14486,7 +14510,7 @@ export default function App() {
             tid = parts.slice(0,5).join("-");
             tpseudo = decodeURIComponent(parts.slice(5).join("-"));
           }
-          return <MessagesPage joueur={joueur} setPage={nav} targetId={tid} targetPseudo={tpseudo}/>;
+          return <MessagesPage page={page} joueur={joueur} setPage={nav} targetId={tid} targetPseudo={tpseudo}/>;
         })()}
         {page.startsWith("scoreur-duel-") && joueur && <ScoreurDuel duelId={page.replace("scoreur-duel-","")} joueur={joueur} setPage={sortirDuJeu}/>}
         {page==="scoreur-doublette"     && joueur && <ScoreurDoublette joueur={joueur} setPage={nav}/>}

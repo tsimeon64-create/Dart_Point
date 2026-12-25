@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Camera } from "lucide-react";
 import { dbJ, sbJ, syncIdentiteComptoir, validerPseudo } from "../AppJoueurs";
 import { DEPARTEMENTS, LIGUES, ageDepuisNaissance, chercherDepartementVille, nomDepartement } from "../ffdarts";
-import { AvatarRang, Panne, Segments } from "./Composants";
+import { AvatarRang, Panne, Segments, useVivant } from "./Composants";
 import { cleDe, fusionnerJoueur, lireCarto, useLecture } from "./donnees.js";
 import { useChangerPhoto } from "./photo";
 
@@ -26,7 +26,8 @@ const ecrire = async (id, patch) => {
 export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
   const id = joueur.id, cleChangements = `dp_pseudo_changes_${id}`;
   const carto = useLecture(cleDe(joueur, id, "carto"), () => lireCarto(id));
-  const [f, setF] = useState({ pseudo: joueur.pseudo || "", ville: joueur.ville || "", cible: joueur.style_jeu || "electronique" });
+  const [debut] = useState({ pseudo: joueur.pseudo || "", ville: joueur.ville || "", cible: joueur.style_jeu || "electronique" });
+  const [f, setF] = useState(debut);
   // Ce que le joueur a changé lui-même parmi les trois champs lus à part. Tant qu'il n'y touche
   // pas, on montre la base ; et si la base n'a pas pu être lue, on n'écrit RIEN de tout ça.
   const [touche, setTouche] = useState({});
@@ -34,7 +35,7 @@ export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
   const c = { ...lu, ...touche }, luOk = carto.etat === "ok";
   const [erreur, setErreur] = useState(null), [enCours, setEnCours] = useState(false), [propose, setPropose] = useState(null);
   const changements = Math.max(Number(joueur.pseudo_changes_count) || 0, (() => { try { return parseInt(localStorage.getItem(cleChangements) || "0", 10) || 0; } catch { return 0; } })());
-  const photo = useChangerPhoto(joueur, setJoueur);
+  const photo = useChangerPhoto(joueur, setJoueur), vivant = useVivant();
 
   // Département proposé d'après la ville, 600 ms après la dernière lettre. Jamais choisi à la
   // place du joueur : « Bay » est une vraie commune, et il tape peut-être « Bayonne ».
@@ -48,6 +49,8 @@ export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
   }, [ville]);
   const dep = propose?.ville === ville && propose.dep !== c.departement ? propose.dep : null;
 
+  // Écran déjà quitté (« Retour » du téléphone) : le message s'affiche par-dessus la page suivante.
+  const dire = (texte, parti = texte) => { if (vivant.current) setErreur(texte); else window.dpToast?.(parti, "error"); };
   const enregistrer = async (e) => {
     e.preventDefault();
     if (enCours) return;
@@ -60,16 +63,21 @@ export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
     try {
       if (change) {
         const pris = await dbJ.getJoueurByPseudoIlike(pseudo);
-        if (pris && String(pris.id) !== String(id)) { setErreur("Ce pseudo est déjà pris."); return; }
+        if (pris && String(pris.id) !== String(id)) { dire("Ce pseudo est déjà pris."); return; }
       }
-      const patch = { ville: ville || null, style_jeu: f.cible };
-      if (luOk) Object.assign(patch, { departement: c.departement || null, ligue: c.ligue || null, date_naissance: c.date_naissance || null });
+      // Seulement ce qui a été changé ici : le reste a pu être modifié depuis un autre appareil.
+      const patch = {};
+      if (ville !== debut.ville) patch.ville = ville || null;
+      if (f.cible !== debut.cible) patch.style_jeu = f.cible;
+      const infos = luOk ? Object.fromEntries(Object.entries(touche).map(([k, v]) => [k, v || null])) : {};
+      Object.assign(patch, infos);
       if (change) Object.assign(patch, { pseudo, pseudo_changes_count: changements + 1 });
-      const ecrit = await ecrire(id, patch);
-      if (luOk) carto.poser({ departement: ecrit.departement ?? null, ligue: ecrit.ligue ?? null, date_naissance: ecrit.date_naissance ?? null });
+      const ecrit = Object.keys(patch).length ? await ecrire(id, patch) : {};
+      const gardees = Object.fromEntries(Object.keys(infos).filter((k) => k in ecrit).map((k) => [k, ecrit[k]]));
+      if (Object.keys(gardees).length) carto.poser((v) => ({ ...v, ...gardees }));
       fusionnerJoueur(setJoueur, { id, ...ecrit });
       if (change) {
-        try { localStorage.setItem(cleChangements, String(changements + 1)); } catch { /* la base garde le compte */ }
+        try { localStorage.setItem(cleChangements, String(changements + 1)); } catch { /* rien */ }
         // Le nouveau pseudo est recopié là où il est affiché. ⚠️ Jamais dans les duels ni dans le
         // détail des manches : les calculs s'appuient sur le pseudo du jour du match.
         const copie = (chemin, corps) => sbJ(chemin, { method: "PATCH", body: JSON.stringify(corps), prefer: "return=minimal" }).catch(() => {});
@@ -78,14 +86,14 @@ export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
         syncIdentiteComptoir(id).then((ok) => { if (!ok) ["wall_posts", "wall_comments"].forEach((t) => copie(`${t}?joueur_id=eq.${id}`, { joueur_pseudo: pseudo })); }).catch(() => {});
       }
       window.dpToast?.(change ? "Pseudo et profil enregistrés" : "Profil enregistré", "success");
-      onRetour();
-    } catch { setErreur("Impossible d'enregistrer pour l'instant. Rien n'a été perdu : réessaie."); } finally { setEnCours(false); }
+      if (vivant.current) onRetour();   // déjà parti ? Alors on ne recule pas une deuxième fois.
+    } catch { dire("Impossible d'enregistrer pour l'instant. Rien n'a été perdu : réessaie.", "Ton profil n'a pas pu être enregistré. Refais tes changements."); } finally { setEnCours(false); }
   };
 
   const reste = PSEUDO_MAX - changements, age = ageDepuisNaissance(c.date_naissance);
   return (
     <div className="rf pf" style={{ maxWidth: 640 }}>
-      <div className="pf-barre"><button type="button" className="pf-lien neutre" onClick={onRetour}><ArrowLeft size={22} aria-hidden="true"/>Retour</button></div>
+      <div className="pf-barre"><button type="button" className="pf-lien neutre" disabled={enCours} onClick={onRetour}><ArrowLeft size={22} aria-hidden="true"/>Retour</button></div>
       <h1 className="pf-pseudo">Modifier mon profil</h1>
       <div className="pf-carte pf-info"><AvatarRang joueur={joueur} grand/><button type="button" className="rf-bouton contour" onClick={photo.choisir}><Camera size={18} aria-hidden="true"/>Changer ma photo</button></div>
       <form className="pf-carte pf-champs" onSubmit={enregistrer} noValidate>
@@ -101,13 +109,13 @@ export const ModifierProfil = ({ joueur, setJoueur, onRetour }) => {
             <select id="pf-ligue" className="pf-saisie" disabled={!luOk} value={c.ligue} onChange={(e) => setTouche({ ...touche, ligue: e.target.value })}><option value="">Aucune</option>{LIGUES.map((l) => <option key={l} value={l}>{l}</option>)}</select></div>
           <div className="pf-champ"><label htmlFor="pf-naissance">Date de naissance</label>
             <input id="pf-naissance" type="date" className="pf-saisie" disabled={!luOk} max={new Date().toISOString().slice(0, 10)} value={c.date_naissance} onChange={(e) => setTouche({ ...touche, date_naissance: e.target.value })}/>
-            <span className="pf-mini">{age != null ? `Les autres voient seulement ton âge : ${age} ans.` : "Les autres verront seulement ton âge."}</span></div>
+            <span className="pf-mini">{age != null ? `Ta fiche affiche ton âge (${age} ans), pas ta date.` : "Ta fiche affichera ton âge, pas ta date."}</span></div>
         </>)}
         <div className="pf-champ"><span className="pf-label">Type de cible</span><Segments nom="Type de cible" liste={CIBLES} actif={f.cible} onChange={(cible) => setF({ ...f, cible })}/></div>
         <div className="pf-champ"><label htmlFor="pf-email">Adresse e-mail</label><input id="pf-email" className="pf-saisie" readOnly value={joueur.email || "Non renseignée"}/><span className="pf-mini">Visible par toi seul. Elle ne se change pas ici, pour protéger ton compte.</span></div>
         {erreur && <p className="pf-erreur" role="alert">{erreur}</p>}
         <button type="submit" className="rf-bouton plein" disabled={enCours}>{enCours ? "Enregistrement…" : "Enregistrer"}</button>
-        <button type="button" className="rf-bouton contour plein" onClick={onRetour}>Annuler</button>
+        <button type="button" className="rf-bouton contour plein" disabled={enCours} onClick={onRetour}>Annuler</button>
       </form>
       {photo.element}
     </div>

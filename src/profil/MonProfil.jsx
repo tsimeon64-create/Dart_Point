@@ -1,15 +1,14 @@
 // ── MON PROFIL : « où en suis-je et que travailler maintenant ? » ──────────────
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight, Pencil, QrCode, Settings, Trophy } from "lucide-react";
-import { getBadgesStored } from "../AppJoueurs";
-import { Attente, DerniersResultats, Identite, Indicateurs, Onglets, Panne, Vide } from "./Composants";
+import { Attente, DerniersResultats, Identite, Indicateurs, Onglets, Panne, Perime, Vide } from "./Composants";
 import { MonCoach } from "./Analyse";
 import { PanneauAmis, useAmis } from "./Amis";
 import { PanneauBadges } from "./Badges";
 import { PanneauHistorique } from "./Historique";
 import { InfosJoueur } from "./Infos";
 import { QrProfil } from "./QrProfil";
-import { badgesVus, cleDe, compterAmis, crediterBadges, fusionnerJoueur, lireBadges, lireBase, lireCarto, lireRang, preparer, useLecture } from "./donnees.js";
+import { badgesVus, cleDe, compterAmis, crediterBadges, estRelu, fusionnerJoueur, lireBadges, lireBase, lireCarto, lireRang, mesBadges, preparer, useLecture } from "./donnees.js";
 import { bilansContre } from "./statsJoueur.js";
 import { useEtatEcran } from "./memoire.js";
 import { useChangerPhoto } from "./photo";
@@ -19,7 +18,7 @@ const useMonDossier = (joueur, setJoueur) => {
   const id = joueur.id;
   const base = useLecture(cleDe(joueur, id, "base"), () => lireBase(id));
   const b = base.valeur?.joueur ? base.valeur : null, prep = useMemo(() => (b ? preparer(b) : null), [b]);
-  const badges = useLecture(cleDe(joueur, id, "badges"), () => lireBadges(b), !!b);
+  const badges = useLecture(cleDe(joueur, id, "badges"), () => lireBadges(b), !!b && estRelu(base), b);
   // L'appli garde mon profil d'une visite à l'autre : on y remet les valeurs fraîches de la base.
   useEffect(() => { if (base.frais && b) fusionnerJoueur(setJoueur, b.joueur); }, [base.frais, b, setJoueur]);
   // 100 XP par nouveau badge, crédités ici et nulle part ailleurs.
@@ -36,7 +35,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvr
   const amis = useAmis(joueur, onglet === "amis"), nbAmis = useLecture(cleDe(joueur, id, "nb-amis"), () => compterAmis(id));
   const contre = useMemo(() => (prep ? bilansContre(prep.historique, id) : []), [prep, id]);
   const photo = useChangerPhoto(joueur, setJoueur);
-  const nbBadges = badges.valeur?.acquis.length ?? getBadgesStored(id).size;
+  const nbBadges = mesBadges(id, badges.valeur?.acquis).length;
   const neufs = (() => { try { const vus = localStorage.getItem(`dp_badges_seen_${id}`); return vus == null ? 0 : Math.max(0, nbBadges - Number(vus)); } catch { return 0; } })();
   // Voir l'onglet Badges remet le compteur de nouveautés à zéro.
   useEffect(() => { if (onglet === "badges" && badges.etat === "ok") { badgesVus(id); onBadgesVus?.(); } }, [onglet, badges.etat, nbBadges, id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,7 +51,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvr
       </div>
       <div className="pf-col pf-gauche">
         <Identite joueur={joueur} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={prep?.stats.matchs} progression onPhoto={photo.choisir}/>
-        {base.etat === "charge" ? <Attente hauteurs={[88, 56]} texte="Chargement de tes chiffres…"/> : !prep ? <Panne texte="Impossible de charger tes chiffres." onReessayer={base.relire}/> : (<><Indicateurs s={prep.stats}/><DerniersResultats s={prep.stats}/></>)}
+        {base.etat === "charge" ? <Attente hauteurs={[88, 56]} texte="Chargement de tes chiffres…"/> : !prep ? <Panne texte="Impossible de charger tes chiffres." onReessayer={base.relire}/> : (<><Perime lecture={base}/><Indicateurs s={prep.stats}/><DerniersResultats s={prep.stats}/></>)}
       </div>
       <div className="pf-col pf-droite">
         <Onglets nom="Mon profil" panneau="mon-panneau" actif={onglet} onChange={setOnglet} liste={[
@@ -62,7 +61,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvr
           {onglet === "amis" ? <PanneauAmis page={page} joueur={joueur} lecture={amis} rivaux={contre} setPage={setPage}/>
             : base.etat === "charge" ? <Attente hauteurs={[220]}/> : !prep ? <Panne onReessayer={base.relire}/>
               : onglet === "historique" ? <PanneauHistorique page={page} moi={joueur} joueur={joueur} historique={prep.historique} estMoi setPage={setPage} vide={<SansMatch setPage={setPage}/>}/>
-                : onglet === "badges" ? <PanneauBadges joueur={joueur} lecture={badges} estMoi onJouer={() => setPage("jeux")}/>
+                : onglet === "badges" ? <PanneauBadges joueur={joueur} lecture={badges} base={base} estMoi onJouer={() => setPage("jeux")}/>
                   : <MonCoach page={page} joueur={joueur} s={prep.stats} analyse={prep.analyse} compteurs={b.compteurs} setPage={setPage}/>}
         </div>
       </div>
@@ -93,10 +92,10 @@ export const PageAmis = ({ joueur, setJoueur, setPage, onRetour }) => {
 export const PageBadges = ({ joueur, setJoueur, setPage, onRetour }) => {
   const { base, prep, badges } = useMonDossier(joueur, setJoueur);
   useEffect(() => { if (badges.etat === "ok") badgesVus(joueur.id); }, [badges.etat, badges.valeur, joueur.id]);
-  return <Page titre="Mes badges" onRetour={onRetour}>{base.etat !== "charge" && !prep ? <Panne onReessayer={base.relire}/> : <PanneauBadges joueur={joueur} lecture={badges} estMoi onJouer={() => setPage("jeux")}/>}</Page>;
+  return <Page titre="Mes badges" onRetour={onRetour}>{base.etat !== "charge" && !prep ? <Panne onReessayer={base.relire}/> : <><Perime lecture={base}/><PanneauBadges joueur={joueur} lecture={badges} base={base} estMoi onJouer={() => setPage("jeux")}/></>}</Page>;
 };
 export const PageHistorique = ({ joueur, setJoueur, setPage, onRetour }) => {
   const { base, prep } = useMonDossier(joueur, setJoueur);
   return <Page titre="Mon historique" onRetour={onRetour}>{base.etat === "charge" ? <Attente/> : !prep ? <Panne onReessayer={base.relire}/>
-    : <PanneauHistorique page="profil-historique" moi={joueur} joueur={joueur} historique={prep.historique} estMoi setPage={setPage} vide={<SansMatch setPage={setPage}/>}/>}</Page>;
+    : <><Perime lecture={base}/><PanneauHistorique page="profil-historique" moi={joueur} joueur={joueur} historique={prep.historique} estMoi setPage={setPage} vide={<SansMatch setPage={setPage}/>}/></>}</Page>;
 };

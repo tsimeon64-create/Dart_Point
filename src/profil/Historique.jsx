@@ -17,7 +17,7 @@ const Cote = ({ nom, m, c }) => {
   return (
     <span><b style={{ overflowWrap: "anywhere" }}>{nom}</b><br/>
       <span className="pf-mini">{fl != null ? compte(fl, "fléchette") : VIDE} · {nombre(m[`${c}_moy`], 1)} de moyenne<br/>
-        {c === "winner" ? (m.winner_finish > 0 ? `finish à ${nombre(m.winner_finish)}` : "manche gagnée") : `il restait ${nombre(m.reste_loser)}`}</span></span>
+        {c === "winner" ? (m.winner_finish > 0 ? `finish à ${nombre(m.winner_finish)}` : "manche gagnée") : m.reste_loser > 0 ? `il restait ${nombre(m.reste_loser)}` : "manche perdue"}</span></span>
   );
 };
 const Manches = ({ manches }) => (

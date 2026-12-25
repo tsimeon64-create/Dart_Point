@@ -26,45 +26,52 @@ const reperesMois = (debut, fin) => {
 };
 
 // Le DRIX est un NIVEAU : on trace chaque valeur, du début de la période à aujourd'hui.
+// L'écart affiché est la SOMME des points gagnés et perdus. Le retour à 1 000 du début de saison se
+// voit sur la courbe, mais n'est pas une perte : avant, un joueur à 1 800 « perdait 784 DRIX ».
 export const courbeDrix = (mouvements, actuel, periode, maintenant = Date.now()) => {
-  const l = (mouvements || []).filter((m) => m?.date).map((m) => ({ t: Number(m.date), v: m.drix_apres ?? m.drix_avant ?? actuel, v0: m.drix_avant ?? m.drix_apres ?? actuel })).sort((a, b) => a.t - b.t);
+  const l = (mouvements || []).filter((m) => m?.date).map((m) => { const v = m.drix_apres ?? m.drix_avant ?? actuel, v0 = m.drix_avant ?? m.drix_apres ?? actuel; return { t: Number(m.date), v, v0, gain: Number(m.variation ?? v - v0) || 0 }; }).sort((a, b) => a.t - b.t);
   if (!l.length) return null;
   const n = jours(periode), debut = n == null ? l[0].t : maintenant - n * JOUR, fin = Math.max(maintenant, l[l.length - 1].t);
   const avant = l.filter((p) => p.t < debut), dedans = l.filter((p) => p.t >= debut);
-  const points = [{ t: debut, v: avant.length ? avant[avant.length - 1].v : l[0].v0 }, ...dedans, { t: fin, v: actuel }];
+  const points = [{ t: debut, v: dedans.length ? dedans[0].v0 : (avant.at(-1) ?? l[0]).v }];
+  let saison = false;
+  const avancer = (t, v) => { if (v === 1000 && points.at(-1).v !== 1000) { saison = true; points.push({ t, v }); } };   // le retour à 1 000
+  dedans.forEach((p) => { avancer(p.t, p.v0); points.push(p); });
+  if (dedans.length) avancer(fin, actuel);
+  points.push({ t: fin, v: actuel });
   const reperes = periode === "7j" ? Array.from({ length: 7 }, (_, i) => { const t = debutJour(maintenant) + JOUR / 2 - (6 - i) * JOUR; return { t, nom: ecrire(t, { weekday: "short" }) }; })
     : periode === "365j" ? reperesMois(debut, fin)
       : cinqDates(debut, fin, (t) => ecrire(t, periode === "30j" ? { day: "numeric", month: "numeric" } : fin - debut > 400 * JOUR ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }));
-  return { debut, fin, points, nb: dedans.length, reperes, variation: Math.round(actuel - points[0].v), ...echelle(points.map((p) => p.v), [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000], 20) };
+  return { debut, fin, points, nb: dedans.length, reperes, saison, variation: Math.round(dedans.reduce((a, p) => a + p.gain, 0)), ...echelle(points.map((p) => p.v), [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000], 20) };
 };
 
 // La moyenne est un ÉCHANTILLON par match : un point par jour joué (semaine, mois) ou par mois
-// (année, tout). La fenêtre commence toujours à un début de jour ou de mois : sinon le premier
+// (année, tout), sauf si tout tient dans un seul mois : on garde alors un point par jour. La fenêtre commence toujours à un début de jour ou de mois : sinon le premier
 // point ne compterait qu'une partie de ses matchs et la variation pouvait changer de signe.
 const parMois = (periode) => periode === "365j" || periode === "tout";
 export const pointsMoyenne = (matchs, periode, maintenant = Date.now()) => {
   const l = (matchs || []).filter((m) => m?.t && m.v > 0).sort((a, b) => a.t - b.t);
-  if (!l.length) return { points: [], nb: 0, debut: 0, fin: 0 };
+  if (!l.length) return { points: [], nb: 0, debut: 0, fin: 0, unite: "jour" };
   const n = jours(periode), mois = parMois(periode);
   let debut;
   if (n == null) debut = debutMois(l[0].t);
   else if (mois) { const d = new Date(debutMois(maintenant)); d.setMonth(d.getMonth() - 11); debut = d.getTime(); }
   else debut = debutJour(maintenant - (n - 1) * JOUR);
   const fin = n == null ? Math.max(maintenant, l[l.length - 1].t) : maintenant;
-  const groupes = new Map();
-  l.filter((m) => m.t >= debut && m.t <= fin).forEach((m) => {
-    const k = mois ? debutMois(m.t) : debutJour(m.t), g = groupes.get(k) || { s: 0, n: 0, t: 0 };
-    g.s += m.v; g.n++; g.t += m.t; groupes.set(k, g);
-  });
-  const points = [...groupes.values()].map((g) => ({ t: g.t / g.n, v: g.s / g.n, n: g.n })).sort((a, b) => a.t - b.t);
-  return { points, nb: points.reduce((a, p) => a + p.n, 0), debut, fin };
+  const grouper = (cle) => {
+    const groupes = new Map();
+    l.filter((m) => m.t >= debut && m.t <= fin).forEach((m) => { const k = cle(m.t), g = groupes.get(k) || { s: 0, n: 0, t: 0 }; g.s += m.v; g.n++; g.t += m.t; groupes.set(k, g); });
+    return [...groupes.values()].map((g) => ({ t: g.t / g.n, v: g.s / g.n, n: g.n })).sort((a, b) => a.t - b.t);
+  };
+  const lesMois = mois ? grouper(debutMois) : [], points = lesMois.length >= 2 ? lesMois : grouper(debutJour);
+  return { points, nb: points.reduce((a, p) => a + p.n, 0), debut, fin, unite: points === lesMois ? "mois" : "jour" };
 };
 export const courbeMoyenne = (matchs, periode, maintenant = Date.now()) => {
-  const { points, nb, debut, fin } = pointsMoyenne(matchs, periode, maintenant);
+  const { points, nb, debut, fin, unite } = pointsMoyenne(matchs, periode, maintenant);
   if (points.length < 2) return null;
   const reperes = periode === "7j" ? Array.from({ length: 7 }, (_, i) => { const t = debut + i * JOUR + JOUR / 2; return { t, nom: ecrire(t, { weekday: "short" }) }; })
     : parMois(periode) ? reperesMois(debut, fin) : cinqDates(debut, fin, (t) => ecrire(t, { day: "numeric", month: "numeric" }));
-  return { debut, fin, points, nb, reperes, unite: parMois(periode) ? "mois" : "jour", variation: points[points.length - 1].v - points[0].v, ...echelle(points.map((p) => p.v), [1, 2, 5, 10, 20, 25, 50, 100], 5, 0) };
+  return { debut, fin, points, nb, reperes, unite, variation: points[points.length - 1].v - points[0].v, ...echelle(points.map((p) => p.v), [1, 2, 5, 10, 20, 25, 50, 100], 5, 0) };
 };
 
 // Période proposée à l'ouverture : la première qui a quelque chose à montrer.

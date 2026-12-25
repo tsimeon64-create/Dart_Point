@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { nombre } from "./profil/formats.js";
 import { statsDepuisManches, statsParMancheDepuisDetail, first9DepuisManches } from "./statsMatch";
 
 // ── LA FICHE DE STATS D'UN MATCH (Comptoir + historique du profil) ───────────
@@ -40,8 +41,10 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
   const parManche = statsParMancheDepuisDetail(manches, [nomA, nomB]);
   const idxSel = Math.min(Math.max(0, mancheSel), manches.length - 1);
 
+  const espace = profil ? " " : "", ecrire = (n) => (!n ? null : profil ? nombre(n, 1) : n);
+  const mots = profil ? { f9: "Moyenne des 9 premières", keep: "Manches gagnées en commençant", brk: "Manches gagnées sans commencer" } : { f9: "First 9", keep: "Keep", brk: "Break" };
   const val = (o, f) => { const v = f(o || {}); return (v === null || v === undefined || v === "") ? "—" : v; };
-  const pourcent = (o) => (o && o.total ? `${Math.round(o.pct)}% (${o.gagnes}/${o.total})` : null);
+  const pourcent = (o) => (o && o.total ? `${Math.round(o.pct)}${espace}% (${o.gagnes}/${o.total})` : null);
   const Ligne = ({ label, lire, a, b, petit = false }) => (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 118px 1fr", alignItems: "center", padding: petit ? "5px 0" : "6px 0", borderBottom: "1px solid #ffffff0d" }}>
       <div style={{ textAlign: "right", fontSize: petit ? T.petite : T.valeur, fontWeight: 700, color: "#e2e8f0" }}>{val(a, lire)}</div>
@@ -80,8 +83,8 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
       {onglet === "match" ? (<>
         <EnTete />
         <Ligne label="Manches" lire={(o) => o.manchesGagnees} a={sa} b={sb2} />
-        <Ligne label="Moyenne" lire={(o) => o.moyenne || null} a={sa} b={sb2} />
-        <Ligne label="First 9" lire={(o) => o.first9 || null} a={sa} b={sb2} />
+        <Ligne label="Moyenne" lire={(o) => ecrire(o.moyenne)} a={sa} b={sb2} />
+        <Ligne label={mots.f9} lire={(o) => ecrire(o.first9)} a={sa} b={sb2} />
         <Ligne label="Fléchettes" lire={(o) => o.flechettes || null} a={sa} b={sb2} />
         <Ligne label="Volées" lire={(o) => o.volees || null} a={sa} b={sb2} />
         <Ligne label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={sa} b={sb2} />
@@ -90,12 +93,12 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
         <Ligne label="Finishs 100+" lire={(o) => o.finishs100} a={sa} b={sb2} />
         <Ligne label="Meilleure manche" lire={(o) => (o.meilleureManche ? `${o.meilleureManche} fléch.` : null)} a={sa} b={sb2} />
         <Ligne label="Pire manche" lire={(o) => (o.pireManche ? `${o.pireManche} fléch.` : null)} a={sa} b={sb2} />
-        <Ligne label={fermeture} lire={(o) => (o.checkout && o.checkout.tentatives ? `${Math.round(o.checkout.pct)}% (${o.checkout.reussis}/${o.checkout.tentatives})` : null)} a={sa} b={sb2} />
-        <Ligne label="Keep" lire={(o) => pourcent(o.keep)} a={sa} b={sb2} />
-        <Ligne label="Break" lire={(o) => pourcent(o.brk)} a={sa} b={sb2} />
+        <Ligne label={fermeture} lire={(o) => (o.checkout && o.checkout.tentatives ? `${Math.round(o.checkout.pct)}${espace}% (${o.checkout.reussis}/${o.checkout.tentatives})` : null)} a={sa} b={sb2} />
+        <Ligne label={mots.keep} lire={(o) => pourcent(o.keep)} a={sa} b={sb2} />
+        <Ligne label={mots.brk} lire={(o) => pourcent(o.brk)} a={sa} b={sb2} />
         {incomplet && (
           <div style={{ fontSize: T.nom, color: T.gris, marginTop: 9, lineHeight: 1.5 }}>
-            First 9, 120+, 170+, Keep et Break n&apos;étaient pas enregistrés pour cette partie :
+            {profil ? "La moyenne des 9 premières fléchettes, les volées à 120 et 170 et plus, et qui commençait chaque manche" : "First 9, 120+, 170+, Keep et Break"} n&apos;étaient pas enregistrés pour cette partie :
             ils apparaissent sur les matchs joués à partir d&apos;octobre 2026.
           </div>
         )}
@@ -126,8 +129,8 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
                 Manche {idxSel + 1} — gagnée par {m.winner || "?"}
               </div>
               <EnTete />
-              <Ligne petit label="Moyenne" lire={(o) => o.moyenne || null} a={ma} b={mb} />
-              <Ligne petit label="First 9" lire={(o) => o.first9 || null} a={ma} b={mb} />
+              <Ligne petit label="Moyenne" lire={(o) => ecrire(o.moyenne)} a={ma} b={mb} />
+              <Ligne petit label={mots.f9} lire={(o) => ecrire(o.first9)} a={ma} b={mb} />
               <Ligne petit label="Fléchettes" lire={(o) => o.flechettes || null} a={ma} b={mb} />
               <Ligne petit label="Volées" lire={(o) => o.volees || null} a={ma} b={mb} />
               <Ligne petit label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={ma} b={mb} />

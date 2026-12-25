@@ -731,7 +731,7 @@ export const DoubleDown = ({ setPage, joueur }) => {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <button onClick={revanche} style={{ ...btnMain, padding: "15px", background: `linear-gradient(135deg,${C.orange},#ea580c)`, color: "#1a0a02" }}>🔄 Revanche</button>
             <button onClick={() => { clearSave(); setPhase("create"); }} style={{ ...btnSec, padding: "14px" }}>Nouvelle partie</button>
-            <button onClick={() => setPage("jeux-flechettes")} style={{ ...btnSec, padding: "14px" }}>← Retour aux jeux</button>
+            <button onClick={() => setPage("jeux-flechettes")} style={{ ...btnSec, padding: "14px" }}>← Quitter</button>
           </div>
         </div>
       </div>

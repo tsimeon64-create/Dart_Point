@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Search, Star, X } from "lucide-react";
 import { dbAmis, getDrixTitre, sbJ } from "../AppJoueurs";
-import { Attente, AvatarRang, Panne, Vide, VoirPlus } from "./Composants";
+import { Attente, AvatarRang, Panne, Perime, Vide, VoirPlus } from "./Composants";
 import { cleDe, useLecture } from "./donnees.js";
 import { compte, nombre } from "./formats.js";
 import { useEtatEcran } from "./memoire.js";
@@ -91,6 +91,7 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
   const ecart = (x) => (x === monDrix ? "même DRIX" : x > monDrix ? `${nombre(x - monDrix)} de plus` : `${nombre(monDrix - x)} de moins`);
   return (
     <div className="pf-col">
+      <Perime lecture={lecture}/>
       {demandes.length > 0 && (<>
         <h2 className="pf-h2">{compte(demandes.length, "demande reçue", "demandes reçues")}</h2>
         <ul className="pf-col" style={{ margin: 0, padding: 0, listStyle: "none" }}>

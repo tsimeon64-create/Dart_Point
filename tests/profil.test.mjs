@@ -5,7 +5,8 @@ import { accord, compte, delai, nombre, pourcent, rangEcrit, signe, JOUR } from 
 import * as S from "../src/profil/statsJoueur.js";
 import { lireCoach, scoreJoueur, styleDeJeu } from "../src/profil/coach.js";
 import { courbeDrix, courbeMoyenne, periodeDrix, periodeMoyenne } from "../src/profil/courbe.js";
-import { idDeLien, lienProfil, lireQrProfil, versMoi } from "../src/profil/liens.js";
+import { fermerFenetre, inscrireFenetre } from "../src/profil/memoire.js";
+import { idDeLien, lienProfil, lireQrProfil, pageDeLien, versMoi } from "../src/profil/liens.js";
 
 let n = 0;
 const test = (nom, f) => { f(); n++; console.log("ok -", nom); };
@@ -55,7 +56,7 @@ test("moyenne par volée pondérée et moyenne par match ne se confondent pas", 
     duel({ jours: 2, mm: 1, lm: 0, score_challenger: 30, manches: [manche("Moi", "Lui", { winner_moy: 30, winner_volees: 15 })] })];
   const s = stats(l);
   assert.deepEqual(s.moyVolee, { valeur: 37.5, sur: 2, unite: "manche" });   // (60×5 + 30×15) ÷ 20
-  assert.deepEqual(s.moyMatch.tous, { valeur: 45, matchs: 2 });              // (60 + 30) ÷ 2
+  assert.deepEqual(s.moyMatch.tous, { valeur: 45, matchs: 2, mesures: 2 });              // (60 + 30) ÷ 2
 });
 test("sans détail des manches : repli sur les matchs, et c'est dit", () => assert.deepEqual(stats([duel()]).moyVolee, { valeur: 50, sur: 1, unite: "match" }));
 test("0 match : aucune valeur inventée", () => {
@@ -166,4 +167,68 @@ test("QR : le lien et les anciens codes sont lus, rien d'autre", () => {
   assert.deepEqual(lireQrProfil(JSON.stringify({ app: "dartpoint", v: 1, id: MOI, pseudo: "Moi" })), { id: MOI, pseudo: "Moi" });
   for (const x of ["bonjour", "{}", "null", "https://exemple.test/#t=123456", "https://exemple.test/#j=pasunid", JSON.stringify({ app: "autre", id: MOI })]) assert.equal(lireQrProfil(x), null);
 });
+// ── Défauts trouvés à la relecture croisée du 25/12/2026 ──
+test("match en ligne : une mesure jamais notée n'est ni un zéro ni un diviseur", () => {
+  // Le mode en ligne n'enregistre ni les 60+, 80+ et 26, ni les 100+ et 140+ du perdant.
+  const enLigne = (g) => ({ winner: g ? "Moi" : "Lui", loser: g ? "Lui" : "Moi", winner_volees: 10, loser_volees: 10, winner_moy: 50, loser_moy: 40, winner_180: 0, winner_140plus: 1, winner_100plus: 2, loser_180: 1 });
+  const s = stats([duel({ manches: [enLigne(true), enLigne(false)] })]).scoring;
+  assert.deepEqual([s.n60, s.n80, s.n26, s.taux26], [null, null, null, null]);
+  assert.deepEqual([s.n180, s.cent, s.voleesCent, s.tauxCent], [1, 3, 10, 30]);   // la manche perdue ne compte pas dans le taux
+  const mixte = stats([duel({ manches: [enLigne(true), manche("Moi", "Lui", { winner_26: 2 })] })]).scoring;
+  assert.deepEqual([mixte.n26, mixte.volees26, mixte.taux26], [2, 10, 20]);
+});
+test("records de DRIX : ni match annulé, ni geste de l'administrateur", () => {
+  const m = (variation, o = {}) => ({ variation, date: T - 2 * JOUR, drix_avant: 1000, drix_apres: 1000 + variation, resultat: variation > 0 ? "victoire" : "defaite", ...o });
+  const d = S.statsDrix([m(-96, { duel_id: 1 }), m(96, { duel_id: 1, resultat: "annule", date: T - JOUR }), m(16, { duel_id: 2 }), m(200, { adversaire_pseudo: "Admin" })], { drix: 1216, maintenant: T });
+  assert.deepEqual([d.meilleurGain, d.pirePerte, d.pireJour], [16, null, null]); assert.equal(d.semaine, 216);
+});
+test("nouvelle saison : le retour à 1 000 n'est pas une perte", () => {
+  const l = [{ date: T - 120 * JOUR, drix_avant: 1784, drix_apres: 1800, variation: 16 }, { date: T - 2 * JOUR, drix_avant: 1000, drix_apres: 1016, variation: 16 }];
+  const semaine = courbeDrix(l, 1016, "7j", T), an = courbeDrix(l, 1016, "365j", T);
+  assert.deepEqual([semaine.variation, semaine.saison, semaine.points[0].v], [16, false, 1000]);
+  assert.deepEqual([an.variation, an.saison, an.points.map((p) => p.v)], [32, true, [1784, 1800, 1000, 1016, 1016]]);
+  assert.equal(S.statsDrix(l, { drix: 1016, maintenant: T }).semaine, semaine.variation);
+});
+test("inactif depuis 40 jours, tous ses matchs le même mois : sa courbe s'affiche, jour par jour", () => {
+  const l = [41, 42, 43, 44].map((j) => ({ t: T - j * JOUR, v: 40 + j / 10 }));
+  const p = periodeMoyenne(l, T), c = courbeMoyenne(l, p, T);
+  assert.equal(p, "365j"); assert.deepEqual([c.points.length, c.unite, c.nb], [4, "jour", 4]);
+  assert.equal(courbeMoyenne([...l, { t: T - 80 * JOUR, v: 30 }], "365j", T).unite, "mois");
+});
+test("coach : jamais d'objectif impossible, jamais de diagnostic sur un seul match", () => {
+  const cricket = Array.from({ length: 5 }, (_, i) => duel({ jours: i + 1, mode: "Cricket", score_challenger: null, score_defie: null, mm: 1, lm: 0 }));
+  assert.equal(lireCoach(stats(cricket), MOI).objectif, null);   // et pas « Dépasser 100 % de victoires »
+  const debutant = Array.from({ length: 3 }, (_, i) => duel({ jours: i + 1, mm: 1, lm: 0, manches: [manche("Moi", "Lui", { winner_volees: 12, winner_checkout_attempts: 1 })] }));
+  assert.equal(lireCoach(stats(debutant), MOI).objectif, null);  // et pas « Descendre sous 0 % »
+  const seul = lireCoach(stats([duel({ manches: [manche("Moi", "Lui", { winner_volees: 35, winner_26: 2 })] })]), MOI);
+  assert.deepEqual([seul.pret, seul.force, seul.priorite], [false, null, null]);
+});
+test("« 12 fois 180 », jamais « 12 180 »", () => {
+  const l = [10, 60, 15, 55, 20, 40].map((moy, i) => duel({ jours: i + 1, mm: 1, lm: 0, gagne: i % 2 === 0, manches: [i % 2 === 0 ? manche("Moi", "Lui", { winner_180: 2, winner_moy: moy, winner_checkout_attempts: 0 }) : manche("Lui", "Moi", { loser_180: 2, loser_moy: moy, loser_checkout_attempts: 0 })] }));
+  assert.equal(plat(lireCoach(stats(l), MOI).force.fait), "12 fois 180 en 6 manches");
+  assert.equal(S.composantesDanger({ n180: 3 }).lignes.at(-1).detail, "3 fois 180");
+});
+test("lien partagé : profil, tournoi, ou rien", () => {
+  assert.equal(pageDeLien(`#j=${MOI}`), `profil-joueur-${MOI}`); assert.equal(pageDeLien("#t=abc"), "tournoi-potes-abc");
+  for (const x of ["", "#t=", "#j=1", "#autre", null]) assert.equal(pageDeLien(x), null);
+});
+test("« Retour » ferme la dernière fenêtre ouverte, puis laisse passer", () => {
+  const vus = [], a = inscrireFenetre(() => vus.push("a")), b = inscrireFenetre(() => vus.push("b"));
+  assert.equal(fermerFenetre(), true); b(); assert.equal(fermerFenetre(), true); a();
+  assert.equal(fermerFenetre(), false); assert.deepEqual(vus, ["b", "a"]);
+});
+
+test("le Cricket n'a pas de moyenne : il n'est pas compté dans « 52 de moyenne sur 1 match »", () => {
+  const l = [duel({ jours: 0, manches: null, score_challenger: 52 }), ...[0, 0, 0].map(() => duel({ jours: 0, mode: "Cricket", score_challenger: null, score_defie: null, mm: 1, lm: 0 }))];
+  assert.deepEqual(stats(l).moyMatch.jour, { valeur: 52, matchs: 4, mesures: 1 });
+});
+test("coach : « 1 gagnée sur 5 », « 0 gagnée sur 5 », et un conseil qui ne contredit pas le point fort", () => {
+  const cas = (nb) => Array.from({ length: 5 }, (_, i) => duel({ jours: i + 1, gagne: true, mm: 2, lm: 1, manches: (i < nb ? [1, 0, 1] : [0, 1, 1]).map((g) => (g ? manche("Moi", "Lui", { winner_checkout_attempts: 0 }) : manche("Lui", "Moi", { loser_checkout_attempts: 0 }))) }));
+  for (const [nb, phrase] of [[1, "1 gagnée sur 5"], [0, "0 gagnée sur 5"]]) { const c = lireCoach(stats(cas(nb)), MOI); assert.deepEqual([c.priorite.nom, plat(c.priorite.fait)], ["Première manche", phrase]); }
+});
+test("l'accord suit le chiffre affiché : « +2,0 points », « +1,9 point »", () => {
+  const ecrit = (v) => plat(`${signe(v, 1)} ${accord(Number(v.toFixed(1)), "point")}`);
+  assert.deepEqual([1.96, -1.97, 1.94, 0.4].map(ecrit), ["+2,0 points", "−2,0 points", "+1,9 point", "+0,4 point"]);
+});
+
 console.log(`\n${n} contrôles passés`);

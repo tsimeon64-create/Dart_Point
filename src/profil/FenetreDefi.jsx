@@ -3,30 +3,40 @@
 // joué tout de suite sur ce téléphone (l'adversaire est à côté).
 import { useState } from "react";
 import { sbJ } from "../AppJoueurs";
-import { Fenetre, Segments, useEnvoi } from "./Composants";
+import { Fenetre, Segments, useEnvoi, useVivant } from "./Composants";
 import { enjeuDrix, formatDuel } from "./statsJoueur.js";
 import { compte, delai, nombre } from "./formats.js";
+import { oublierDefiCricket } from "./memoire.js";
 
 const memoriserCricket = (d, drixChal, drixDefi) => {
   try {
-    localStorage.setItem("dp_cricket_duel", JSON.stringify({ duelId: d.id, challengerId: d.challenger_id, challengerPseudo: d.challenger_pseudo, challengerDrix: drixChal || 1000,
-      defiId: d.defie_id, defiPseudo: d.defie_pseudo, defiDrix: drixDefi || 1000, type: d.type || "drix" }));
+    localStorage.setItem("dp_cricket_duel", JSON.stringify({ duelId: d.id, challengerId: d.challenger_id, challengerPseudo: d.challenger_pseudo, challengerDrix: drixChal,
+      defiId: d.defie_id, defiPseudo: d.defie_pseudo, defiDrix: drixDefi, type: d.type || "drix" }));
   } catch { /* stockage indisponible */ }
+};
+// Les DRIX du moment des deux joueurs. Illisibles = erreur : jamais 1 000 à la place du vrai chiffre,
+// le Cricket écrit le nouveau DRIX à partir de celui-là.
+const lireDrix = async (a, b) => {
+  const l = await sbJ(`joueurs?id=in.(${a},${b})&select=id,drix`), de = (id) => { const j = (l || []).find((x) => String(x.id) === String(id)); if (!j) throw new Error("DRIX illisible"); return Number(j.drix) || 1000; };
+  return [de(a), de(b)];
 };
 
 export const FenetreDefi = ({ moi, monDrix, joueur, setPage, onFermer }) => {
-  const [f, setF] = useState({ mode: "501", manches: 1, type: "drix" }), [enCours, envoyer] = useEnvoi(), [erreur, setErreur] = useState(null);
+  const [f, setF] = useState({ mode: "501", manches: 1, type: "drix" }), [enCours, envoyer] = useEnvoi(), [erreur, setErreur] = useState(null), vivant = useVivant();
   const cricket = f.mode === "Cricket", manches = cricket ? 1 : f.manches, sien = joueur.drix ?? 1000;
   const enjeu = f.type === "drix" ? enjeuDrix(monDrix, sien, manches) : null;
   const lancer = () => envoyer(async () => {
     setErreur(null);
     try {
+      const drix = cricket ? await lireDrix(moi.id, joueur.id) : null;   // avant de créer : si ça échoue, rien n'est parti
+      if (!vivant.current) return;
       const r = await sbJ("duels", { method: "POST", body: JSON.stringify({ challenger_id: moi.id, challenger_pseudo: moi.pseudo, defie_id: joueur.id, defie_pseudo: joueur.pseudo,
         statut: "accepte", type: f.type, mode: f.mode, manches, date: Date.now(), valide_challenger: false, valide_defie: false, score_manches_challenger: 0, score_manches_defie: 0 }) });
       const d = Array.isArray(r) ? r[0] : r;
       if (!d?.id) throw new Error("duel sans identifiant");
       window.dpToast?.(`Match créé contre ${joueur.pseudo}`, "success");
-      if (cricket) memoriserCricket(d, monDrix, sien);
+      if (!vivant.current) return;   // écran quitté pendant la création : le match attend sur la fiche
+      if (cricket) memoriserCricket(d, ...drix);
       onFermer(); setPage(cricket ? "cricket-config" : `scoreur-duel-${d.id}`);
     } catch { setErreur("Le match n'a pas pu être créé. Vérifie ta connexion et réessaie."); }
   });
@@ -46,18 +56,25 @@ export const FenetreDefi = ({ moi, monDrix, joueur, setPage, onFermer }) => {
 // ── Match déjà ouvert entre nous : reprendre ou abandonner (mêmes règles que dans Rivalité) ──
 export const MatchOuvert = ({ duel: d, setPage, onFini }) => {
   const [confirme, setConfirme] = useState(false), [enCours, envoyer] = useEnvoi();
-  const reprendre = async () => {
-    if (d.mode !== "Cricket") { setPage(`scoreur-duel-${d.id}`); return; }
-    const drix = {};
-    try { (await sbJ(`joueurs?id=in.(${d.challenger_id},${d.defie_id})&select=id,drix`) || []).forEach((j) => { drix[j.id] = j.drix; }); } catch { /* hors ligne : 1000, comme à la création */ }
-    memoriserCricket(d, drix[d.challenger_id], drix[d.defie_id]);
+  const vivant = useVivant();
+  // Terminé entre-temps (ici ou sur l'autre téléphone) ? On relit avant d'agir : rejouer un match
+  // déjà fini compterait ses DRIX deux fois.
+  const encoreOuvert = async () => { const l = await sbJ(`duels?id=eq.${d.id}&select=statut,gagnant_id`); return l?.[0]?.statut === "accepte" && !l[0].gagnant_id; };
+  const reprendre = () => envoyer(async () => {
+    let drix = null;
+    try {
+      if (!(await encoreOuvert())) { window.dpToast?.("Ce match est déjà terminé.", "info"); onFini(); return; }
+      if (d.mode === "Cricket") drix = await lireDrix(d.challenger_id, d.defie_id);
+    } catch { window.dpToast?.("Impossible de reprendre pour l'instant. Vérifie ta connexion et réessaie.", "error"); return; }
+    if (!vivant.current) return;
+    if (!drix) { setPage(`scoreur-duel-${d.id}`); return; }
+    memoriserCricket(d, ...drix);
     setPage("cricket-config");
-  };
+  });
   const abandonner = () => envoyer(async () => {
     try {
-      // Terminé entre-temps sur l'autre téléphone ? Alors on n'y touche pas.
-      const l = await sbJ(`duels?id=eq.${d.id}&select=statut,gagnant_id`);
-      if (l?.[0] && l[0].statut !== "termine" && !l[0].gagnant_id) await sbJ(`duels?id=eq.${d.id}`, { method: "PATCH", body: JSON.stringify({ statut: "abandonne" }), prefer: "return=minimal" });
+      if (await encoreOuvert()) await sbJ(`duels?id=eq.${d.id}`, { method: "PATCH", body: JSON.stringify({ statut: "abandonne" }), prefer: "return=minimal" });
+      oublierDefiCricket(d.id);
       onFini();
     } catch { window.dpToast?.("Impossible d'abandonner pour l'instant. Réessaie.", "error"); }
   });
@@ -68,7 +85,7 @@ export const MatchOuvert = ({ duel: d, setPage, onFini }) => {
       {confirme && <p style={{ marginTop: 8 }}>Abandonner ? Le match sera annulé, sans aucun DRIX.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
         {confirme ? (<><button type="button" className="rf-bouton contour petit" onClick={() => setConfirme(false)}>Non</button><button type="button" className="rf-bouton danger petit" disabled={enCours} onClick={abandonner}>Oui, abandonner</button></>)
-          : (<><button type="button" className="rf-bouton petit" onClick={reprendre}>Reprendre</button><button type="button" className="rf-bouton contour petit" onClick={() => setConfirme(true)}>Abandonner</button></>)}
+          : (<><button type="button" className="rf-bouton petit" disabled={enCours} onClick={reprendre}>{enCours ? "Ouverture…" : "Reprendre"}</button><button type="button" className="rf-bouton contour petit" onClick={() => setConfirme(true)}>Abandonner</button></>)}
       </div>
     </div>
   );

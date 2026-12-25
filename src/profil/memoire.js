@@ -30,6 +30,22 @@ export const useEtatEcran = (page, cle, defaut) => {
   return [v, poser];
 };
 
+// Le défi Cricket en attente est gardé sur le téléphone. On l'oublie dès qu'on le quitte : sinon le
+// prochain Cricket ouvert depuis les jeux repartait sur ce vieux défi. « Reprendre » le remet.
+export const oublierDefiCricket = (duelId = null) => {
+  try {
+    if (duelId === null || JSON.parse(localStorage.getItem("dp_cricket_duel") || "null")?.duelId === duelId) localStorage.removeItem("dp_cricket_duel");
+  } catch { /* stockage indisponible */ }
+};
+
+// Fenêtres ouvertes : le « Retour » du téléphone ferme la dernière, au lieu de quitter l'écran.
+const fenetres = [];
+export const inscrireFenetre = (fermer) => {
+  fenetres.push(fermer);
+  return () => { const i = fenetres.indexOf(fermer); if (i >= 0) fenetres.splice(i, 1); };
+};
+export const fermerFenetre = () => { const f = fenetres[fenetres.length - 1]; f?.(); return !!f; };
+
 // Redescendre où l'on était. Les données arrivent après l'écran : on attend qu'il soit assez
 // long, 3 secondes au plus, et on lâche tout de suite si le joueur touche l'écran.
 let arreter = null;
