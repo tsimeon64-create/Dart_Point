@@ -25,10 +25,11 @@ export const previsionReste = (reste, saisie, doubleOut = true) => {
   if (val > 180) return { val, etat: "refus", raison: "180 est le maximum avec trois fléchettes." };
   if (!voleePossible(val)) return { val, etat: "refus", raison: `${val} est impossible avec trois fléchettes.` };
   if (apres === 0 && !finitPossible(val, doubleOut)) {
-    return { val, etat: "refus", raison: `${val} ne peut pas finir ${doubleOut ? "sur un double " : ""}en trois fléchettes. Sans double, c'est une volée nulle.` };
+    // `nulle` : la seule façon d'être arrivé là, c'est une volée qui ne compte pas. On le propose, on ne bloque pas.
+    return { val, etat: "refus", nulle: true, raison: `${val} ne peut pas finir ${doubleOut ? "sur un double " : ""}en trois fléchettes. Sans double, c'est une volée nulle.` };
   }
   if (apres < 0) return { val, etat: "bust", reste, raison: `Bust : ${val} dépasse les ${reste} restants. Le reste ne change pas.` };
-  if (apres === 1) return { val, etat: "bust", reste, raison: "Bust : il resterait 1, impossible à finir. Le reste ne change pas." };
+  if (apres === 1) return { val, etat: "bust", reste, raison: `Bust : il resterait 1${doubleOut ? ", impossible à finir" : ""}. Le reste ne change pas.` };
   return { val, etat: apres === 0 ? "sortie" : "score", reste: apres };
 };
 
