@@ -14,7 +14,7 @@ const ranger = (joueurs) => magasin.poser((e) => {
 });
 export const connaitre = async ({ ids = [], noms = [] }, lire = sb) => {
   const e = magasin.lire(), aLire = (l, connus) => [...new Set(l.filter((x) => x && !(x in connus) && !enRoute.has(x)))];
-  const i = aLire(ids, e.parId), n = aLire(noms, e.parNom);
+  const i = aLire(ids, e.parId), n = aLire(noms.filter((x) => typeof x === "string"), e.parNom);
   if (!i.length && !n.length) return;
   [...i, ...n].forEach((x) => enRoute.add(x));
   try {

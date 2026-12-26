@@ -109,6 +109,7 @@ export const Fenetre = ({ titre, onFermer, classe = "", children }) => {
     ref.current?.querySelector("button")?.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     const touche = (e) => {
+      if (document.querySelector("[role=alertdialog]")) return;   // une question est posée par-dessus : le clavier est à elle
       if (e.key === "Escape") { e.preventDefault(); fermer.current(); return; }
       if (e.key !== "Tab" || !ref.current) return;
       const l = [...ref.current.querySelectorAll("button:not(:disabled), input, select, textarea, a[href], summary")];

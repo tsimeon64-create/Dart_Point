@@ -3444,9 +3444,13 @@ const resoudreCartes = async (refIds, joueurId) => {
     //    une carte qui n'existe pas. Sondé en dernier pour ne rien changer aux cas d'avant.
     if (reste.size) {
       const coms = await parPaquets([...reste], (ids) => `wall_comments?id=in.(${ids})&select=id,ref_id,joueur_id`);
+      // Mon commentaire peut être sous une ANNONCE DE CLUB : elle s'ouvre sur la fiche du club.
+      const parents = [...new Set((coms||[]).filter(c => c.joueur_id === joueurId).map(c => c.ref_id))], club = {};
+      if (parents.length) (await parPaquets(parents, (ids) => `asso_posts?id=in.(${ids})&select=id,asso_slug`) || []).forEach(a => { club[a.id] = a.asso_slug; });
       (coms||[]).forEach(c => {
         reste.delete(c.id);
-        _cacheCartes[cle(c.id)] = (c.joueur_id === joueurId ? { kind:"commentaire", label:"", cible:c.ref_id } : null);
+        if (c.joueur_id !== joueurId) _cacheCartes[cle(c.id)] = null;
+        else if (!echec) _cacheCartes[cle(c.id)] = { kind:"commentaire", label:"", cible:c.ref_id, asso_slug:club[c.ref_id] || null };
       });
     }
 
@@ -3591,7 +3595,7 @@ const fetchActuNotifs = async (joueurId, { leger = false, assoSlug = null } = {}
   const cartes = await resoudreCartes([...ls, ...cs].map(x => x.ref_id), joueurId);
   const notifs = [...notifsAsso];
   // `c.cible` : pour un j'aime sur un commentaire, la carte à ouvrir est la carte parente.
-  ls.forEach(l => { const c = cartes[l.ref_id]; if (c) notifs.push({ id:"l_"+l.ref_id+"_"+l.joueur_id, type:"like", from_id:l.joueur_id, from_pseudo:l.joueur_pseudo, date:l.date, ref_id:c.cible||l.ref_id, kind:c.kind, label:c.label }); });
+  ls.forEach(l => { const c = cartes[l.ref_id]; if (c) notifs.push({ id:"l_"+l.ref_id+"_"+l.joueur_id, type:"like", from_id:l.joueur_id, from_pseudo:l.joueur_pseudo, date:l.date, ref_id:c.cible||l.ref_id, kind:c.kind, label:c.label, asso_slug:c.asso_slug||null }); });
   cs.forEach(c0 => { const c = cartes[c0.ref_id]; if (c) notifs.push({ id:"c_"+(c0.id||c0.ref_id+"_"+c0.joueur_id+"_"+c0.date), type:"comment", from_id:c0.joueur_id, from_pseudo:c0.joueur_pseudo, from_photo:c0.joueur_photo, contenu:c0.contenu, date:c0.date, ref_id:c0.ref_id, kind:c.kind, label:c.label }); });
 
   // ── RÉPONSES dans une conversation où j'ai commenté ──
@@ -3670,6 +3674,8 @@ const PageActualite = ({ joueur, setPage, onOuvrirAsso }) => {
                 if (n.type === "asso") { if (n.asso_slug && onOuvrirAsso) onOuvrirAsso(n.asso_slug); return; }
                 // Une réponse sous une annonce de club : même chemin, la fiche du club.
                 if (n.type === "reply" && n.cible?.genre === "asso") { if (n.cible.asso_slug && onOuvrirAsso) onOuvrirAsso(n.cible.asso_slug); return; }
+                // Un j'aime sur mon commentaire, lui aussi sous une annonce de club.
+                if (n.type === "like" && n.asso_slug && onOuvrirAsso) { onOuvrirAsso(n.asso_slug); return; }
                 if (n.ref_id) setPage("communaute-"+n.ref_id); else if (n.from_id) setPage("profil-joueur-"+n.from_id);
               }} style={{ display:"flex", gap:12, alignItems:"flex-start", background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px", cursor:(n.ref_id||n.from_id||n.asso_slug)?"pointer":"default" }}>
               <div style={{ position:"relative", flexShrink:0 }}>
@@ -9739,7 +9745,7 @@ const HELP_CONTENT = {
     {icon:"👥",label:"Amis",text:"Les messages, les matchs, les badges et les présences de tes amis. Les vainqueurs des défis du jour y sont annoncés à tout le monde."},
     {icon:"🍻",label:"Général",text:"La Tournée générale : le mur de toute la communauté. Tout ce que tu y écris est visible par tous les joueurs."},
     {icon:"🔴",label:"Direct",text:"Les matchs en cours, les tiens et ceux de tes amis. Touche « Regarder » pour suivre le score, les volées et la discussion."},
-    {icon:"✍️",label:"Publier",text:"Écris un message, ajoute une photo, et vérifie qui le verra : « Mes amis » ou « Tout le monde ». Un message commencé est gardé, même si tu changes d'onglet."},
+    {icon:"✍️",label:"Publier",text:"Écris un message, ajoute une photo, et vérifie qui le verra : « Mes amis » ou « Toute la communauté ». Un message commencé est gardé, même si tu changes d'onglet."},
     {icon:"❤️",label:"Aimer et commenter",text:"Le cœur pour aimer, le nombre à côté pour voir qui aime, la bulle pour lire et écrire les commentaires."},
   ]},
   drix: {
@@ -10029,6 +10035,9 @@ export default function App() {
         callAuth("session",{ token:tok })
           .then(r=>{
             if(cancelled) return;
+            // Entre-temps, le joueur s'est deconnecte ou a change de compte : cette reponse
+            // parle de l'ANCIEN jeton, elle ne doit ni le remettre ni effacer le nouveau.
+            if(localStorage.getItem("dp_token") !== tok){ setEmailCheckDone(true); return; }
             // Jeton accepte -> on range le jeton FRAIS. Jeton refuse (401) -> on
             // l'efface : le garder ferait croire a l'appli qu'on peut ecrire, et le
             // joueur decouvrirait le probleme seulement en tapant son commentaire.
@@ -10311,7 +10320,11 @@ export default function App() {
 
   const ouvrirPage = (h) => { const p = h[h.length - 1]; setHistory(h); setPage(p); replacer(p, true); };
   // Un match ouvert par un lien : « Retour » mène à la liste des matchs, pas hors de l'appli.
-  const suivreLien = (p) => { if (idDirect(p)) ouvrirPage([...historyRef.current.filter((x) => x !== p && x !== PAGES_FIL.direct), PAGES_FIL.direct, p]); else nav(p); };
+  const suivreLien = (p) => {
+    if (!idDirect(p)) { nav(p); return; }
+    if (p !== pageRef.current) quitterEcran(pageRef.current, window.scrollY);
+    ouvrirPage([...historyRef.current.filter((x) => x !== p && x !== PAGES_FIL.direct), PAGES_FIL.direct, p]);
+  };
   // « Quitter la partie ? » : après le « Retour » du téléphone, c'est un vrai retour (onglet, filtres
   // et position retrouvés) ; après un choix dans le menu, on va à la page choisie.
   const quitterPartie = () => {

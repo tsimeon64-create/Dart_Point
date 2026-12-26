@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { Heart, MessageCircle, SendHorizontal, Trash2 } from "lucide-react";
 import { estSessionExpiree } from "../base.js";
 import { confirmer } from "../uiConfirm.jsx";
-import { Fenetre, useEnvoi, useVivant } from "../profil/Composants";
+import { Fenetre, useVivant } from "../profil/Composants";
 import { compte, nombre } from "../profil/formats.js";
 import { useMagasin } from "./magasin.js";
 import { garderBrouillon, lireBrouillon, oublierBrouillon } from "./brouillons.js";
+import { useHauteur } from "./champ.js";
 import { useFil } from "./contexte.js";
+import { useEnvoiGarde } from "./envois.js";
 import { estFabriquee } from "./fil.js";
 import { Nom, Portrait, Quand } from "./Joueur";
 import { reactionDe } from "./avis.js";
+import { estComptoir } from "./route.js";
 import { verifierSession } from "./session.js";
 
 const MAX = 1000;
@@ -31,10 +34,14 @@ const useAimer = (id, quoi) => {
 const Coeur = ({ id, quoi, petit = false }) => {
   const r = useReaction(id), aimer = useAimer(id, "Ton j'aime");
   return (
-    <button type="button" className={`cp-coeur${petit ? " petit" : ""}`} aria-pressed={r.moi} aria-label={`J'aime ${quoi}${petit && r.n ? `, ${nombre(r.n)}` : ""}`} onClick={aimer}>
-      <Heart size={petit ? 18 : 26} fill={r.moi ? "currentColor" : "none"} strokeWidth={r.moi ? 0 : 2} aria-hidden="true"/>{petit ? (r.n > 0 && <span>{nombre(r.n)}</span>) : r.n === 0 && <span aria-hidden="true">J'aime</span>}
+    <button type="button" className={`cp-coeur${petit ? " petit" : ""}`} aria-pressed={r.moi} aria-label={`J'aime ${quoi}`} onClick={aimer}>
+      <Heart size={petit ? 18 : 26} fill={r.moi ? "currentColor" : "none"} strokeWidth={r.moi ? 0 : 2} aria-hidden="true"/>{!petit && r.n === 0 && <span aria-hidden="true">J'aime</span>}
     </button>
   );
+};
+const Combien = ({ id, quoi = "", onVoir }) => {
+  const { n } = useReaction(id);
+  return n > 0 && <button type="button" className="cp-combien" onClick={onVoir} aria-label={`${nombre(n)} j'aime${quoi && ` sur ${quoi}`} : voir qui`}>{nombre(n)}</button>;
 };
 
 const QuiAime = ({ id, onFermer }) => {
@@ -50,10 +57,13 @@ const QuiAime = ({ id, onFermer }) => {
   );
 };
 
-const Discussion = ({ id, titre, onFermer }) => {
-  const { joueur, page, reactions } = useFil(), r = useReaction(id), vivant = useVivant();
+const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
+  const { joueur, page: ecran, reactions } = useFil(), r = useReaction(id), vivant = useVivant();
+  // Après une reconnexion, on revient sur CETTE carte, pas en haut du fil.
+  const page = estComptoir(ecran) ? `communaute-${id}` : ecran;
   const lieu = `discussion-${id}`, [texte, setTexte] = useState(() => lireBrouillon(joueur?.id, lieu)?.texte || "");
-  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoi(), fin = useRef(null), champ = useRef(null);
+  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoiGarde(joueur?.id, lieu), fin = useRef(null), champ = useRef(null), essai = useRef(null);
+  useHauteur(champ, texte, 130);
   const lire = () => reactions.ouvrirDiscussion(id, joueur?.id).then(() => vivant.current && setLecture("ok")).catch(() => vivant.current && setLecture("panne"));
   useEffect(() => { lire(); }, [id]); // eslint-disable-line
   const ecrire = (t) => { setTexte(t); setErreur(""); garderBrouillon(joueur?.id, lieu, { texte: t }); };
@@ -61,7 +71,13 @@ const Discussion = ({ id, titre, onFermer }) => {
     const contenu = texte.trim();
     if (!contenu || !(await verifierSession(joueur, "commenter", page))) return;
     try {
-      await reactions.commenter(id, contenu);
+      // Un premier envoi a peut-être abouti malgré la coupure : on relit avant de recommencer.
+      const miens = () => reactionDe(reactions.magasin.lire(), id).coms.filter((c) => c.joueur_id === joueur.id && c.contenu === contenu).map((c) => c.id);
+      let parti = false;
+      if (essai.current?.contenu === contenu) { await reactions.charger([id], joueur.id); parti = miens().some((c) => !essai.current.connus.includes(c)); }
+      else essai.current = { contenu, connus: miens() };
+      if (!parti) await reactions.commenter(id, contenu);
+      essai.current = null;
       oublierBrouillon(joueur.id, lieu);
       if (!vivant.current) return;
       setTexte(""); setErreur(""); champ.current?.focus();
@@ -69,6 +85,7 @@ const Discussion = ({ id, titre, onFermer }) => {
     } catch (e) {
       if (estSessionExpiree(e)) verifierSession(joueur, "commenter", page);
       else if (vivant.current) setErreur("Ton commentaire n'est pas parti. Il est gardé ici : réessaie.");
+      else window.dpToast?.("Ton commentaire n'est pas parti. Il est gardé dans la discussion.", "error", 6000);
     }
   });
   const effacer = async (c) => {
@@ -82,13 +99,14 @@ const Discussion = ({ id, titre, onFermer }) => {
           <ol className="cp-coms">
             {r.coms.map((c) => (
               <li key={c.id}>
-                <Portrait id={c.joueur_id} nom={c.joueur_pseudo} muet/>
+                <Portrait id={c.joueur_id} nom={c.joueur_pseudo} photo={c.joueur_photo} muet/>
                 <div>
                   <p className="cp-com-tete"><Nom id={c.joueur_id} nom={c.joueur_pseudo}/> <Quand date={Number(c.date) || Date.parse(c.date) || Date.now()}/></p>
                   <p className="cp-com-texte">{c.contenu}</p>
                 </div>
                 <div className="cp-com-actions">
                   <Coeur id={c.id} quoi={`le commentaire de ${c.joueur_pseudo}`} petit/>
+                  <Combien id={c.id} quoi={`le commentaire de ${c.joueur_pseudo}`} onVoir={() => onQuiAime(c.id)}/>
                   {joueur && c.joueur_id === joueur.id && <button type="button" className="cp-poubelle" aria-label="Supprimer mon commentaire" onClick={() => effacer(c)}><Trash2 size={17} aria-hidden="true"/></button>}
                 </div>
               </li>
@@ -101,7 +119,7 @@ const Discussion = ({ id, titre, onFermer }) => {
       </div>
       {joueur ? (
         <form className="cp-repondre" onSubmit={(e) => { e.preventDefault(); publier(); }}>
-          <textarea ref={champ} className="pf-saisie" rows={1} maxLength={MAX} value={texte} placeholder="Écrire un commentaire" aria-label="Écrire un commentaire"
+          <textarea ref={champ} className="pf-saisie" rows={1} maxLength={MAX} value={texte} readOnly={enCours} placeholder="Écrire un commentaire" aria-label="Écrire un commentaire"
             onChange={(e) => ecrire(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); publier(); } }}/>
           <button type="submit" className="rf-bouton" disabled={!texte.trim() || enCours} aria-label="Envoyer le commentaire"><SendHorizontal size={22} aria-hidden="true"/></button>
           <p className="pf-erreur" role="alert">{erreur}</p>
@@ -120,12 +138,13 @@ export const Reactions = ({ id, quoi = "cette publication", nom = null }) => {
       {nom && <span className="cp-reactions-nom">{nom}</span>}
       <span className="cp-aimes">
         <Coeur id={id} quoi={quoi}/>
-        {r.n > 0 && <button type="button" className="cp-combien" onClick={() => setOuvert("aime")} aria-label={`${nombre(r.n)} j'aime : voir qui`}>{nombre(r.n)}</button>}
+        <Combien id={id} onVoir={() => setOuvert("aime")}/>
       </span>
       <button type="button" className="cp-bulle" onClick={() => setOuvert("coms")} aria-haspopup="dialog" aria-label={n ? `${compte(n, "commentaire")} sur ${quoi}` : `Commenter ${quoi}`}>
         <MessageCircle size={26} aria-hidden="true"/><span aria-hidden="true">{nom ? (n > 0 ? nombre(n) : "") : n ? compte(n, "commentaire") : "Commenter"}</span>
       </button>
-      {ouvert === "coms" && <Discussion id={id} titre={nom ? `Commentaires · ${nom}` : "Commentaires"} onFermer={() => setOuvert(null)}/>}
+      {ouvert === "coms" && <Discussion id={id} titre={nom ? `Commentaires · ${nom}` : "Commentaires"} onFermer={() => setOuvert(null)} onQuiAime={(com) => setOuvert({ com })}/>}
+      {ouvert?.com && <QuiAime id={ouvert.com} onFermer={() => setOuvert("coms")}/>}
       {ouvert === "aime" && <QuiAime id={id} onFermer={() => setOuvert(null)}/>}
     </div>
   );

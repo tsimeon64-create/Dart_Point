@@ -9,6 +9,8 @@ import { creerControle } from "../src/comptoir/controle.js";
 import { bilanDe, lireJoueurSemaine } from "../src/comptoir/semaine.js";
 import { estComptoir, idDirect, lireComptoir, pageDirect, viseUneCarte } from "../src/comptoir/route.js";
 import { garderBrouillon, lireBrouillon, oublierBrouillon } from "../src/comptoir/brouillons.js";
+import { envoyerUneFois } from "../src/comptoir/envois.js";
+import { taillePhoto } from "../src/comptoir/taillePhoto.js";
 
 let ok = 0;
 const test = async (nom, f) => { try { await f(); ok++; console.log("  ok  " + nom); } catch (e) { console.error("  KO  " + nom + "\n" + (e.stack || e)); process.exitCode = 1; } };
@@ -135,7 +137,7 @@ await test("un match publié ne paraît qu'une fois ; publié par un inconnu, il
 });
 await test("un match contesté est signalé", async () => {
   const b = base({ amis, duels: [{ id: "d1", statut: "conteste", date: T0 }], wall_posts: [post("c1", "a1", carteDuel("d1", "Jules", "Zoé"), T0 - H)] });
-  assert.equal((await creerFilAmis({ moi, lire: b.lire, horloge }).suite()).elements[0].conteste, true);
+  assert.deepEqual((await creerFilAmis({ moi, lire: b.lire, horloge }).suite()).elements[0].conteste, { statut: "conteste", rendus: false });
 });
 await test("DRIX d'un match reconstruit, sans les lignes d'annulation", async () => {
   const b = base({ amis, duels: [{ id: "d1", challenger_id: "a1", defie_id: "z", challenger_pseudo: "J", defie_pseudo: "Z", gagnant_id: "a1", statut: "termine", date: T0 - H, score_manches_challenger: 2, score_manches_defie: 0 }], drix_mouvements: [{ id: "m1", duel_id: "d1", joueur_id: "a1", variation: 15, resultat: "victoire", date: T0 - H, drix_avant: 1010, drix_apres: 1025 }, { id: "m2", duel_id: "d1", joueur_id: "z", variation: 9, resultat: "annule", date: T0 - H }] });
@@ -167,14 +169,14 @@ await test("vainqueurs du jour : la vraie publication, sinon une carte fabriqué
 await test("Général : seulement les messages publics, tout l'historique par pages", async () => {
   const b = base({ wall_posts: Array.from({ length: 45 }, (_, i) => post(`g${i}`, "x", `m${i}`, T0 - i * H, { type: i % 5 ? "public" : null })) });
   const f = creerFilGeneral({ moi, lire: b.lire, horloge }); let n = 0; for (let i = 0; i < 9; i++) { const r = await f.suite(); n += r.elements.length; if (r.fini) break; }
-  assert.equal(n, 36); assert.equal(await f.nouveautes(T0 - 3 * H), 2);
+  assert.equal(n, 36); assert.equal(await creerFilGeneral({ moi, lire: b.lire, horloge }).nouveautes(T0 - 3 * H), 2);
 });
 
 console.log("Une carte précise, et les droits");
 await test("publication, match, mouvement ; absente ; en panne", async () => {
   const b = base({ wall_posts: [post("p1", "a1", "un", T0), post("p2", "x", "deux", T0, { type: "public" })], duels: [{ id: "d1", challenger_id: "a1", defie_id: "z", challenger_pseudo: "J", defie_pseudo: "Z", gagnant_id: "z", statut: "annule_admin", date: T0 }] });
   assert.equal((await lireCible("p1", b.lire)).fil, "amis"); assert.equal((await lireCible("p2", b.lire)).fil, "general");
-  assert.equal((await lireCible("d1", b.lire)).element.conteste, true); assert.equal(await lireCible("rien", b.lire), null); assert.equal(await lireCible("a,b)&x=1", b.lire), null);
+  assert.deepEqual((await lireCible("d1", b.lire)).element.conteste, { statut: "annule_admin", rendus: false }); assert.equal(await lireCible("rien", b.lire), null); assert.equal(await lireCible("a,b)&x=1", b.lire), null);
   await assert.rejects(lireCible("p1", base({}, { panne: () => true }).lire));
 });
 await test("un lien ne montre pas la publication d'un inconnu à qui n'y a pas droit", async () => {
@@ -223,12 +225,112 @@ await test("du neuf : on compte, sans bouger les cartes", async () => {
   await c.rafraichir(); assert.deepEqual([c.magasin.lire().neuves, c.magasin.lire().elements[0].id], [0, "2"]);
 });
 
+console.log("Coupures de réseau");
+await test("une coupure pendant « Voir la suite » ne montre pas deux fois le même match", async () => {
+  const n = 120, duels = Array.from({ length: n }, (_, i) => ({ id: `d${i}`, challenger_id: "a1", defie_id: "z", challenger_pseudo: "Jules", defie_pseudo: "Zoé", gagnant_id: "a1", statut: "termine", date: T0 - i * H, score_manches_challenger: 3, score_manches_defie: 1 }));
+  const wall_posts = duels.map((d, i) => post(`c${String(i).padStart(3, "0")}`, "a1", carteDuel(d.id, "Jules", "Zoé"), d.date + 2000));
+  for (const coupee of ["wall_posts", ""]) {
+    let casse = false; const sortis = [], f = creerFilAmis({ moi, lire: base({ amis, wall_posts, duels }, { panne: (c) => casse && c.startsWith(coupee) }).lire, horloge });
+    for (let i = 0; i < 60; i++) { casse = i % 3 === 1; let r = null; try { r = await f.suite(); } catch { continue; } sortis.push(...r.elements); if (r.fini) break; }
+    const matchs = sortis.map((e) => e.carte.d.duel_id); assert.equal(new Set(matchs).size, n); assert.equal(matchs.length, n, "un match, une carte"); assert.ok(sortis.every((e) => e.type === "post"));
+  }
+});
+await test("publications en panne dès le départ : aucun match refait à leur place", async () => {
+  const duels = [{ id: "d1", challenger_id: "a1", defie_id: "z", challenger_pseudo: "J", defie_pseudo: "Z", gagnant_id: "a1", statut: "termine", date: T0 - H }], presences = [{ id: "s", joueur_id: "a1", heure: T0 - H, bar_slug: "b" }];
+  const r = await creerFilAmis({ moi, lire: base({ amis, duels, presences }, { panne: (c) => c.startsWith("wall_posts") }).lire, horloge }).suite();
+  assert.deepEqual([r.elements.map((e) => e.id), r.partiel, r.fini], [["s"], true, false]);
+});
+await test("une carte déjà montrée ne laisse pas « Voir la suite » pour toujours", async () => {
+  const hier = new Date(T0 - J).toISOString().slice(0, 10), fr = hier.split("-").reverse().join("/"); let casse = true;
+  const t = { amis, chrono_finish_scores: [{ id: "1", joueur_id: "a1", joueur_pseudo: "J", temps_ms: 20900, statut: "termine", date_jour: hier }], wall_posts: [post("v", "a1", `🏆 Finish Speedrun — Vainqueur du ${fr}\n👑 J remporte le défi du jour en 20.9s !`, T0 - H)] };
+  const f = creerFilAmis({ moi, lire: base(t, { panne: (c) => casse && c.startsWith("wall_posts?joueur_id=in") }).lire, horloge });
+  assert.deepEqual((await f.suite()).elements.map((e) => e.id), ["v"]); casse = false;
+  const r = await f.suite(); assert.deepEqual([r.elements.length, r.fini], [0, true]);
+});
+await test("un ami qui ne fait que les défis du jour : la première carte arrive tout de suite", async () => {
+  const wall_posts = [...Array.from({ length: 400 }, (_, i) => post(`t${i}`, "a1", "⏱ Finish Speedrun — Défi du 1", T0 - i * MIN)), post("m", "a1", "salut", T0 - 30 * J)];
+  assert.deepEqual((await creerFilAmis({ moi, lire: base({ amis, wall_posts }).lire, horloge }).suite()).elements.map((e) => e.id), ["m"]);
+});
+await test("« Actualiser » n'attend pas une lecture bloquée, et cinq touchers ne relisent qu'une fois", async () => {
+  let bloque = true, lectures = 0; const b = base({ wall_posts: [post("g", "x", "m", T0 - H, { type: "public" })] });
+  const lire = (c) => { if (!c.startsWith("wall_posts")) return b.lire(c); lectures++; return bloque ? new Promise(() => {}) : b.lire(c); };
+  const c = creerControle({ genre: "general", moi, lire, reactions: reac({}), horloge }); c.suite(); bloque = false;
+  const l = await Promise.all([1, 2, 3, 4, 5].map(() => c.rafraichir())); assert.deepEqual(l, Array(5).fill(true)); assert.equal(lectures, 2); assert.equal(c.magasin.lire().elements.length, 1);
+});
+await test("publier ou supprimer pendant « Actualiser » : l'écran le garde", async () => {
+  const wall_posts = [post("a", "x", "m", T0 - H, { type: "public" }), post("b", "moi", "à supprimer", T0 - 2 * H, { type: "public" })]; let ouvrir = null; const b = base({ wall_posts });
+  const lire = async (c) => { const l = await b.lire(c); if (ouvrir && c.startsWith("wall_posts")) await new Promise((o) => { ouvrir.push(o); }); return l; };
+  const c = creerControle({ genre: "general", moi, lire, reactions: reac({}), horloge }); await c.suite();
+  ouvrir = []; const p = c.rafraichir(); await new Promise((o) => setTimeout(o, 5));
+  c.ajouter({ id: "neuve", type: "post", date: T0, data: {}, carte: { genre: "texte", texte: "x" } }); c.retirer("b"); ouvrir.forEach((o) => o()); await p;
+  assert.deepEqual(c.magasin.lire().elements.map((e) => e.id), ["neuve", "a"]);
+});
+await test("j'aime touché avant l'arrivée des compteurs : le bon nombre", async () => {
+  const wall_likes = [1, 2, 3, 4, 5].map((i) => ({ id: `${i}`, ref_id: "p", joueur_id: `x${i}`, date: i })); let finir;
+  const r = reac({ wall_likes }, () => new Promise((o) => { finir = o; })); const lecture = r.charger(["p"], "moi"), g = r.aimer("p");
+  assert.equal(reactionDe(r.magasin.lire(), "p").n, 1); await lecture; assert.deepEqual([reactionDe(r.magasin.lire(), "p").n, reactionDe(r.magasin.lire(), "p").moi], [6, true]); finir({}); await g;
+  assert.equal(reactionDe(r.magasin.lire(), "p").n, 6);
+  let lent; const b = base({ wall_likes }), entre = creerReactions({ lire: async (c) => { const l = await b.lire(c); if (c.startsWith("wall_comments")) await new Promise((o) => { lent = o; }); return l; }, appeler: async () => ({}), connus: async () => {} });
+  const e = entre.charger(["p"], "moi"); await new Promise((o) => setTimeout(o, 5)); await entre.aimer("p"); lent(); await e; assert.deepEqual([reactionDe(entre.magasin.lire(), "p").n, reactionDe(entre.magasin.lire(), "p").moi], [6, true], "touché entre les deux réponses");
+  const refuse = reac({ wall_likes }, async () => { await new Promise((o) => setTimeout(o, 5)); throw new Error("non"); }), l = refuse.charger(["p"], "moi"), h = refuse.aimer("p").catch(() => {}); await l; await h;
+  assert.deepEqual([reactionDe(refuse.magasin.lire(), "p").n, reactionDe(refuse.magasin.lire(), "p").moi], [5, false]);
+});
+await test("un commentaire envoyé ou supprimé pendant la lecture n'est pas effacé par elle", async () => {
+  const b = base({ wall_comments: [{ id: "vieux", ref_id: "p", joueur_id: "moi", date: 1 }] }); let ouvrir; const porte = new Promise((o) => { ouvrir = o; });
+  const r = creerReactions({ lire: async (c) => { const l = await b.lire(c); await porte; return l; }, appeler: async (a) => (a === "addComment" ? { comment: { id: "neuf", ref_id: "p", contenu: "bravo" } } : {}), connus: async () => {} });
+  const l = r.charger(["p"], "moi"); await r.commenter("p", "bravo"); await r.effacer("p", "vieux"); ouvrir(); await l;
+  assert.deepEqual(reactionDe(r.magasin.lire(), "p").coms.map((c) => c.id), ["neuf"]);
+});
+await test("un même envoi ne part pas deux fois, même si l'écran a été recréé", async () => {
+  let n = 0, finir; const f = () => { n++; return new Promise((o) => { finir = o; }); }; const un = envoyerUneFois("moi|a", f); envoyerUneFois("moi|a", f); envoyerUneFois("moi|b", async () => { n += 10; });
+  assert.equal(n, 11); finir(); await un; const deux = envoyerUneFois("moi|a", f); assert.equal(n, 12); finir(); await deux;
+  await assert.rejects(envoyerUneFois("moi|a", async () => { throw new Error("x"); })); envoyerUneFois("moi|a", async () => { n = 0; }); assert.equal(n, 0, "un échec libère l'envoi");
+});
+
+console.log("Vrai ou faux : ce que la carte raconte");
+await test("contesté : les DRIX ne sont dits « rendus » que s'ils l'ont été, et aussi depuis la cloche", async () => {
+  const b = base({ amis, duels: [{ id: "d1", statut: "conteste", date: T0 }], drix_mouvements: [{ id: "m", duel_id: "d1", joueur_id: "a1", resultat: "annule", variation: -24, date: T0 - J }], wall_posts: [post("c1", "a1", carteDuel("d1", "Jules", "Zoé"), T0 - H)] });
+  assert.deepEqual((await lireCible("c1", b.lire)).element.conteste, { statut: "conteste", rendus: true });
+});
+await test("mon match reste le mien après un changement de pseudo, et personne d'autre n'y entre", async () => {
+  const b = base({ amis, duels: [{ id: "d", challenger_id: "moi", defie_id: "z" }, { id: "e", challenger_id: "y", defie_id: "z" }] }), c = (duel) => ({ fil: "amis", element: { id: "p", data: { joueur_id: "z" }, carte: lireCarte(carteDuel(duel, "Zoé", "AncienNom")) } });
+  assert.equal(await peutVoirCible(c("d"), { id: "moi", pseudo: "NouveauNom" }, b.lire), true); assert.equal(await peutVoirCible(c("e"), { id: "voleur", pseudo: "AncienNom" }, b.lire), false);
+});
+await test("les vainqueurs écrits par le serveur s'affichent aussi", () => {
+  const f = lireCarte('__CHRONO__|{"type":"CHRONO_vainqueur","temps_ms":20900,"date_jour":"2026-12-24"}'), s = lireCarte('__CHRONO_SCOREUR__|{"type":"CHRONO_SCOREUR_vainqueur","temps_ms":26700,"date_jour":"2026-12-24"}');
+  assert.deepEqual([f.genre, f.jeu, f.jour, s.genre, s.jeu, s.jour], ["defi", "finish", "24/12/2026", "defi", "scoreur", "24/12/2026"]); assert.equal(lireCarte('__CHRONO__|{"type":"temps"}').genre, "temps");
+});
+await test("juste après minuit, chaque défi cherche SON hier", async () => {
+  const t = new Date(2026, 11, 25, 0, 30).getTime(), b = base({}); await lireVainqueurs(t, b.lire);
+  assert.ok(b.demandes.some((x) => x.startsWith("chrono_scoreur_scores?date_jour=eq.2026-12-24"))); assert.ok(b.demandes.some((x) => x.startsWith(`chrono_finish_scores?date_jour=eq.${new Date(t - J).toISOString().slice(0, 10)}`)));
+});
+await test("une moyenne écrite sans décimale est recalculée depuis les manches", () => {
+  const c = (moy, manches) => modeleDuel(lireCarte(carteDuel("d", "A", "B", { winner: { nom: "A", nbManches: 1, moy }, loser: { nom: "B", nbManches: 0, moy: 48 }, manches })).d);
+  const m = c(52, [{ winner: "A", loser: "B", winner_flech: 29, winner_moy: 51.83, loser_flech: 27, loser_moy: 47.56 }]); assert.deepEqual([m.gagnant.moyenne, m.perdant.moyenne], [51.83, 47.56]);
+  assert.equal(c(52, []).gagnant.moyenne, 52); assert.equal(c(51.4, [{ winner: "A", loser: "B", winner_flech: 29, winner_moy: 60 }]).gagnant.moyenne, 51.4);
+});
+await test("Général : un message déjà affiché n'est pas annoncé comme nouveau", async () => {
+  const f = creerFilGeneral({ moi, lire: base({ wall_posts: [post("1", "x", "a", T0 - 2 * MIN, { type: "public" })] }).lire, horloge }); await f.suite(); assert.equal(await f.nouveautes(T0 - 5 * MIN), 0);
+});
+await test("dimensions d'une photo, lues au début du fichier", () => {
+  const url = (genre, o) => `data:image/${genre};base64,${Buffer.from([...o, ...Array(40).fill(0)]).toString("base64")}`;
+  assert.deepEqual(taillePhoto(url("jpeg", [0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xc0, 0, 17, 8, 3, 0xe8, 2, 0xee, 3])), { l: 750, h: 1000 });
+  assert.deepEqual(taillePhoto(url("png", [0x89, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 1, 0x90, 0, 0, 1, 0x2c])), { l: 400, h: 300 });
+  assert.deepEqual(taillePhoto(url("webp", [...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBPVP8X"), 10, 0, 0, 0, 0, 0, 0, 0, 0xe7, 3, 0, 0xed, 2, 0])), { l: 1000, h: 750 });
+  assert.equal(taillePhoto(url("jpeg", [0xff, 0xd8, 0xff, 0xe1, 0, 8, ...Buffer.from("Exif"), 0, 0])), null, "peut-être couchée : on attend l'image"); ["https://x/y.jpg", null, "data:image/jpeg;base64,", "data:image/png;base64,AAAA"].forEach((x) => assert.equal(taillePhoto(x), null));
+});
+
 console.log("Le reste");
 await test("une publication déjà partie est retrouvée avant un second envoi", async () => {
   const b = base({ wall_posts: [post("1", "moi", "salut", T0)] });
-  assert.equal((await dejaPublie("moi", "salut", T0 - 5000, false, b.lire)).id, "1"); assert.equal(await dejaPublie("moi", "salut", T0 - 5000, true, b.lire), null); assert.equal(await dejaPublie("moi", "autre", T0 - 5000, false, b.lire), null);
+  const deja = (contenu, photo, x, plus = {}) => dejaPublie("moi", { contenu, photo, depuis: T0 - 5000, publique: false, ...plus }, x.lire);
+  b.lire = base({ wall_posts: [post("1", "moi", "salut", T0), post("2", "moi", "📷", T0, { image_url: "data:A" })] }).lire;
+  assert.equal(await deja("salut", "data:A", b), null, "la photo ajoutée n'est pas partie");
+  assert.equal(await deja("📷", "data:B", b), null, "une autre photo"); assert.equal((await deja("📷", "data:A", b)).id, "2"); assert.equal(await deja("salut", null, b, { sauf: new Set(["1"]) }), null, "un second message identique, voulu");
+  assert.equal((await deja("salut", null, b)).id, "1"); assert.equal(await deja("salut", null, b, { publique: true }), null); assert.equal(await deja("autre", null, b), null);
 });
 await test("brouillons : par compte et par onglet", () => {
+  garderBrouillon("moi", "general", { texte: "", audience: "amis", garder: true }); assert.equal(lireBrouillon("moi", "general").audience, "amis", "« Mes amis » choisi dans Général est retenu"); garderBrouillon("moi", "general", { texte: "", audience: "general", garder: false }); assert.equal(lireBrouillon("moi", "general"), null);
   garderBrouillon("moi", "amis", { texte: "secret", photo: "data:image/x", audience: "amis" });
   assert.equal(lireBrouillon("moi", "amis").photo, "data:image/x"); assert.equal(lireBrouillon("moi", "general"), null); assert.equal(lireBrouillon("autre", "amis"), null); assert.equal(lireBrouillon(null, "amis"), null);
   assert.ok(![...rangement.values()].join().includes("data:image"), "la photo n'est pas écrite dans le stockage"); oublierBrouillon("moi", "amis"); assert.equal(lireBrouillon("moi", "amis"), null);

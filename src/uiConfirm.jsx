@@ -101,7 +101,12 @@ export function ConfirmHost() {
   // Échap = annuler. Actif seulement quand la fenêtre est ouverte.
   useEffect(() => {
     if (!demande) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); repondre(false); } };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); repondre(false); return; }
+      if (e.key !== "Tab") return;   // le clavier reste sur les boutons de la question
+      const l = [...document.querySelectorAll("[role=alertdialog] button")], i = l.indexOf(document.activeElement);
+      e.preventDefault(); l[(i + (e.shiftKey ? l.length - (i < 0 ? 0 : 1) : 1)) % l.length]?.focus();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [demande, repondre]);
@@ -159,7 +164,7 @@ export function ConfirmHost() {
             ref={boutonRef} onClick={() => repondreClic(false)}
             style={{
               flex: 1, minHeight: 46, background: "none", border: `1px solid ${CC.bord}`,
-              color: CC.doux, borderRadius: 11, fontSize: 14, fontWeight: 700,
+              color: CC.doux, WebkitTextFillColor: CC.doux, borderRadius: 11, fontSize: 14, fontWeight: 700,
               cursor: "pointer", touchAction: "manipulation",
             }}
           >{options.annuler || "Annuler"}</button>
@@ -169,7 +174,7 @@ export function ConfirmHost() {
             onClick={() => repondreClic(true)}
             style={{
               flex: 1, minHeight: 46, background: couleur, border: "none",
-              color: danger ? "#fff" : "#1a0d00", borderRadius: 11, fontSize: 14, fontWeight: 800,
+              color: danger ? "#fff" : "#1a0d00", WebkitTextFillColor: danger ? "#fff" : "#1a0d00", borderRadius: 11, fontSize: 14, fontWeight: 800,
               cursor: "pointer", touchAction: "manipulation", boxShadow: `0 4px 16px ${couleur}55`,
             }}
           >{options.ok || (options.seulOk ? "OK" : danger ? "Supprimer" : "Confirmer")}</button>

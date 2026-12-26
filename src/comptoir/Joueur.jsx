@@ -4,8 +4,9 @@ import { useJoueur } from "./annuaire.js";
 import { useFil } from "./contexte.js";
 import { ilYA } from "./fil.js";
 
-export const Portrait = ({ id = null, nom: ecrit, photo = null, classe = "", muet = false }) => {
-  const { setPage } = useFil(), connu = useJoueur(id, ecrit), nom = ecrit || connu?.pseudo || "Joueur", qui = id || connu?.id, img = connu?.photo || photo;
+export const Portrait = ({ id = null, nom: ecrit, photo = null, classe = "", muet = false, bot = false }) => {
+  // Un bot porte le pseudo du joueur qu'il imite : on ne le cherche pas, sinon il ouvrirait SON profil.
+  const { setPage } = useFil(), connu = useJoueur(bot ? null : id, bot ? null : ecrit), nom = ecrit || connu?.pseudo || "Joueur", qui = bot ? null : id || connu?.id, img = connu?.photo || photo;
   const visuel = <span aria-hidden="true">{img ? <img src={img} alt="" decoding="async"/> : initiales(nom)}</span>;
   // `muet` : le nom à côté ouvre déjà le profil. Le clavier et le lecteur d'écran n'ont qu'un arrêt.
   return qui ? <button type="button" className={`cp-portrait ${classe}`} onClick={() => setPage(`profil-joueur-${qui}`)} {...(muet ? { tabIndex: -1, "aria-hidden": true } : { "aria-label": `Profil de ${nom}` })}>{visuel}</button>

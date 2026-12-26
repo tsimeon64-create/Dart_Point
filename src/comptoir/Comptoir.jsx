@@ -81,7 +81,7 @@ const JoueurSemaine = ({ joueur }) => {
   return (
     <section className="pf-carte cp-semaine" aria-label={`Joueur de la ${m.periode}`}>
       <Portrait id={m.id} nom={m.pseudo} photo={m.photo} classe="or" muet/>
-      <div><p className="cp-sur">Joueur de la {m.periode}{m.club && ` · ${m.club}`}</p><h2 className="cp-titre"><Nom id={m.id} nom={m.pseudo}/></h2>
+      <div><p className="cp-sur">Joueur de la {m.periode}{m.club && ` · ${m.club}`}</p><h3 className="cp-titre"><Nom id={m.id} nom={m.pseudo}/></h3>
         <p className="pf-leg">{compte(m.victoires, "victoire")} · {compte(m.defaites, "défaite")}</p></div>
       <p className="cp-semaine-moy"><b>{nombre(m.moyenne, 1)}</b><span>de moyenne{" "}<br/>{m.periode === "semaine" ? "sur 7 jours" : "cette saison"}</span></p>
     </section>
@@ -99,7 +99,7 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
   const [c, garder] = useEtatEcran(page, "controle", null), vivant = useVivant();
   // Le contrôle gardé appartient à UN joueur : après une reconnexion, on repart d'un fil neuf.
   const cle = `${fil}|${joueur?.id || ""}`, controle = useMemo(() => (c?.cle === cle ? c.controle : creerControle({ genre: fil, moi: joueur && { id: joueur.id, pseudo: joueur.pseudo } })), [cle]); // eslint-disable-line
-  const e = useMagasin(controle.magasin), peut = usePeutEcrire(), [maintenant, setMaintenant] = useState(Date.now), vise = useRef(null), [eclat, setEclat] = useState(false);
+  const e = useMagasin(controle.magasin), sansAvis = useMagasin(controle.reactions.magasin, (x) => x.erreur), peut = usePeutEcrire(), [maintenant, setMaintenant] = useState(Date.now), vise = useRef(null), [eclat, setEclat] = useState(false);
 
   useEffect(() => { garder({ cle, controle }); if (!controle.magasin.lire().relu) controle.suite(); }, [controle]); // eslint-disable-line
   useEffect(() => { if (joueur) seConnaitre(joueur); }, [joueur]);
@@ -158,14 +158,14 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
       </div>
       {e.etat === "charge" && <Attente hauteurs={[96, 260, 150]} texte="Chargement du Comptoir…"/>}
       {e.etat === "erreur" && <div className="rf-carte rf-message" role="alert"><span>{navigator.onLine === false ? "Tu es hors connexion." : "Le Comptoir n'a pas pu être lu."}</span><button type="button" onClick={controle.suite}>Réessayer</button></div>}
-      {e.etat === "ok" && e.elements.length === 0 && !element && e.fini && !e.partiel && (general || e.amis > 0) && (
+      {e.etat === "ok" && e.elements.length === 0 && !element && !e.partiel && (general || e.amis > 0) && (
         <div className="pf-carte cp-vide">
           <h2 className="pf-h2">{general ? "Personne n'a encore parlé à toute la communauté" : "C'est calme par ici"}</h2>
-          {!general && <p className="pf-leg">Aucune publication de tes amis pour l'instant.</p>}
+          {!general && <p className="pf-leg">{e.fini ? "Aucune publication de tes amis pour l'instant." : "Rien de récent chez tes amis. « Voir la suite » remonte plus loin."}</p>}
           {joueur && <button type="button" className="rf-bouton" onClick={ecrire}>Lancer une discussion</button>}
           <button type="button" className="rf-bouton contour" onClick={() => allerA("direct")}>Voir les matchs</button>
         </div>)}
-      {e.etat === "ok" && e.partiel && <p className="pf-mini" role="status">Une partie du fil n'a pas pu être lue. <button type="button" className="cp-lien" onClick={actualiser}>Actualiser</button></p>}
+      {e.etat === "ok" && (e.partiel || sansAvis) && <p className="pf-mini" role="status">{e.partiel ? "Une partie du fil n'a pas pu être lue." : "Les j'aime et les commentaires n'ont pas pu être lus."} <button type="button" className="cp-lien" onClick={actualiser}>Actualiser</button></p>}
       {e.etat === "ok" && !e.fini && (e.suivant === "erreur"
         ? <div className="rf-carte rf-message" role="alert"><span>La suite n'a pas pu être lue.</span><button type="button" onClick={controle.suite}>Réessayer</button></div>
         : <button type="button" className="rf-bouton contour plein" disabled={occupe} onClick={controle.suite}>{occupe ? "Chargement…" : "Voir la suite"}</button>)}

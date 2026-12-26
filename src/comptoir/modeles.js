@@ -3,6 +3,7 @@
 // `contenu`. Un champ absent disparaît de la carte : jamais « ? », « undefined » ni faux zéro.
 import { dateJourDepuisLabel } from "../classementSpeedrun.js";
 import { texteTemps } from "../refonte/defisJour.js";
+import { statsDepuisManches } from "../statsMatch.js";
 
 export const PREFIXES = { duel: "__DUEL__|", partie: "__PARTIE__|", badge: "__BADGE__|", scoreur: "__CHRONO_SCOREUR__|", finish: "__CHRONO__|" };
 const json = (t) => { try { const d = JSON.parse(t); return d && typeof d === "object" ? d : null; } catch { return null; } };
@@ -17,18 +18,20 @@ export const tempsEnMs = (t) => {
   return m ? ((Number(m[1] || 0) * 60 + Number(m[2])) * 10 + Number(m[3] || 0)) * 100 : null;
 };
 
+// L'appli et le serveur (daily-cron) n'écrivent pas ce mot pareil : « CHRONO_SCOREUR_vainqueur ».
+const deVainqueur = (d) => /vainqueur$/i.test(d?.type || "");
 const lireScoreur = (c) => {
   // Le JSON tient sur la première ligne ; un texte de secours peut suivre.
   const d = json(c.slice(PREFIXES.scoreur.length).split("\n")[0]);
-  if (d?.type !== "chrono_scoreur_vainqueur") return { genre: "illisible" };
+  if (!deVainqueur(d)) return { genre: "illisible" };
   return { genre: "defi", jeu: "scoreur", ms: nb(d.temps_ms) || null, drix: nb(d.drix), jour: jourFr(d.date_jour) };
 };
 const lireFinish = (c) => {
   if (c.startsWith(PREFIXES.finish)) {
     const d = json(c.slice(PREFIXES.finish.length).split("\n")[0]);
     if (!d) return { genre: "illisible" };
-    if (String(d.type).toLowerCase() !== "vainqueur") return { genre: "temps" };
-    return { genre: "defi", jeu: "finish", ms: nb(d.temps_ms) || tempsEnMs(d.temps_label), drix: nb(d.drix), jour: d.date_label || null };
+    if (!deVainqueur(d)) return { genre: "temps" };
+    return { genre: "defi", jeu: "finish", ms: nb(d.temps_ms) || tempsEnMs(d.temps_label), drix: nb(d.drix), jour: d.date_label || jourFr(d.date_jour) };
   }
   // ⚠️ Seulement si le texte COMMENCE ainsi : un joueur qui écrit « j'ai fait le Finish Speedrun »
   // voyait sa publication disparaître du fil.
@@ -79,6 +82,9 @@ export const modeleDuel = (d) => {
   const manches = (Array.isArray(d.manches) ? d.manches : []).filter((m) => m && typeof m === "object");
   const cote = (x) => joueurDe(x, { nom: d.botNom, bot: deBot });
   const gagnant = cote(d.winner), perdant = cote(d.loser);
+  // En ligne et contre un bot, la moyenne est écrite sans décimale : la vraie se lit dans les manches.
+  const calcul = cricket ? [] : statsDepuisManches(manches, [gagnant.nom, perdant.nom]);
+  [gagnant, perdant].forEach((j, i) => { if (Number.isInteger(j.moyenne)) j.moyenne = calcul[i]?.moyenne || j.moyenne; });
   gagnant.manches ??= entier(scores?.[1]); perdant.manches ??= entier(scores?.[2]);
   const type = deBot ? BOT : d.isRivalite ? RIVALITE : d.isAmical ? AMICAL : DRIX;
   const mode = cricket ? "Cricket" : /^\d+$/.test(d.mode || "") ? d.mode : d.mode || null;

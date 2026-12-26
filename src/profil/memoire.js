@@ -57,11 +57,13 @@ export const remettrePosition = (y) => {
   const essai = () => { if (document.documentElement.scrollHeight - window.innerHeight >= y) window.scrollTo(0, y); };
   const vue = new ResizeObserver(essai);
   const fin = setTimeout(() => arreter?.(), 3000);
+  const lacher = () => arreter?.();
+  // Juste après l'événement en cours : la flèche qui vient de changer d'onglet remonte encore jusqu'à
+  // la fenêtre, et passerait pour un geste du joueur.
+  const pose = setTimeout(() => GESTES.forEach((g) => window.addEventListener(g, lacher, { passive: true })), 0);
   arreter = () => {
-    vue.disconnect(); clearTimeout(fin); GESTES.forEach((g) => window.removeEventListener(g, lacher));
+    vue.disconnect(); clearTimeout(fin); clearTimeout(pose); GESTES.forEach((g) => window.removeEventListener(g, lacher));
     arreter = null;
   };
-  const lacher = () => arreter?.();
-  GESTES.forEach((g) => window.addEventListener(g, lacher, { passive: true }));
   vue.observe(document.body);
 };

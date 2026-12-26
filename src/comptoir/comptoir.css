@@ -1,6 +1,9 @@
 /* ── LE COMPTOIR (décembre 2026) ── préfixe cp-. Toujours dans un parent .rf.pf */
 .rf.cp { padding-top: 6px; }
 @media (min-width: 768px) { .rf.cp { max-width: 720px; } }
+/* Au clavier, l'élément visé s'arrête SOUS les onglets collants. */
+html:has(.rf.cp) { scroll-padding-top: calc(116px + env(safe-area-inset-top)); }
+@media (min-width: 768px) { html:has(.rf.cp) { scroll-padding-top: calc(126px + env(safe-area-inset-top)); } }
 .rf .cp-panneau { display: grid; gap: var(--pf-ecart); min-width: 0; }
 
 /* Bannière : 92 px, puis elle laisse toute la place aux onglets dès qu'on descend. */
@@ -60,7 +63,7 @@
 .rf .cp-neuves-bande { position: sticky; top: calc(var(--pf-haut) + 64px); z-index: 15; display: flex; justify-content: center; align-items: flex-start; height: 0; }
 .rf .cp-neuves-bande + .cp-liste { margin-top: calc(-1 * var(--pf-ecart)); }
 .rf .cp-neuves { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--rf-texte); color: #0B0B0F; font-weight: 800; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
-.rf .cp-visee { border-radius: var(--rf-rayon); outline: 0; scroll-margin-top: calc(var(--pf-haut) + 60px); }
+.rf .cp-visee { border-radius: var(--rf-rayon); outline: 0; }
 .rf .cp-visee.eclat { box-shadow: 0 0 0 2px var(--rf-fond), 0 0 0 5px var(--rf-action); }
 .rf .cp-vide { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 24px 18px; }
 .rf .cp-vide .rf-bouton { width: 100%; max-width: 320px; }
@@ -78,12 +81,19 @@
 .rf .cp-visuel { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; min-height: 48px; }
 .rf .cp-vignette { flex: none; width: 52px; height: 52px; }
 .rf .cp-bar { text-decoration: underline; text-underline-offset: 3px; }
+/* Sans portrait à côté, ce nom est le seul chemin : sa zone à toucher déborde de la ligne. */
+.rf .cp-defis h3 button.cp-nom, .rf button.cp-bar { position: relative; }
+.rf .cp-defis h3 button.cp-nom::after { content: ""; position: absolute; inset: -12px 0 -8px; }
+.rf button.cp-bar::after { content: ""; position: absolute; inset: -10px 0; }
 
 .rf .cp-photo { display: block; width: 100%; max-height: min(70vh, 560px); padding: 0; overflow: hidden; background: #0B0B0F; border: 1px solid var(--rf-bord); border-radius: 14px; cursor: zoom-in; }
 .rf .cp-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .rf .cp-photo-panne { padding: 18px; text-align: center; border: 1px dashed #5a5a68; border-radius: 14px; }
-.rf.pf-fenetre.cp-plein { max-width: min(1100px, 100%); }
-.rf .cp-plein img, .rf.cp-plein img { display: block; max-width: 100%; max-height: calc(100dvh - 150px); margin: 0 auto; border-radius: 10px; }
+/* La photo prend tout l'écran, sous une ligne « Fermer ». */
+.pf-voile:has(> .cp-plein) { padding: 0; }
+.rf.pf-fenetre.cp-plein { grid-template-rows: auto minmax(0, 1fr); gap: 0; max-width: none; min-height: 100dvh; margin: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--rf-fond); border: 0; border-radius: 0; }
+.rf.pf-fenetre.cp-plein .pf-fenetre-haut { margin: 0; padding: 6px 8px 6px 16px; }
+.rf.cp-plein img { display: block; align-self: center; justify-self: center; max-width: 100%; max-height: calc(100dvh - 62px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 
 /* ── J'aime et commentaires ── */
 .rf .cp-reactions { display: flex; align-items: center; gap: 0 10px; min-width: 0; border-top: 1px solid var(--rf-bord); }
@@ -104,10 +114,11 @@
 .rf .cp-com-tete { margin: 0; color: var(--rf-second); font-size: 13px; }
 .rf .cp-com-tete .cp-nom { color: var(--rf-texte); font-size: 15px; }
 .rf .cp-com-texte { margin: 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.rf .cp-com-actions { display: flex; align-items: flex-start; margin-right: -8px; }
+.rf .cp-com-actions { display: flex; align-items: flex-start; margin-right: -6px; }
+.rf .cp-com-actions .cp-combien { min-width: 44px; min-height: 44px; background: none; border: 0; font-size: 14px; cursor: pointer; }
 .rf .cp-com-actions .cp-poubelle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; background: none; border: 0; cursor: pointer; }
 .rf .cp-repondre { display: grid; grid-template-columns: minmax(0, 1fr) 52px; align-items: end; gap: 8px; }
-.rf .cp-repondre textarea { max-height: 130px; resize: none; field-sizing: content; }
+.rf .cp-repondre textarea { max-height: 130px; resize: none; }
 .rf .cp-repondre .rf-bouton { min-height: 48px; padding: 0; }
 .rf .cp-repondre .pf-erreur { grid-column: 1 / -1; margin: 0; }
 .rf .cp-gens li { display: flex; align-items: center; gap: 12px; }
@@ -138,7 +149,7 @@
 .rf .cp-faits li { padding: 4px 10px; background: #202029; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere; }
 .rf .cp-carte details.pf-plus { border-top: 1px solid var(--rf-bord); }
 .rf .cp-detail { padding-bottom: 12px; }
-.rf .cp-detail h4 { margin: 6px 0 2px; font-size: 15px; font-weight: 800; }
+.rf .cp-detail h3 { margin: 6px 0 2px; font-size: 15px; font-weight: 800; }
 .rf .cp-manches { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
 .rf .cp-manches li { padding: 8px 12px; background: #202029; border-radius: 12px; }
 .rf .cp-manches p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 14px; }
@@ -190,6 +201,7 @@
 .rf .cp-sur { color: var(--rf-dore); font-size: 13px; font-weight: 700; line-height: 1.3; }
 .rf .cp-semaine-moy { text-align: right; } .rf .cp-semaine-moy b { display: block; font-size: 24px; line-height: 1.1; } .rf .cp-semaine-moy span { display: block; color: var(--rf-second); font-size: 12px; line-height: 1.3; }
 
+@media (max-width: 359px) { .rf .cp-coms li { grid-template-columns: 44px minmax(0, 1fr); row-gap: 0; } .rf .cp-com-actions { grid-column: 2; margin-left: -12px; } }
 @media (max-width: 374px) {
   .rf .cp-editeur { grid-template-columns: 44px minmax(0, 1fr) 46px; grid-template-areas: "p t i" ". a a"; row-gap: 0; }
   .rf .cp-editeur:not(.deplie)::after { grid-area: t; }

@@ -8,6 +8,7 @@ import { sbToutes } from "../base.js";
 import { trierClassement } from "../classementSpeedrun.js";
 import { Deplier, Fenetre } from "../profil/Composants";
 import { compte, nombre, signe } from "../profil/formats.js";
+import { useEtatEcran } from "../profil/memoire.js";
 import { texteTemps } from "../refonte/defisJour.js";
 import { Illustration } from "../refonte/Illustration";
 import { NOM_DEFI, NOM_MATCH, jourDefi, modeleDuel, modelePartie, tempsDefi } from "./modeles.js";
@@ -16,6 +17,12 @@ import { dateDefi, estFabriquee } from "./fil.js";
 import { Nom, Portrait, Quand } from "./Joueur";
 import { Photo } from "./Photo";
 import { Reactions } from "./Reactions";
+
+// Au retour d'un profil, ce qui était déplié l'est encore : sinon on arriverait plusieurs cartes trop bas.
+const Details = ({ id, titre, children }) => {
+  const { page } = useFil(), [ouvert, setOuvert] = useEtatEcran(page, `details-${id}`, false);
+  return <Deplier titre={titre} ouvert={ouvert} onBascule={setOuvert}>{children}</Deplier>;
+};
 
 // ── Un message, avec ou sans photo ─────────────────────────────────────────────
 const Message = ({ e, onSupprimer }) => {
@@ -32,6 +39,7 @@ const Message = ({ e, onSupprimer }) => {
       </div>
       {texte && !court && <p className="cp-texte">{texte}</p>}
       {p.image_url && <Photo id={p.id} src={p.image_url} auteur={p.joueur_pseudo}/>}
+      {!texte && !p.image_url && <p className="pf-leg">La photo n'est plus disponible.</p>}
       <Reactions id={p.id} quoi={`la publication de ${p.joueur_pseudo}`}/>
     </article>
   );
@@ -40,11 +48,11 @@ const Message = ({ e, onSupprimer }) => {
 // ── Deux joueurs face à face ───────────────────────────────────────────────────
 export const Affiche = ({ a, b, score, sousA = null, sousB = null }) => (
   <div className="cp-affiche">
-    <Portrait id={a.id} nom={a.nom} photo={a.photo} classe={a.gagne ? "or" : ""} muet/>
+    <Portrait id={a.id} nom={a.nom} photo={a.photo} classe={a.gagne ? "or" : ""} bot={a.bot} muet/>
     <div className="cp-camp"><Nom id={a.id} nom={a.nom} bot={a.bot}/>{sousA && <small>{sousA}</small>}</div>
     <p className="cp-score">{score}</p>
     <div className="cp-camp droite"><Nom id={b.id} nom={b.nom} bot={b.bot}/>{sousB && <small>{sousB}</small>}</div>
-    <Portrait id={b.id} nom={b.nom} photo={b.photo} classe={b.gagne ? "or" : ""} muet/>
+    <Portrait id={b.id} nom={b.nom} photo={b.photo} classe={b.gagne ? "or" : ""} bot={b.bot} muet/>
   </div>
 );
 const Faits = ({ faits }) => { const l = faits.filter(Boolean); return l.length ? <ul className="cp-faits">{l.map((f) => <li key={f}>{f}</li>)}</ul> : null; };
@@ -68,23 +76,25 @@ const Gains = ({ m, j, gagne }) => {
   return <span className={`cp-gain ${v > 0 ? "plus" : ""}`}>{protege ? "DRIX protégés" : `${signe(v)} DRIX`}</span>;
 };
 const Match = ({ e }) => {
-  const m = modeleDuel(e.carte.d), [idG, idP] = e.carte.ids || [], { gagnant: g, perdant: p } = m, I = ICONES[m.type], conteste = !!e.conteste;
+  // Entre joueurs, c'est toujours le vainqueur qui publie ; contre un bot, c'est l'humain. Son
+  // identifiant le retrouve même s'il a changé de pseudo depuis.
+  const m = modeleDuel(e.carte.d), auteur = e.data.joueur_id, [idG, idP] = e.carte.ids || [auteur, m.type === "bot" ? auteur : null], { gagnant: g, perdant: p } = m, I = ICONES[m.type], conteste = !!e.conteste;
   const camp = (j, id, gagne) => ({ ...j, id: j.bot ? null : id, gagne: gagne && !conteste });
-  const moy = (j) => (j.moyenne ? `moy. ${nombre(j.moyenne, 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), detail = [g, p].filter((j) => !m.sansEnjeu && j.detail.length > 1);
+  const moy = (j) => (j.moyenne ? `moy. ${nombre(j.moyenne, Number.isInteger(j.moyenne) ? 0 : 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), detail = [g, p].filter((j) => !m.sansEnjeu && j.detail.length > 1);
   return (
     <article className={`pf-carte cp-carte cp-match ${m.type}`} aria-label={`Match : ${g.nom} contre ${p.nom}`}>
       <p className="cp-genre"><I size={18} aria-hidden="true"/><b>{NOM_MATCH[m.type]}</b><span>{[m.mode, m.enLigne && "en ligne", m.format].filter(Boolean).map((x) => ` · ${x}`).join("")}</span><Quand date={e.date}/></p>
       <Affiche a={camp(g, idG, true)} b={camp(p, idP, false)} score={<><span className="rf-cache">{g.nom} a gagné </span>{g.manches ?? "–"}<i aria-hidden="true"> : </i><span className="rf-cache"> à </span>{p.manches ?? "–"}</>} sousA={moy(g)} sousB={moy(p)}/>
-      {conteste ? <p className="cp-conteste">Résultat contesté : ce match ne compte plus et les DRIX ont été rendus.</p> : (
+      {conteste ? <p className="cp-conteste">{e.conteste.statut === "annule_admin" ? "Match annulé" : "Résultat contesté"} : ce match ne compte plus{e.conteste.rendus && !m.sansEnjeu ? " et les DRIX ont été rendus" : ""}.</p> : (
         <div className="cp-gains"><Gains m={m} j={g} gagne/>{m.sansEnjeu && <span className="cp-gain">{["Sans enjeu DRIX", ...xp.map((j) => `+${nombre(j.xp)} XP${xp.length > 1 ? ` ${j.nom}` : ""}`)].join(" · ")}</span>}<Gains m={m} j={p}/></div>)}
       <Faits faits={[m.sortie && `Meilleure sortie ${m.sortie}`, m.n180 > 0 && `${m.n180} × 180`, m.type === "bot" && m.botNom && `${m.botNom} est joué par l'ordinateur`]}/>
       {(m.manches.length > 0 || detail.length > 0 || xp.some((j) => j.xpLignes.length)) && (
-        <Deplier titre="Détails du match">
-          {!conteste && detail.map((j) => <div key={j.nom} className="cp-detail"><h4>DRIX de {j.nom}</h4><dl className="pf-lignes">{j.detail.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{signe(v)}</dd></div>)}<div><dt>Total</dt><dd>{signe(j.drix)}</dd></div></dl></div>)}
-          {xp.filter((j) => j.xpLignes.length).map((j) => <div key={j.nom} className="cp-detail"><h4>XP de {j.nom}</h4><dl className="pf-lignes">{j.xpLignes.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>+{nombre(Number(l.xp))}</dd></div>)}</dl></div>)}
+        <Details id={e.id} titre="Détails du match">
+          {!conteste && detail.map((j) => <div key={j.nom} className="cp-detail"><h3>DRIX de {j.nom}</h3><dl className="pf-lignes">{j.detail.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{signe(v)}</dd></div>)}<div><dt>Total</dt><dd>{signe(j.drix)}</dd></div></dl></div>)}
+          {xp.filter((j) => j.xpLignes.length).map((j) => <div key={j.nom} className="cp-detail"><h3>XP de {j.nom}</h3><dl className="pf-lignes">{j.xpLignes.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>+{nombre(Number(l.xp))}</dd></div>)}{j.xpLignes.length > 1 && <div><dt>Total</dt><dd>+{nombre(j.xp)}</dd></div>}</dl></div>)}
           {m.manches.length > 0 && <Manches manches={m.manches}/>}
-          {m.manches.length > 0 && !m.cricket && <div className="cp-detail"><h4>Statistiques</h4><PanneauStatsMatch manches={m.manches} stats={m.stats} nomA={g.nom} nomB={p.nom} profil/></div>}
-        </Deplier>
+          {m.manches.length > 0 && !m.cricket && <div className="cp-detail"><h3>Statistiques</h3><PanneauStatsMatch manches={m.manches} stats={m.stats} nomA={g.nom} nomB={p.nom} profil/></div>}
+        </Details>
       )}
       <Reactions id={e.id} quoi={`le match ${g.nom} contre ${p.nom}`}/>
     </article>
@@ -106,7 +116,7 @@ const Partie = ({ e }) => {
         {m.joueurs.map((j, i) => <li key={i} className={j.gagnant && !m.solo ? "or" : ""}><span>{j.nom}{j.gagnant && !m.solo && <small>{m.egalite ? "à égalité" : "vainqueur"}</small>}{j.detail && <small>{j.detail}</small>}</span><b>{j.score}{j.unite && ` ${j.unite}`}</b></li>)}
       </ol>
       <Faits faits={m.faits.map(([n, v]) => (n ? `${n} : ${v}` : v))}/>
-      {m.stats && <Deplier titre="Statistiques de la partie"><PanneauStatsMatch manches={m.stats.manches} stats={m.stats.stats} nomA={m.stats.noms[0]} nomB={m.stats.noms[1]} profil/></Deplier>}
+      {m.stats && <Details id={e.id} titre="Statistiques de la partie"><PanneauStatsMatch manches={m.stats.manches} stats={m.stats.stats} nomA={m.stats.noms[0]} nomB={m.stats.noms[1]} profil/></Details>}
       <Reactions id={e.id} quoi={`la partie de ${p.joueur_pseudo}`}/>
     </article>
   );
