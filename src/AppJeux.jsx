@@ -3,12 +3,19 @@ import { SCORER } from "./theme";
 import { Search, Swords, Check, X } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { calculerProfilBot, genererScoreBot, BOT_LUCKY_LITTLER } from "./botFleche";
-import { useRaccourcis, RACCOURCIS_DEFAUT } from "./raccourcisScores";
+import { useRaccourcis } from "./raccourcisScores";
 import { calculerStatsMatch, statsParManche, BANDES } from "./statsMatch";
 import { texteDernieresManches } from "./moyenneRecente";
 import { verserBonusBulleFinDeMatch, bonusDejaVerseCeJour, debutDuJour, nouvelEtatBulle, XP_BULLE } from "./bulleXp";
 import { BoutonPartagerComptoir } from "./partageComptoir";
-import { texteContoure, epaisseurContour, FOND_CARTE_JAUNE, KEYFRAMES_CARTE_JAUNE } from "./contourTexte";
+import { ordrePlaces, vraiDuel } from "./duel/places";
+import { flechettesPossibles, previsionReste, routeEcrite } from "./duel/regles";
+import { derniereDite, entreDeuxManches, favorisDe, rienJoue } from "./duel/scoreur/etat";
+import { Depart, OrdreDePassage } from "./duel/scoreur/Depart";
+import { Jeu } from "./duel/scoreur/Jeu";
+import { SaisieFlechettes, SaisieTotal } from "./duel/scoreur/Saisie";
+import { Sortie, VoleeNulle } from "./duel/scoreur/Sortie";
+import { AnnonceBot, ChangerSaisie, Enjeux, Quitter, Volees, XpDirect } from "./duel/scoreur/Fenetres";
 
 // ── Fiche d'un bot : ce qu'on MONTRE au joueur avant d'affronter ──────────────
 // ⚠️ La moyenne du champion (122) est un RÉGLAGE interne du générateur, pas sa
@@ -69,7 +76,7 @@ import { confirmer } from "./uiConfirm.jsx";
 // Logique PURE du pavé « fléchette par fléchette » (testée : src/voleeFlechettes.test.mjs)
 import {
   creerFlechette as mkFlechette, totalVolee as sommeVolee,
-  verdictApresFlechette, doubleDuFinish, combinaisonAutorisee, doublesPossiblesFinish,
+  verdictApresFlechette, doubleDuFinish, combinaisonAutorisee,
 } from "./voleeFlechettes";
 import { FriendNameInput } from "./FriendPicker";
 import { retenirX01 } from "./refonte/dernierePartie";
@@ -960,80 +967,6 @@ import { finaliserDuel, dbJ, analyserJoueur, analyseDepuisVue, chancesContre, Ci
 const BOGEY_FINISH = new Set([159, 162, 163, 165, 166, 168, 169]);
 const isFinishable = (s) => s >= 2 && s <= 170 && !BOGEY_FINISH.has(s);
 
-// Table de checkout exacte — source : darts501.com
-const CHECKOUTS = {
-  // ── 3 fléchettes ──────────────────────────────────────────────────────────
-  170:"T20 T20 Bull",                                          // 60+60+50
-  167:"T20 T19 Bull", 164:"T20 T18 Bull", 161:"T20 T17 Bull", // Bull finishes
-  160:"T20 T20 D20",                                          // 60+60+40
-  158:"T20 T20 D19", 157:"T20 T19 D20",                       // 60+60+38 | 60+57+40
-  156:"T20 T20 D18", 155:"T20 T19 D19", 154:"T20 T18 D20",
-  153:"T20 T19 D18", 152:"T20 T20 D16", 151:"T20 T17 D20",
-  150:"T20 T18 D18", 149:"T20 T19 D16", 148:"T20 T16 D20",
-  147:"T20 T17 D18", 146:"T20 T18 D16", 145:"T20 T15 D20",
-  144:"T20 T20 D12", 143:"T20 T17 D16", 142:"T20 T14 D20",
-  141:"T20 T19 D12",                                          // 60+57+24
-  140:"T20 T16 D16", 139:"T19 T14 D20",                       // 57+42+40
-  138:"T20 T18 D12",                                          // 60+54+24
-  137:"T19 T16 D16",                                          // 57+48+32
-  136:"T20 T20 D8",  135:"T20 T17 D12", 134:"T20 T14 D16",
-  133:"T20 T19 D8",  132:"T20 T16 D12", 131:"T20 T13 D16",
-  130:"T20 20 Bull",                                          // 60+20+50
-  129:"T19 T16 D12", 128:"T18 T14 D16",                       // 57+48+24 | 54+42+32
-  127:"T20 T17 D8",                                           // 60+51+16
-  126:"T19 T19 D6",                                           // 57+57+12
-  125:"25 T20 D20",                                           // 25+60+40 (Bull simple)
-  124:"T20 T16 D8",  123:"T19 T16 D9",                        // 60+48+16 | 57+48+18
-  122:"T18 T20 D4",                                           // 54+60+8
-  121:"T17 T10 D20",                                          // 51+30+40
-  120:"T20 20 D20",                                           // 60+20+40
-  119:"T19 T10 D16",                                          // 57+30+32
-  118:"T20 18 D20",  117:"T20 17 D20",  116:"T20 16 D20",
-  115:"T20 15 D20",  114:"T20 14 D20",  113:"T20 13 D20",
-  112:"T20 12 D20",
-  111:"T20 19 D16",                                           // 60+19+32
-  110:"T20 18 D16",                                           // 60+18+32
-  109:"T19 20 D16",                                           // 57+20+32
-  108:"T20 16 D16",                                           // 60+16+32
-  107:"T19 18 D16",                                           // 57+18+32
-  106:"T20 14 D16",                                           // 60+14+32
-  105:"T19 16 D16",                                           // 57+16+32
-  104:"T18 18 D16",                                           // 54+18+32
-  103:"T20 3 D20",                                            // 60+3+40
-  102:"T20 10 D16",                                           // 60+10+32
-  101:"T20 1 D20",                                            // 60+1+40
-  99:"T19 10 D16",                                            // 57+10+32
-  // ── 2 fléchettes ──────────────────────────────────────────────────────────
-  100:"T20 D20",
-  98:"T20 D19",  97:"T19 D20",  96:"T20 D18",  95:"T19 D19",
-  94:"T18 D20",  93:"T19 D18",  92:"T20 D16",  91:"T17 D20",
-  90:"T20 D15",                                               // 60+30
-  89:"T19 D16",
-  88:"T16 D20",                                               // 48+40
-  87:"T17 D18",  86:"T18 D16",  85:"T15 D20",  84:"T20 D12",
-  83:"T17 D16",  82:"T14 D20",  81:"T19 D12",  80:"T20 D10",
-  79:"T13 D20",  78:"T18 D12",  77:"T19 D10",  76:"T20 D8",
-  75:"T17 D12",  74:"T14 D16",  73:"T19 D8",   72:"T16 D12",
-  71:"T13 D16",
-  70:"T10 D20",                                               // 30+40
-  69:"T15 D12",                                               // 45+24
-  68:"T20 D4",   67:"T17 D8",   66:"T10 D18",  65:"T19 D4",
-  64:"T16 D8",
-  63:"T13 D12",                                               // 39+24
-  62:"T10 D16",  61:"T15 D8",
-  60:"20 D20",                                                // 20+40
-  // ── 1–2 fléchettes (simple + double) ─────────────────────────────────────
-  59:"19 D20",  58:"18 D20",  57:"17 D20",  56:"16 D20",
-  55:"15 D20",  54:"14 D20",  53:"13 D20",  52:"12 D20",
-  51:"11 D20",  50:"Bull",
-  49:"9 D20",   48:"8 D20",   47:"7 D20",   46:"6 D20",
-  45:"5 D20",   44:"4 D20",   43:"3 D20",   42:"2 D20",
-  41:"1 D20",   40:"D20",
-  38:"D19", 36:"D18", 34:"D17", 32:"D16", 30:"D15", 28:"D14",
-  26:"D13", 24:"D12", 22:"D11", 20:"D10", 18:"D9",  16:"D8",
-  14:"D7",  12:"D6",  10:"D5",   8:"D4",   6:"D3",   4:"D2",  2:"D1",
-};
-
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
 const SB_KEY = "sb_publishable_kx6R8ywhyheCFwYMlYwSdA_L9MfqWyC";
 // Lecture PostgREST toute simple : sert aux raccourcis personnalisés du scoreur.
@@ -1109,7 +1042,7 @@ const JoueursConfigSection = ({ config, setConfig, modeDuel, joueur }) => {
   );
 };
 
-export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null }) => {
+export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null, onReglages = null, onAnnulerDuel = null }) => {
   // Partie libre seulement : `modeInitial` (« 501 » / « 301 ») préréglé par les cartes de jeu,
   // `configInitiale` = réglages de la dernière partie (« Rejouer ») → on ouvre directement la bulle.
   const modeDuel = !!duel;
@@ -1210,7 +1143,9 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const [manchesHistory, setManchesHistory] = useState(resume?.manchesHistory || []);
   // Valeurs cumulatives au début de la manche courante (tours/flechettes/points sont cumulatifs)
   const [mancheStart, setMancheStart] = useState(resume?.mancheStart || { vol:[0,0], pts:[0,0], nbtours:[0,0], flechettes:[0,0] }); // redimensionné au démarrage
-  const [pendingVolee, setPendingVolee] = useState(null); // { val, type:"finish"|"zero" }
+  // Volée qui attend sa confirmation : { val, type:"finish"|"zero" }, et { nb, dbl } déjà connus en saisie
+  // fléchette par fléchette. Gardée dans le brouillon : un rechargement retrouve le panneau ouvert.
+  const [pendingVolee, setPendingVolee] = useState(resume?.pendingVolee || null);
   // ── Mode de saisie : "total" (clavier historique) | "flech" (fléchette par fléchette) ──
   // Hooks déclarés ICI, au-dessus des sorties anticipées du composant (règle des hooks).
   // Le pavé est une préférence PAR JOUEUR : en doublette/tournoi, chacun garde le sien
@@ -1228,10 +1163,9 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   })();
   const [volee, setVolee] = useState([]);   // fléchettes de la volée EN COURS (mode "flech")
   const [mult, setMult] = useState(1);      // multiplicateur armé : 1 simple, 2 double, 3 triple
-  const [rienAAnnuler, setRienAAnnuler] = useState(false); // message « rien à annuler »
   const [confirmBascule, setConfirmBascule] = useState(false); // volée en cours → confirmer le changement de pavé
-  const [bustDouble, setBustDouble] = useState(false); // message « il faut finir sur un double »
-  // Bulle d'aide « change de pavé » : montrée UNE SEULE FOIS, puis plus jamais.
+  const [showEnjeux, setShowEnjeux] = useState(false); // ce que chacun peut gagner ou perdre
+  // Aide « change de saisie » : montrée au premier tour, jusqu'à ce qu'on la ferme une fois.
   const [aidePave, setAidePave] = useState(() => {
     try { return localStorage.getItem("dp_aide_pave") !== "1"; } catch { return false; }
   });
@@ -1241,13 +1175,11 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   };
   // Sécurité : une volée en cours appartient au joueur qui l'a commencée — elle ne
   // doit jamais « suivre » le joueur suivant (qui peut d'ailleurs utiliser l'autre pavé).
-  useEffect(() => { setVolee([]); setMult(1); }, [actifIdx, mancheEnCours]);
-  const [finishDblPrompt, setFinishDblPrompt] = useState(null);
-  // Double choisi mais PAS encore valide. Le testeur ne pouvait pas revenir en arriere :
-  // un simple appui finalisait tout. Il faut maintenant confirmer, donc on peut se raviser.
-  const [finishSel, setFinishSel] = useState(null); // { val, nb, name, profileId } → fenêtre « sur quel double as-tu fini ? »
+  // La main vient de passer : un doigt qui a appuyé deux fois ne doit rien marquer à l'adversaire. Les
+  // saisies HUMAINES attendent un tiers de seconde ; le bot, lui, appelle envoyer() sans passer par là.
+  const reposRef = useRef({ saisie: 0, annuler: 0 });
+  useEffect(() => { setVolee([]); setMult(1); reposRef.current.saisie = performance.now() + 350; }, [actifIdx, mancheEnCours]);
   const [drixBreakdown, setDrixBreakdown] = useState(null); // breakdown détaillé post-match
-  const [liveBadgeNotif, setLiveBadgeNotif] = useState(null); // { emoji, nom, desc, couleur }
   const [liveXpNotif, setLiveXpNotif] = useState(null); // célébration XP live { label, xp }
 
   // ── Live session tracking ──
@@ -1282,28 +1214,12 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (!resumeKey) return;
     try {
       if (etape === "jeu" && Array.isArray(joueurs) && joueurs.length) {
-        localStorage.setItem(resumeKey, JSON.stringify({ v: 1, ts: Date.now(), etape: "jeu", joueurs, actifIdx, bulleStartIdx, mancheEnCours, historique, manchesHistory, mancheStart, config, liveId: liveIdRef.current }));
+        localStorage.setItem(resumeKey, JSON.stringify({ v: 1, ts: Date.now(), etape: "jeu", joueurs, actifIdx, bulleStartIdx, mancheEnCours, historique, manchesHistory, mancheStart, config, pendingVolee, liveId: liveIdRef.current }));
       } else {
         localStorage.removeItem(resumeKey); // partie finie / quittée → on efface le brouillon de reprise
       }
     } catch (e) {}
-  }, [resumeKey, etape, joueurs, actifIdx, bulleStartIdx, mancheEnCours, historique, manchesHistory, mancheStart, config]);
-
-  // ── Scroll auto vers le joueur actif (déclaré ici pour respecter les Rules of Hooks) ──
-  const scoresGridRef = useRef(null);
-  const activeCardRef = useRef(null);
-  useEffect(() => {
-    if (!scoresGridRef.current || !activeCardRef.current) return;
-    const grid = scoresGridRef.current;
-    const card = activeCardRef.current;
-    const cardLeft = card.offsetLeft;
-    const cardRight = cardLeft + card.offsetWidth;
-    const visibleLeft = grid.scrollLeft;
-    const visibleRight = visibleLeft + grid.clientWidth;
-    if (cardLeft < visibleLeft || cardRight > visibleRight) {
-      grid.scrollTo({ left: cardLeft - grid.clientWidth / 2 + card.offsetWidth / 2, behavior: "smooth" });
-    }
-  }, [actifIdx]);
+  }, [resumeKey, etape, joueurs, actifIdx, bulleStartIdx, mancheEnCours, historique, manchesHistory, mancheStart, config, pendingVolee]);
 
   // ── Wake Lock : empêche la mise en veille pendant le jeu ──
   useEffect(() => {
@@ -1397,6 +1313,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   }
 
   const startVal = parseInt(config.mode);
+  const doubleOut = config.doubleOut !== false;
 
   const initJoueurs = () => config.noms.map((nom, i) => ({
     nom: nom || `Joueur ${i + 1}`,
@@ -1468,7 +1385,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // Construit le détail d'une manche à partir des données courantes vs. début de manche
   // `numManche` (0 = la 1re) sert à savoir qui a commencé cette manche : elles alternent à partir
   // du gagnant de la bulle.
-  const buildMancheDetail = (updated, winnerIdx, start, startScore = 501, numManche = 0) => {
+  const buildMancheDetail = (updated, winnerIdx, start, startScore = 501, numManche = 0, dbl = null) => {
     const w = updated[winnerIdx];
     const l = updated[1-winnerIdx];
     const wFlech = w.flechettes - (start.flechettes?.[winnerIdx] ?? start.vol[winnerIdx]*3);
@@ -1515,6 +1432,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       winner_60plus:  cnt(wTours, 60, 79),
       winner_max:     wTours.length > 0 ? Math.max(...wTours) : 0,
       winner_finish:  wTours.length > 0 ? wTours[wTours.length-1] : 0,
+      winner_dbl:     dbl,   // « 1 »…« 20 », « B », ou null = double inconnu (jamais déduit). Clé absente = ancien match.
       loser_180:     cnt(lTours, 180),
       loser_140plus:  cnt(lTours, 140, 179),
       loser_100plus:  cnt(lTours, 100, 139),
@@ -1733,16 +1651,27 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     setEtape("config");
   };
 
+  // Une saisie humaine est-elle permise ? Pas pendant le tour du bot, ni juste après un changement de joueur.
+  const saisieLibre = () => !estTourBot() && !pendingVolee && !gagnant && performance.now() >= reposRef.current.saisie;
+  // Un nombre impossible reste écrit et s'explique (previsionReste) : il n'est plus avalé en silence.
   const appuyer = (val) => {
-    if (estTourBot()) return; // saisie bloquée pendant le tour du bot
-    if (val === "del") { setInput(p => p.slice(0, -1)); return; }
-    if (input.length >= 3) return;
-    const next = input + val;
-    if (parseInt(next) > 180) return;
-    setInput(next);
+    if (!saisieLibre()) return;
+    if (val === "del") { setInput((p) => p.slice(0, -1)); return; }
+    setInput((p) => (p === "0" ? val : p.length >= 3 ? p : p + val));
+  };
+  const valider = () => {
+    if (!saisieLibre()) return;
+    const p = previsionReste(joueurs[actifIdx].score, input, doubleOut);
+    if (p && p.etat !== "refus") envoyer(p.val);
+  };
+  // Raccourci : la volée part tout de suite, sauf si elle est impossible ici. Elle s'écrit alors avec sa raison.
+  const direct = (val) => {
+    if (!saisieLibre()) return;
+    if (previsionReste(joueurs[actifIdx].score, val, doubleOut).etat === "refus") setInput(String(val)); else envoyer(val);
   };
 
   const [annulMsg, setAnnulMsg] = useState(null);
+  const direAnnulation = (texte) => { setAnnulMsg(texte); setTimeout(() => setAnnulMsg(null), 2500); };
 
   // ── « Retour » : effacer AUSSI en base les volées envoyées après l'état où l'on revient ──
   // Sinon la faute de frappe corrigée restait dans live_volees et faussait l'historique du joueur
@@ -1805,6 +1734,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
 
     const prev = historique[historique.length - nbPop];
     effacerVoleesLiveApres(prev);   // la volée annulée disparaît aussi de la base
+    if (prev.liveMax) liveMaxFinishRef.current = [...prev.liveMax];
+    // Une manche gagnée puis annulée avait noté son double sur le profil : il est retiré aussi.
+    const annulee = prev.manchesHistory && manchesHistory.length > prev.manchesHistory.length ? manchesHistory[manchesHistory.length - 1] : null;
+    if (annulee?.winner_dbl) enregistrerFinishDouble(annulee.winner_dbl, prev.actifIdx, -1);
     // Rollback TOTAL : scores + joueur actif + manche + starter + historique manches
     setJoueurs(prev.joueurs.map(j => ({ ...j, tours: [...j.tours] })));
     setActifIdx(prev.actifIdx);
@@ -1814,14 +1747,14 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     setHistorique(h => h.slice(0, -nbPop));
     setInput("");
 
-    // Message UX bref
-    if (wasFinishPopup) {
-      setAnnulMsg("↩️ Finish annulé — état précédent restauré.");
-      setTimeout(() => setAnnulMsg(null), 2500);
-    } else if (annuleNotreVolee) {
-      setAnnulMsg("↩️ Ta volée annulée — à toi de rejouer.");
-      setTimeout(() => setAnnulMsg(null), 2500);
-    }
+    direAnnulation(wasFinishPopup ? "La volée n'est pas comptée. Corrige-la."
+      : annuleNotreVolee ? "Ta volée et celle du bot sont annulées." : "Volée annulée.");
+  };
+  // Le bouton « Annuler » : deux appuis collés n'annulent qu'une volée.
+  const annuler = () => {
+    if (estTourBot() || performance.now() < reposRef.current.annuler) return;
+    reposRef.current.annuler = performance.now() + 350;
+    annulerDernierCoup();
   };
 
   const enregistrerResultatDuel = async (gagnantNom, scoreC, scoreD, moyC, moyD, manchesDetail=[], joueursData=[]) => {
@@ -2077,7 +2010,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     })),
     actifIdx,
     // Pour « Retour » : la session live et le dernier n° de volée envoyé par joueur à cet instant.
-    liveSess: liveIdRef.current, liveNums: [...liveVoleeNumRef.current],
+    liveSess: liveIdRef.current, liveNums: [...liveVoleeNumRef.current], liveMax: [...liveMaxFinishRef.current],
     mancheEnCours,
     mancheStart: { vol:[...mancheStart.vol], pts:[...mancheStart.pts], nbtours:[...mancheStart.nbtours], flechettes:[...mancheStart.flechettes] },
     manchesHistory: [...manchesHistory],
@@ -2088,16 +2021,12 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // (« Retour » effaçait à partir du mauvais n° et laissait la volée annulée en base).
   const pushHistorique = () => { const snap = snapshot(); setHistorique(h => [...h.slice(-14), snap]); };
 
-  // opts (mode « fléchette par fléchette » uniquement) : { darts, dbl }
+  // opts (mode « fléchette par fléchette » uniquement) : { darts, dbl, bust }
   //   darts = nombre RÉEL de fléchettes lancées (1..3) au lieu des 3 assumées
-  //   dbl   = double du finish déjà connu ("1".."20" | "B" | null) → aucune popup
-  // Sans opts, le comportement est STRICTEMENT identique à avant (mode « score total »).
-  const envoyer = (overrideVal, opts) => {
-    if (!joueurs || lockRef.current.envoi) return;
-    const val = overrideVal !== undefined ? overrideVal : parseInt(input);
-    // overrideVal autorise val=0 (bouton NO SCORE) sans avoir tapé "0"
-    if (overrideVal === undefined && (!input || isNaN(val) || val < 0 || val > 180)) { setInput(""); return; }
-    if (overrideVal !== undefined && (isNaN(val) || val < 0 || val > 180)) return;
+  //   dbl   = double du finish déjà connu ("1".."20" | "B" | null)
+  // La saisie humaine arrive par valider() et direct() ; le bot appelle envoyer() lui-même.
+  const envoyer = (val, opts) => {
+    if (!joueurs || lockRef.current.envoi || !(val >= 0 && val <= 180)) return;
     lockRef.current.envoi = true; // verrou anti double-tap : relâché par l'effet quand joueurs/actifIdx/pendingVolee change
 
     const nbReel = opts && opts.darts >= 1 && opts.darts <= 3 ? opts.darts : null;
@@ -2120,22 +2049,16 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (nouveau === 0 || val === 0) {
       pushHistorique();
       setInput("");
-      if (nbReel) {
-        // Mode fléchette : on connaît déjà le nombre de fléchettes ET le double →
-        // aucune des deux popups, on finalise directement.
-        setVolee([]); setMult(1);
-        if (nouveau === 0) {
-          finaliserFinish(val, nbReel);
-          enregistrerFinishDouble(opts?.dbl ?? null, joueur.nom);
-        } else {
-          const updatedZ = joueurs.map((j, i) => i === actifIdx
-            ? { ...j, tours: [...j.tours, 0], flechettes: j.flechettes + nbReel, scorePrecedent: 0 } : j);
-          setJoueurs(updatedZ); setActifIdx((actifIdx + 1) % joueurs.length);
-          pushLiveVolee(actifIdx, 0, false, false, updatedZ);
-        }
+      setVolee([]); setMult(1);
+      if (nbReel && nouveau > 0) {   // trois fléchettes ratées : on sait déjà tout, rien à demander
+        const updatedZ = joueurs.map((j, i) => i === actifIdx
+          ? { ...j, tours: [...j.tours, 0], flechettes: j.flechettes + nbReel, scorePrecedent: 0 } : j);
+        setJoueurs(updatedZ); setActifIdx((actifIdx + 1) % joueurs.length);
+        pushLiveVolee(actifIdx, 0, false, false, updatedZ);
         return;
       }
-      setPendingVolee({ val, type: nouveau === 0 ? "finish" : "zero" });
+      // Une sortie se confirme toujours, même quand le nombre et le double sont connus : la manche est en jeu.
+      setPendingVolee({ val, type: nouveau === 0 ? "finish" : "zero", ...(nbReel ? { nb: nbReel, dbl: opts.dbl ?? null } : {}) });
       return;
     }
 
@@ -2152,14 +2075,13 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // ⭐ Célébration XP live — grosse volée ≥ 120 (180 → +50, 140-179 → +20, 120-139 → +10)
     if (val >= 120 && modeDuel) {
       const xp = val >= 180 ? 180 : val >= 140 ? 20 : 10;
-      setLiveXpNotif({ label:`🔥 ${val} pts ! Grosse volée`, xp });
+      setLiveXpNotif({ label:`Grosse volée : ${val}`, xp });
       setTimeout(() => setLiveXpNotif(null), 2500);
     }
   };
 
-  // Finalise réellement un FINISH. Extrait de confirmerVolee pour pouvoir être appelé
-  // APRÈS la fenêtre « sur quel double as-tu fini ? » — la logique de jeu est inchangée.
-  const finaliserFinish = (val, nbFlechettes) => {
+  // Finalise réellement un FINISH, une fois la sortie confirmée. `dbl` : le double touché, null = inconnu.
+  const finaliserFinish = (val, nbFlechettes, dbl = null) => {
     const joueur = joueurs[actifIdx];
     const newManches = joueur.manchesGagnees + 1;
     const updated = joueurs.map((j, i) => i === actifIdx
@@ -2172,7 +2094,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // buildMancheDetail compare DEUX joueurs (le gagnant et l'autre) : on le construit dès qu'ils
     // sont deux, y compris en partie libre — c'est ce qui alimente la fiche « Plus de stats »
     // (First 9, checkout, keep/break, meilleure manche). À 3 joueurs ou plus, on ne peut pas.
-    const mancheDetail = (modeDuel || botPseudo || updated.length === 2) ? buildMancheDetail(updated, actifIdx, mancheStart, startScore, mancheEnCours) : null;
+    const mancheDetail = (modeDuel || botPseudo || updated.length === 2) ? buildMancheDetail(updated, actifIdx, mancheStart, startScore, mancheEnCours, dbl) : null;
     if (newManches >= manchesTotal) {
       const allManches = mancheDetail ? [...manchesHistory, mancheDetail] : manchesHistory;
       setJoueurs(updated);
@@ -2181,10 +2103,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       const scoreD = actifIdx === 1 ? newManches : updated[1].manchesGagnees;
       const moyC = parseFloat(moyenneCalc(updated[0]));
       const moyD = parseFloat(moyenneCalc(updated[1]));
-      setGagnant({ ...joueur, manchesGagnees:newManches, tours:[...joueur.tours,val], totalPoints:joueur.totalPoints+val, flechettes:joueur.flechettes+nbFlechettes });
+      setGagnant({ ...joueur, idx:actifIdx, manchesGagnees:newManches, tours:[...joueur.tours,val], totalPoints:joueur.totalPoints+val, flechettes:joueur.flechettes+nbFlechettes });
       pushLiveVolee(actifIdx, val, false, true, updated);
       setEtape("fin");
-      if (modeDuel || onResultat) enregistrerResultatDuel(joueur.nom, scoreC, scoreD, moyC, moyD, allManches, updated);
+      if (modeDuel || onResultat) enregistrerResultatDuel(joueur.nom, scoreC, scoreD, moyC, moyD, allManches, updated, actifIdx);
       return;
     }
     if (mancheDetail) setManchesHistory(h => [...h, mancheDetail]);
@@ -2202,34 +2124,22 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // ⭐ Célébration XP live — gros finish ≥ 120 (XP de la volée + 30 du finish)
     if (val >= 120 && modeDuel) {
       const volXp = val >= 180 ? 180 : val >= 140 ? 20 : 10;
-      setLiveXpNotif({ label:`🏆 Finish ${val} !`, xp: volXp + 30 });
+      setLiveXpNotif({ label:`Sortie à ${val}`, xp: volXp + 30 });
       setTimeout(() => setLiveXpNotif(null), 2800);
     }
     setActifIdx(nextStart);
   };
 
-  // Appelé après sélection du nb de fléchettes dans la popup
-  const confirmerVolee = (nbFlechettes) => {
+  // La volée en attente est confirmée : sortie (nombre de fléchettes et double) ou volée nulle (nombre seul).
+  const confirmerVolee = (nbFlechettes, dbl = null) => {
     if (lockRef.current.confirm || !pendingVolee || !joueurs) return;
-    // Anti-double validation : si pendingVolee est déjà null on sort immédiatement
     if (nbFlechettes < 1 || nbFlechettes > 3) return;
     lockRef.current.confirm = true; // verrou anti double-tap : relâché par l'effet quand pendingVolee repasse à null
     const { val, type } = pendingVolee;
-    const joueur = joueurs[actifIdx];
     setPendingVolee(null);
-
     if (type === "finish") {
-      const isBotFin = botPseudo && joueur.nom === botPseudo;
-      if (!isBotFin) {
-        // Ouvre la fenêtre « sur quel double as-tu fini ? ». La partie N'AVANCE PAS
-        // tant qu'on n'a pas choisi (finalisation dans pickFinishDouble).
-        const pid = modeDuel ? (actifIdx === 0 ? duel?.challenger_id : duel?.defie_id) : null;
-        lockRef.current.finishDbl = false;
-        setFinishSel(null);
-        setFinishDblPrompt({ val, nb: nbFlechettes, name: joueur.nom, profileId: pid || null });
-        return;
-      }
-      finaliserFinish(val, nbFlechettes); // le bot : pas de fenêtre
+      finaliserFinish(val, nbFlechettes, dbl);
+      enregistrerFinishDouble(dbl, actifIdx);
       return;
     }
 
@@ -2242,32 +2152,21 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     pushLiveVolee(actifIdx, 0, false, false, updatedZ);
   };
 
-  // Enregistre la stat « finish favori » sur le profil. Best-effort : n'impacte JAMAIS la partie.
-  // Partagé par la popup (mode total) et par le mode fléchette (où le double est déduit tout seul).
-  const enregistrerFinishDouble = (dbl, nomJoueur, profileIdConnu) => {
-    if (dbl == null) return;                        // pas un double (autorisé) ou « Passer »
-    (async () => {
+  // La stat « finish favori » du profil. Best-effort : n'impacte JAMAIS la partie. Écrite à la suite, jamais
+  // en parallèle : on lit le compteur avant de l'écrire. `pas` = -1 quand la manche est annulée.
+  const finishsRef = useRef(Promise.resolve());
+  const enregistrerFinishDouble = (dbl, idx, pas = 1) => {
+    const siege = joueurs?.[idx] && siegeDe(joueurs[idx], idx);
+    if (dbl == null || !siege) return;              // double inconnu : rien à noter
+    finishsRef.current = finishsRef.current.then(async () => {
       try {
-        let id = profileIdConnu ?? (modeDuel ? (actifIdx === 0 ? duel?.challenger_id : duel?.defie_id) : null);
-        if (!id) { const prof = await dbJ.getJoueurByPseudo(nomJoueur); id = prof?.id; } // partie libre : profil retrouvé par pseudo
-        if (!id) return;                            // joueur anonyme (« Joueur 1 ») → rien à noter
+        const id = siege.id || (siege.pseudo ? (await dbJ.getJoueurByPseudo(siege.pseudo))?.id : null);
+        if (!id) return;                            // bot, équipe ou joueur sans compte
         const m = { ...(await dbJ.getFinishs(id)) };
-        m[dbl] = (m[dbl] || 0) + 1;
+        m[dbl] = Math.max(0, (m[dbl] || 0) + pas);
         await dbJ.updateJoueur(id, { finishs_doubles: m });
       } catch { /* stat best-effort */ }
-    })();
-  };
-
-  // Choix du double de finish → finalise la partie + enregistre la stat sur le profil.
-  const pickFinishDouble = (dbl) => {
-    if (lockRef.current.finishDbl) return;
-    lockRef.current.finishDbl = true;
-    const pfd = finishDblPrompt;
-    setFinishDblPrompt(null);
-    setFinishSel(null);
-    if (!pfd) return;
-    finaliserFinish(pfd.val, pfd.nb);              // la partie avance MAINTENANT
-    enregistrerFinishDouble(dbl, pfd.name, pfd.profileId);
+    });
   };
 
   // ── Mode bot : quand c'est au tour du bot, il joue tout seul (petit délai « suspense ») ──
@@ -2277,8 +2176,9 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (botIdx < 0 || actifIdx !== botIdx) return;
     const t = setTimeout(() => {
       if (pendingVolee) {
-        // Le bot confirme sa volée tout seul (finish : 2-3 fléchettes, sinon 3).
-        confirmerVolee(pendingVolee.type === "finish" ? (Math.random() < 0.5 ? 2 : 3) : 3);
+        // Le bot confirme sa volée tout seul : 2 ou 3 fléchettes, mais jamais un nombre impossible (121 = trois).
+        const permis = pendingVolee.type === "finish" ? flechettesPossibles(pendingVolee.val, doubleOut).filter((n) => n > 1) : [3];
+        confirmerVolee(permis[Math.floor(Math.random() * permis.length)] ?? 3);
       } else {
         const reste = joueurs[botIdx].score;
         const score = genererScoreBot(reste, botProfil);
@@ -2366,7 +2266,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // Duel (et tournoi) : les deux comptes du duel. Contre le bot : ton siège (le bot tape
   // tout seul). Partie libre : un nom tapé identique au pseudo d'un inscrit → ses scores.
   // ⚠️ Avant les écrans conditionnels plus bas : un hook après un `return` ferait planter React.
-  const siegesRaccourcis = (joueurs || []).map((j, i) => {
+  const siegeDe = (j, i) => {
     // Duel : en mode duel, `joueurs` vaut toujours [challenger, défié], dans cet ordre (on ne
     // se fie PAS aux noms : deux équipes de tournoi peuvent s'appeler pareil).
     // Tournoi : le COMPTE est fourni à part (challenger_compte_id) — ses challenger_id sont des
@@ -2381,8 +2281,8 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (botPseudo && j.nom === botPseudo) return { bot: true };
     if (joueur?.id && j.nom === joueur.pseudo) return { id: String(joueur.id) };
     return { pseudo: j.nom };   // nom tapé → le compte qui a exactement ce pseudo, s'il existe
-  });
-  const raccourcis = useRaccourcis(siegesRaccourcis, lireSb, numPartie);
+  };
+  const raccourcis = useRaccourcis((joueurs || []).map(siegeDe), lireSb, numPartie);
 
   // Moyenne globale (pour écran fin)
   const moyenneCalc = (j) => {
@@ -2395,117 +2295,29 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const moyenneManche = (j, idx) => {
     const flech = j.flechettes - (mancheStart.flechettes?.[idx] ?? 0);
     const pts   = j.totalPoints - mancheStart.pts[idx];
-    if (flech === 0) return "—";
-    return ((pts / flech) * 3).toFixed(1);
+    if (flech === 0) return "–";
+    return ((pts / flech) * 3).toFixed(1).replace(".", ",");
   };
-  const checkout = joueurs ? CHECKOUTS[joueurs[actifIdx]?.score] : null;
 
-  // ── MODAL QUITTER ─────────────────────────────────────────────────────────
-  const ModalConfirmQuitter = () => (
-    <div style={{ position:"fixed", inset:0, background:"#000c", zIndex:9999, display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-      <div style={{ background:"#1a1a1a", border:"2px solid #ef4444", borderRadius:16, padding:28, maxWidth:340, width:"100%", textAlign:"center" }}>
-        <div style={{ marginBottom:12, display:"flex", justifyContent:"center" }}><EmoIcon e="⚠️" size={44} color="#fbbf24"/></div>
-        <h3 style={{ fontWeight:800, fontSize:18, color:"#f1f5f9", marginBottom:8 }}>Abandonner la partie ?</h3>
-        <p style={{ color:"#94a3b8", fontSize:14, marginBottom:24, lineHeight:1.6 }}>
-          {modeDuel ? "Le duel sera annulé et les DRIX ne seront pas mis à jour." : "La partie en cours sera perdue."}
-        </p>
-        <div style={{ display:"flex", gap:10 }}>
-          <button onClick={()=>setShowConfirmQuitter(false)}
-            style={{ flex:1, padding:"14px", borderRadius:10, border:"1px solid #2a2a2a", background:"#111", color:"#f1f5f9", fontWeight:700, fontSize:15, cursor:"pointer" }}>
-            ← Continuer
-          </button>
-          <button onClick={quitterPartie}
-            style={{ flex:1, padding:"14px", borderRadius:10, border:"none", background:"#7f1d1d", color:"#ef4444", fontWeight:700, fontSize:15, cursor:"pointer" }}>
-            Quitter
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  // Ce que les écrans du scoreur (src/duel/scoreur) montrent : tout vient d'ici, ils ne calculent pas la partie.
+  const format = { mode: modeDuel ? duel?.mode || "501" : config.mode, manches: modeDuel ? duel?.manches || 1 : config.manches, doubleOut };
+  const photoDe = (nom, i) => (modeDuel ? (i === 0 ? duel?.challenger_photo : duel?.defie_photo)
+    : botPseudo && nom === botPseudo ? botAmi?.photo : nom === joueur?.pseudo ? joueur?.photo : null) || null;
 
-  // ── ÉCRAN BULLE — MODE LIBRE : choisir l'ordre de passage en cliquant ──────────
-  if (etape === "bulle" && !modeDuel) {
-    const complet = ordreBulle.length === config.noms.length;
-    return (
-      <div style={{ maxWidth:480, margin:"0 auto", padding:"40px 20px", fontFamily:"Inter,sans-serif", textAlign:"center" }}>
-        <div style={{ marginBottom:16, display:"flex", justifyContent:"center" }}><EmoIcon e="🎯" size={60} color="#f97316"/></div>
-        <h2 style={{ fontWeight:900, fontSize:24, color:"#f1f5f9", marginBottom:8 }}>La bulle</h2>
-        <p style={{ color:"#94a3b8", fontSize:14, marginBottom:8, lineHeight:1.6 }}>
-          Faites la bulle, puis cliquez sur les joueurs <strong style={{ color:"#f1f5f9" }}>dans l'ordre de passage</strong> :
-          d'abord celui qui commence, puis le suivant…
-        </p>
-        <p style={{ color:"#f97316", fontSize:13, fontWeight:700, marginBottom:24 }}>
-          {complet ? "✅ Ordre défini — clique sur « C'est parti »"
-            : ordreBulle.length === 0 ? "👉 Clique sur le joueur qui commence"
-            : `${ordreBulle.length} / ${config.noms.length} placés`}
-        </p>
-        <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
-          {config.noms.map((nom, idx) => {
-            const pos = ordreBulle.indexOf(idx);
-            const place = pos >= 0;
-            return (
-              <button key={idx} onClick={() => clicBulleJoueur(idx)}
-                style={{ padding:"18px 20px", borderRadius:16, border:`2px solid ${place ? "#22c55e" : "#f97316"}`, background: place ? "#22c55e18" : "#f9731622", color:"#f1f5f9", fontWeight:800, fontSize:18, cursor:"pointer", display:"flex", alignItems:"center", gap:12, transition:"all .15s", textAlign:"left" }}>
-                <span style={{ width:30, height:30, borderRadius:"50%", background: place ? "#22c55e" : "#3a3a3a", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:900, fontSize:15, flexShrink:0 }}>
-                  {place ? pos + 1 : "?"}
-                </span>
-                <span style={{ flex:1 }}>{nom || `Joueur ${idx + 1}`}{pos === 0 && <span style={{ fontSize:13, color:"#94a3b8", fontWeight:500, marginLeft:8 }}>commence</span>}</span>
-                {place && <span style={{ fontSize:12.5, color:"#86efac", fontWeight:700, flexShrink:0 }}>✕ corriger</span>}
-              </button>
-            );
-          })}
-        </div>
-        {complet && (
-          <button onClick={() => demarrerAvecBulle(0, ordreBulle.map((i) => config.noms[i] || `Joueur ${i + 1}`))}
-            style={{ width:"100%", marginTop:22, padding:"18px", borderRadius:14, border:"none", fontWeight:900, fontSize:18, cursor:"pointer", background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff" }}>
-            <EmoIcon e="🎯" size={18} style={{ verticalAlign:"-3px", marginRight:8 }}/>C'est parti
-          </button>
-        )}
-        {ordreBulle.length > 0 && (
-          <button onClick={() => setOrdreBulle([])}
-            style={{ marginTop:14, background:"none", border:"none", color:"#94a3b8", cursor:"pointer", fontSize:13 }}>
-            ↺ Recommencer l'ordre
-          </button>
-        )}
-        <div>
-          <button onClick={() => setEtape("config")}
-            style={{ marginTop:8, background:"none", border:"none", color:"#94a3b8", cursor:"pointer", fontSize:13 }}>
-            ← Retour aux réglages
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── ÉCRAN BULLE (duel) ─────────────────────────────────────────────────────────
+  // ── QUI COMMENCE ? ─────────────────────────────────────────────────────────
   if (etape === "bulle") {
-    const n0 = duel?.challenger_pseudo || "Joueur 1";
-    const n1 = duel?.defie_pseudo || "Joueur 2";
+    const noms = modeDuel ? [duel?.challenger_pseudo || "Joueur 1", duel?.defie_pseudo || "Joueur 2"] : config.noms.map((nom, i) => nom || `Joueur ${i + 1}`);
+    // Trois joueurs et plus : l'ordre choisi devient l'ordre de passage, le premier commence.
+    if (noms.length > 2) return (
+      <OrdreDePassage noms={noms} choisis={ordreBulle} format={format} onChoisir={clicBulleJoueur} onRecommencer={() => setOrdreBulle([])}
+        onLancer={() => demarrerAvecBulle(0, ordreBulle.map((i) => noms[i]))} onRetour={() => setEtape("config")}/>
+    );
+    // À deux : l'indice du moteur (0 = challenger, ou premier nom des réglages), quelle que soit la place à l'écran.
     return (
-      <div style={{ maxWidth:480, margin:"0 auto", padding:"40px 20px", fontFamily:"Inter,sans-serif", textAlign:"center" }}>
-        <div style={{ marginBottom:16, display:"flex", justifyContent:"center" }}><EmoIcon e="🎯" size={60} color="#f97316"/></div>
-        <h2 style={{ fontWeight:900, fontSize:24, color:"#f1f5f9", marginBottom:8 }}>Qui commence ?</h2>
-        <p style={{ color:"#94a3b8", fontSize:14, marginBottom:32, lineHeight:1.6 }}>
-          Le joueur qui a gagné la bulle commence la première manche.<br/>
-          <span style={{ fontSize:12 }}>L'adversaire commencera la manche suivante, et ainsi de suite.</span>
-        </p>
-        <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-          {[n0, n1].map((nom, idx) => (
-            <button key={idx} onClick={() => demarrerAvecBulle(idx)}
-              style={{ padding:"22px 20px", borderRadius:16, border:`2px solid ${idx===0?"#f97316":"#60a5fa"}`, background:`${idx===0?"#f97316":"#60a5fa"}22`, color:"#f1f5f9", fontWeight:800, fontSize:20, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:12, transition:"all .15s" }}
-              onMouseEnter={e=>{e.currentTarget.style.background=`${idx===0?"#f97316":"#60a5fa"}44`;}}
-              onMouseLeave={e=>{e.currentTarget.style.background=`${idx===0?"#f97316":"#60a5fa"}22`;}}>
-              <EmoIcon e={idx===0?"🟠":"🔵"} size={28} color={idx===0?"#f97316":"#60a5fa"} fill={idx===0?"#f97316":"#60a5fa"}/>
-              {nom}
-              <span style={{ fontSize:14, color:"#94a3b8", fontWeight:500 }}>commence</span>
-            </button>
-          ))}
-        </div>
-        <button onClick={()=>{ if(onQuitter) onQuitter(); else if(setPage) setPage("defi"); }}
-          style={{ marginTop:24, background:"none", border:"none", color:"#94a3b8", cursor:"pointer", fontSize:13 }}>
-          ← Annuler
-        </button>
-      </div>
+      <Depart joueurs={noms.map((pseudo, i) => ({ pseudo, photo: photoDe(pseudo, i) }))} ordre={ordrePlaces(duel)} format={format}
+        onChoisir={(i) => demarrerAvecBulle(i)} onReglages={onReglages} onAnnulerDuel={onAnnulerDuel}
+        retour={modeDuel ? "Annuler" : "Retour aux réglages"}
+        onRetour={onAnnulerDuel ? null : !modeDuel ? () => setEtape("config") : onQuitter || (() => setPage?.("defi"))}/>
     );
   }
 
@@ -2875,12 +2687,8 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
 
   // ── ÉCRAN JEU — position fixed, plein écran, zero scroll ─────────────────
   if (!joueurs) return null;
-  // Le joueur qui a gagné la bulle est TOUJOURS affiché en premier
-  const displayOrder = Array.from({ length: joueurs.length }, (_, i) => (bulleStartIdx + i) % joueurs.length);
   const actif = joueurs[actifIdx];
-  const botIdxJeu = botPseudo ? joueurs.findIndex((j) => j.nom === botPseudo) : -1;
-  const botJoue = botIdxJeu >= 0 && actifIdx === botIdxJeu && !gagnant; // c'est au bot de jouer
-  const manchesTotal = modeDuel ? (duel?.manches || 1) : config.manches;
+  const botJoue = estTourBot();
 
   // ── PAVÉ « FLÉCHETTE PAR FLÉCHETTE » ─────────────────────────────────────
   // ⚠️ Déclaré ICI, APRÈS `actif`/`botJoue` : ces consts sont évaluées au rendu,
@@ -2898,16 +2706,13 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const modeFlech   = (paves[clePave(actifIdx)] ?? paveParDefaut) === "flech";
   const cumulVolee  = sommeVolee(volee);
   const resteVirtuel = Math.max(0, actif.score - cumulVolee);
-  const saisieFigee = botJoue || !!pendingVolee || !!finishDblPrompt || !!gagnant;
-  // Double Out : appliqué UNIQUEMENT au pavé fléchette (au pavé total, on ne connaît
-  // pas la dernière fléchette lancée — c'est le joueur qui applique la règle au mur).
-  const doubleOut = config.doubleOut !== false;
+  const saisieFigee = botJoue || !!pendingVolee || !!gagnant;
   // Volée close (bust/finish/3 fléchettes) → on n'accepte plus de fléchette parasite.
   const voleeFermee = volee.length > 0 && verdictApresFlechette(actif.score, volee, doubleOut) !== "continue";
 
   // Pose une fléchette. Ferme et envoie la volée dès que la règle l'impose.
   const poserFlechette = (secteur) => {
-    if (saisieFigee || voleeFermee || volee.length >= 3) return;
+    if (!saisieLibre() || voleeFermee || volee.length >= 3) return;
     if (!combinaisonAutorisee(secteur, mult)) return;   // T25 interdit
     const suite = [...volee, mkFlechette(secteur, mult)];
     setMult(1);                                          // retour auto au SIMPLE
@@ -2916,10 +2721,9 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (v === "continue") { setVolee(suite); return; }
     setVolee(suite);
     // Double Out : tomber pile à 0 sans double final = BUST → on prévient clairement,
-    // et on envoie 0 point (le score du début de volée est conservé par envoyer()).
+    // et on envoie 0 point (le score du début de volée est conservé par envoyer()). La raison
+    // s'écrit à côté de « Annuler » (derniereDite).
     if (v === "bust" && doubleOut && actif.score - total === 0) {
-      setBustDouble(true);
-      setTimeout(() => setBustDouble(false), 2200);
       envoyer(total, { darts: suite.length, bust: true }); // vrai total, mais bust
       return;
     }
@@ -2930,13 +2734,8 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // Pas de bouton « valider » : la volée part TOUTE SEULE à la 3e fléchette,
   // et plus tôt encore si c'est un finish ou un bust.
 
-  // RETOUR : enlève la dernière fléchette ; si la volée est vide → annule la volée précédente.
-  const retourFlechette = () => {
-    if (saisieFigee) return;
-    if (volee.length > 0) { setVolee(volee.slice(0, -1)); setMult(1); return; }
-    if (historique.length === 0) { setRienAAnnuler(true); setTimeout(() => setRienAAnnuler(false), 1600); return; }
-    annulerDernierCoup();
-  };
+  // Effacer n'enlève qu'une fléchette de la volée en cours ; « Annuler » reprend la volée précédente.
+  const retourFlechette = () => { if (saisieLibre() && volee.length) { setVolee(volee.slice(0, -1)); setMult(1); } };
 
   // Bascule de pavé : ne change QUE la préférence du joueur qui a la main,
   // ne touche JAMAIS la partie, et vide seulement la volée en cours.
@@ -2952,736 +2751,36 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // Une volée est commencée → on demande confirmation (les volées VALIDÉES ne bougent jamais).
   const basculerPave = () => { if (volee.length > 0) setConfirmBascule(true); else appliquerBascule(); };
 
-  return (
-    <div className="scoreur-wrap" style={{
-      position: "fixed",
-      top: 0, left: 0, right: 0, bottom: 0,
-      background: "#0f0f0f",
-      fontFamily: "Inter,sans-serif",
-      display: "flex",
-      flexDirection: "column",
-      overflow: "hidden",
-      zIndex: 500,
-      touchAction: "none",
-    }}>
-      <style>{`.scoreur-wrap button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; } .scoreur-wrap button:active { opacity: 0.7; transform: scale(0.95); }`}</style>
-      {showConfirmQuitter && <ModalConfirmQuitter/>}
-
-      {/* ── CÉLÉBRATION XP EN LIVE — grosse volée / finish ── */}
-      {liveXpNotif && (
-        <div style={{ position:"fixed",top:260,left:"50%",transform:"translateX(-50%)",zIndex:10001,
-          background:"linear-gradient(135deg,#2a1c00,#3d2a00)",border:"1px solid #fbbf2466",
-          borderRadius:14,padding:"10px 18px",textAlign:"center",boxShadow:"0 4px 30px #fbbf2455",
-          pointerEvents:"none",minWidth:200, animation:"sxpIn .3s ease-out both" }}>
-          <style>{`@keyframes sxpIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
-          <div style={{ fontSize:12,color:"#e2e8f0",fontWeight:700,marginBottom:2 }}><EmoText s={liveXpNotif.label} size={12}/></div>
-          <div style={{ fontSize:19,fontWeight:900,color:"#fbbf24",display:"flex",alignItems:"center",justifyContent:"center",gap:5 }}>+{liveXpNotif.xp} XP <EmoIcon e="⭐" size={16}/></div>
-        </div>
-      )}
-
-      {/* ── BADGE DÉBLOQUÉ EN LIVE ── */}
-      {liveBadgeNotif && (
-        <div style={{ position:"fixed",top:0,left:0,right:0,bottom:0,zIndex:10002,
-          display:"flex",alignItems:"center",justifyContent:"center",
-          background:"rgba(0,0,0,0.7)",pointerEvents:"none" }}>
-          <div style={{ background:"linear-gradient(135deg,#0f2a1a,#1a4d2e)",
-            border:`2px solid ${liveBadgeNotif.couleur}`,borderRadius:24,
-            padding:"32px 40px",textAlign:"center",
-            boxShadow:`0 0 60px ${liveBadgeNotif.couleur}66, 0 8px 40px rgba(0,0,0,0.6)`,
-            animation:"badgePop .35s cubic-bezier(.34,1.56,.64,1)" }}>
-            <div style={{ marginBottom:10,display:"flex",justifyContent:"center" }}><EmoIcon e={liveBadgeNotif.emoji} size={60} color={liveBadgeNotif.couleur}/></div>
-            <div style={{ fontSize:10,color:"#86efac",fontWeight:800,letterSpacing:3,marginBottom:6 }}>BADGE DÉBLOQUÉ !</div>
-            <div style={{ fontSize:22,fontWeight:900,color:liveBadgeNotif.couleur,marginBottom:6 }}>{liveBadgeNotif.nom}</div>
-            <div style={{ fontSize:14,color:"#a7f3d0" }}>{liveBadgeNotif.desc}</div>
-          </div>
-          <style>{`@keyframes badgePop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}`}</style>
-        </div>
-      )}
-
-      {/* ── MESSAGE ANNULATION ── */}
-      {annulMsg && (
-        <div style={{ position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:10000,background:"#14532d",border:"1px solid #22c55e55",borderRadius:12,padding:"12px 20px",color:"#22c55e",fontWeight:700,fontSize:14,boxShadow:"0 4px 20px #000a",whiteSpace:"nowrap" }}>
-          {annulMsg}
-        </div>
-      )}
-
-      {/* ── POPUP ANNONCE BOT — « X a fait Y » pendant 2 s ── */}
-      {botAnnonce && (
-        <div style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",padding:24 }}>
-          <style>{`@keyframes botPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}`}</style>
-          <div style={{ background:"linear-gradient(160deg,#15001f,#0a0014)",border:"2px solid #a78bfa77",borderRadius:24,padding:"26px 36px 30px",textAlign:"center",boxShadow:"0 0 50px #a78bfa55",minWidth:240,animation:"botPop .25s cubic-bezier(.34,1.56,.64,1) both" }}>
-            {botAmi?.photo
-              ? <img src={botAmi.photo} alt="" style={{ width:72,height:72,borderRadius:"50%",objectFit:"cover",border:"2px solid #a78bfa",boxShadow:"0 0 20px #a78bfa66",margin:"0 auto 10px",display:"block" }}/>
-              : <div style={{ width:72,height:72,borderRadius:"50%",background:"#a78bfa33",border:"2px solid #a78bfa",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 10px" }}><EmoIcon e="🎯" size={30} color="#a78bfa"/></div>}
-            <div style={{ fontSize:14,fontWeight:800,color:"#c4b5fd",letterSpacing:.5,marginBottom:8 }}>🤖 {botAnnonce.nom}</div>
-            {botAnnonce.bust ? (
-              <div style={{ fontSize:46,fontWeight:900,color:"#ef4444",lineHeight:1 }}>BUST !</div>
-            ) : (botAnnonce.score === 0 && (botAnnonce.reste ?? 0) <= 50) ? (
-              <div style={{ fontSize:30,fontWeight:900,color:"#f59e0b",lineHeight:1.1 }}>raté le double 😤</div>
-            ) : (
-              <>
-                <div style={{ fontSize:13,color:"#94a3b8",marginBottom:4 }}>a fait</div>
-                <div style={{ fontSize:68,fontWeight:900,color:"#fff",lineHeight:1,textShadow:"0 0 28px #a78bfaaa" }}>{botAnnonce.score}</div>
-                {botAnnonce.finish && <div style={{ marginTop:8,fontSize:13,fontWeight:900,color:"#fbbf24",letterSpacing:1 }}>🏆 FINISH !</div>}
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── POPUP FLÉCHETTES — uniquement NO SCORE / FINISH ── */}
-      {pendingVolee && !botJoue && (
-        <div style={{ position:"fixed",inset:0,background:"#000000dd",zIndex:9998,display:"flex",alignItems:"center",justifyContent:"center",padding:24 }}>
-          <div style={{ background:"#1a1a1a",border:`2px solid ${pendingVolee.type==="finish"?"#22c55e":"#f59e0b"}`,borderRadius:20,padding:28,maxWidth:340,width:"100%",textAlign:"center" }}>
-            <div style={{ marginBottom:10,display:"flex",justifyContent:"center" }}><EmoIcon e={pendingVolee.type==="finish"?"🏆":"🎯"} size={48} color={pendingVolee.type==="finish"?"#fbbf24":"#f97316"}/></div>
-            <h3 style={{ fontWeight:900,fontSize:19,color:"#f1f5f9",marginBottom:8 }}>
-              {pendingVolee.type==="finish" ? <EmoText s="🏆 FINISH !" size={16}/> : "Volée à 0 point"}
-            </h3>
-            <p style={{ color:"#94a3b8",fontSize:14,marginBottom:20,lineHeight:1.6 }}>
-              {pendingVolee.type==="finish"
-                ? "Combien de fléchettes as-tu utilisées pour finir ?"
-                : "Combien de fléchettes as-tu réellement lancées ?"
-              }
-            </p>
-            <div style={{ display:"flex",gap:10,justifyContent:"center",marginBottom:14 }}>
-              {[1,2,3].map(n => (
-                <button key={n}
-                  onPointerDown={e=>{ e.preventDefault(); confirmerVolee(n); }}
-                  style={{
-                    flex:1, padding:"18px 0", borderRadius:14, border:"none", fontWeight:900, fontSize:24, cursor:"pointer",
-                    background: pendingVolee.type==="finish"
-                      ? "linear-gradient(135deg,#14532d,#16a34a)"
-                      : "linear-gradient(135deg,#78350f,#d97706)",
-                    color:"#fff", touchAction:"manipulation", WebkitTapHighlightColor:"transparent",
-                  }}>
-                  {n}
-                </button>
-              ))}
-            </div>
-            <p style={{ color:"#4b5563",fontSize:11,marginBottom:14 }}>
-              Appuie sur le nombre de fléchettes utilisées
-            </p>
-            <button
-              onPointerDown={e=>{ e.preventDefault(); annulerDernierCoup(); }}
-              style={{ width:"100%",padding:"12px",borderRadius:12,border:"1px solid #ef444466",background:"#1a0000",color:"#ef4444",fontWeight:700,fontSize:15,cursor:"pointer",touchAction:"manipulation",WebkitTapHighlightColor:"transparent" }}>
-              <EmoIcon e="⬅" size={15} style={{verticalAlign:"-2px",marginRight:6}}/>Retour — j'ai fait une erreur
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── POPUP « QUEL EST TON FINISH ? » — premium, s'ouvre APRÈS la fenêtre fléchettes ── */}
-      {/* Les doubles réellement jouables pour CETTE volée. Si l'ensemble est vide (volée
-          incohérente), on réactive tout plutôt que de bloquer la partie. */}
-      {finishDblPrompt && (() => { const _p = doublesPossiblesFinish(finishDblPrompt.val, finishDblPrompt.nb);
-        const finishPossibles = _p.size ? _p : new Set([...Array.from({length:20},(_,i)=>String(i+1)),"B"]);
-        return (
-        <div style={{ position:"fixed",inset:0,zIndex:9998,display:"flex",alignItems:"center",justifyContent:"center",padding:16,
-          background:"rgba(6,7,12,.72)",backdropFilter:"blur(6px)",WebkitBackdropFilter:"blur(6px)",animation:"finFade .18s ease both" }}>
-          <style>{`
-            @keyframes finFade{from{opacity:0}to{opacity:1}}
-            @keyframes finPop{from{opacity:0;transform:translateY(14px) scale(.93)}to{opacity:1;transform:translateY(0) scale(1)}}
-            @keyframes finBull{0%,100%{box-shadow:0 6px 22px rgba(239,68,68,.42),inset 0 1px 0 rgba(255,255,255,.30)}50%{box-shadow:0 6px 34px rgba(239,68,68,.75),inset 0 1px 0 rgba(255,255,255,.30)}}
-            .fin-btn{transition:transform .08s ease,box-shadow .15s ease,filter .15s ease;-webkit-tap-highlight-color:transparent}
-            .fin-btn:active{transform:scale(.9);filter:brightness(1.25)}
-            .fin-bull{animation:finBull 2.2s ease-in-out infinite;transition:transform .08s ease,filter .15s ease;-webkit-tap-highlight-color:transparent}
-            .fin-bull:active{transform:scale(.96);filter:brightness(1.12)}
-            .fin-pass{transition:transform .08s ease,opacity .15s;-webkit-tap-highlight-color:transparent}
-            .fin-pass:active{transform:scale(.97);opacity:.7}
-          `}</style>
-          <div style={{ maxWidth:366,width:"100%",maxHeight:"94vh",overflowY:"auto",textAlign:"center",
-            borderRadius:26,padding:"22px 18px 18px",
-            background:"linear-gradient(165deg,rgba(24,26,40,.94),rgba(9,10,18,.97))",
-            backdropFilter:"blur(18px)",WebkitBackdropFilter:"blur(18px)",
-            border:"1px solid rgba(255,255,255,.12)",
-            boxShadow:"0 26px 64px rgba(0,0,0,.62),0 0 46px rgba(34,197,94,.14),inset 0 1px 0 rgba(255,255,255,.12)",
-            animation:"finPop .26s cubic-bezier(.34,1.42,.5,1) both" }}>
-
-            {/* ── Hiérarchie : icône · NOM · titre · sous-titre ── */}
-            <div style={{ display:"flex",justifyContent:"center",marginBottom:6 }}>
-              <div style={{ width:52,height:52,borderRadius:16,display:"flex",alignItems:"center",justifyContent:"center",
-                background:"radial-gradient(circle at 50% 35%,rgba(34,197,94,.28),rgba(34,197,94,.05))",
-                border:"1px solid rgba(34,197,94,.45)",boxShadow:"0 0 22px rgba(34,197,94,.3),inset 0 1px 0 rgba(255,255,255,.15)" }}>
-                <EmoIcon e="🎯" size={28} color="#4ade80"/>
-              </div>
-            </div>
-            <div style={{ fontWeight:900,fontSize:25,lineHeight:1.05,color:"#fff",letterSpacing:.3,textShadow:"0 0 20px rgba(34,197,94,.45)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",padding:"0 6px" }}>{finishDblPrompt.name}</div>
-            <div style={{ fontWeight:900,fontSize:20,color:"#4ade80",marginTop:3,letterSpacing:.2 }}>Quel est ton finish ?</div>
-            <p style={{ color:"#8b93a7",fontSize:12.5,marginTop:4,marginBottom:4,lineHeight:1.5 }}>Choisis le <b style={{ color:"#cbd5e1" }}>double</b> sur lequel tu as terminé, puis valide.</p>
-            <p style={{ color:"#5b6472",fontSize:11.5,marginTop:0,marginBottom:14 }}>
-              Finish de <b style={{ color:"#94a3b8" }}>{finishDblPrompt.val}</b> en {finishDblPrompt.nb} fléchette{finishDblPrompt.nb>1?"s":""} · seuls les doubles jouables sont actifs
-            </p>
-
-            {/* ── Grille des doubles 1-20. Les doubles IMPOSSIBLES pour ce finish sont
-                   grisés : un testeur avait pu valider « D2 » sur un finish à 3 points. ── */}
-            <div style={{ display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:9 }}>
-              {Array.from({length:20},(_,i)=>i+1).map(n => {
-                const fav = n===16 || n===18 || n===20;
-                const dispo = finishPossibles.has(String(n));
-                const choisi = finishSel === String(n);
-                return (
-                  <button key={n} className={dispo?"fin-btn":undefined} disabled={!dispo}
-                    aria-pressed={choisi}
-                    onPointerDown={dispo ? (e=>{ e.preventDefault(); setFinishSel(String(n)); }) : undefined}
-                    style={{ padding:"15px 0",borderRadius:14,cursor:dispo?"pointer":"not-allowed",fontWeight:800,fontSize:15.5,touchAction:"manipulation",
-                      color: dispo ? "#f1f5f9" : "#3a3f4c", opacity: dispo ? 1 : .45,
-                      background: choisi ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#282838,#161620)",
-                      border:`1px solid ${choisi?"#4ade80":(dispo&&fav)?"rgba(34,197,94,.55)":"rgba(255,255,255,.08)"}`,
-                      boxShadow: choisi
-                        ? "0 0 0 2px rgba(74,222,128,.45),0 4px 14px rgba(34,197,94,.5)"
-                        : (dispo&&fav)
-                          ? "0 3px 7px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.10),0 0 13px rgba(34,197,94,.30)"
-                          : "0 3px 7px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.09)" }}>D{n}</button>
-                );
-              })}
-            </div>
-
-            {/* ── BULL — séparé, spectaculaire (finish fréquent) ── */}
-            <button className={finishPossibles.has("B")?"fin-bull":undefined} disabled={!finishPossibles.has("B")}
-              aria-pressed={finishSel==="B"}
-              onPointerDown={finishPossibles.has("B") ? (e=>{ e.preventDefault(); setFinishSel("B"); }) : undefined}
-              style={{ width:"100%",marginTop:12,padding:"15px 0",borderRadius:15,fontWeight:900,fontSize:16,letterSpacing:1,touchAction:"manipulation",
-                cursor:finishPossibles.has("B")?"pointer":"not-allowed",
-                opacity:finishPossibles.has("B")?1:.4, color:finishPossibles.has("B")?"#fff":"#6b7280",
-                display:"flex",alignItems:"center",justifyContent:"center",gap:8,
-                background: finishSel==="B" ? "linear-gradient(135deg,#22c55e,#15803d)" : "linear-gradient(135deg,#f0524a,#b91c1c)",
-                border:finishSel==="B"?"1px solid #4ade80":"1px solid rgba(255,150,150,.5)",
-                boxShadow: finishSel==="B" ? "0 0 0 2px rgba(74,222,128,.45),0 4px 14px rgba(34,197,94,.5)" : "none" }}>
-              <EmoIcon e="🎯" size={20} color={finishPossibles.has("B")?"#fff":"#6b7280"}/>BULL
-            </button>
-
-            {/* ── Valider — rien n'est enregistre avant cet appui, on peut donc changer d'avis ── */}
-            <button disabled={!finishSel}
-              onPointerDown={finishSel ? (e=>{ e.preventDefault(); pickFinishDouble(finishSel); }) : undefined}
-              style={{ width:"100%",marginTop:14,padding:"15px 0",borderRadius:14,fontWeight:900,fontSize:15.5,letterSpacing:.6,touchAction:"manipulation",
-                cursor:finishSel?"pointer":"not-allowed",
-                color: finishSel ? "#04140a" : "#4b5563",
-                background: finishSel ? "linear-gradient(135deg,#4ade80,#16a34a)" : "rgba(255,255,255,.05)",
-                border: finishSel ? "1px solid #86efac" : "1px solid rgba(255,255,255,.08)",
-                boxShadow: finishSel ? "0 6px 20px rgba(34,197,94,.45)" : "none" }}>
-              {finishSel ? `Valider ${finishSel==="B" ? "BULL" : "D"+finishSel}` : "Choisis ton double"}
-            </button>
-
-            {/* ── Passer — secondaire, discret ── */}
-            <button className="fin-pass" onPointerDown={e=>{ e.preventDefault(); pickFinishDouble(null); }}
-              style={{ width:"100%",marginTop:11,padding:"11px 0",borderRadius:12,cursor:"pointer",fontWeight:600,fontSize:12.5,color:"#5b6472",touchAction:"manipulation",
-                background:"transparent",border:"1px solid rgba(255,255,255,.08)" }}>Passer</button>
-          </div>
-        </div>
-      ); })()}
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* HEADER COMPACT — 1 ligne                                          */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <style>{`
-        @keyframes scActiveGlow { 0%,100%{box-shadow:0 0 0 1px #f9731666,0 0 18px #f9731633,inset 0 1px 0 #ffffff14} 50%{box-shadow:0 0 0 1px #f97316cc,0 0 36px #f9731666,inset 0 1px 0 #ffffff14} }
-        @keyframes scScoreFlash { 0%{transform:scale(1)} 30%{transform:scale(1.08);text-shadow:0 0 24px #f9731699} 100%{transform:scale(1)} }
-        @keyframes scShine     { 0%{transform:translateX(-120%) skewX(-18deg)} 60%,100%{transform:translateX(320%) skewX(-18deg)} }
-        @keyframes scPulse     { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.25)} }
-        ${KEYFRAMES_CARTE_JAUNE}
-      `}</style>
-      <div style={{ background:"#0a0a0a", padding:"6px 12px", display:"flex", justifyContent:"space-between", alignItems:"center", borderBottom:"1px solid #1a1a1a", flexShrink:0 }}>
-        <button onClick={()=>setShowConfirmQuitter(true)}
-          style={{ background:"#1a0000", border:"1px solid #7f1d1d", color:"#ef4444", cursor:"pointer", fontSize:11, fontWeight:800, padding:"5px 10px", borderRadius:8, letterSpacing:.3 }}>
-          <EmoIcon e="⚠" size={11} style={{verticalAlign:"-1px",marginRight:4}}/>QUITTER
-        </button>
-        <div style={{ textAlign:"center", display:"flex", alignItems:"center", gap:8 }}>
-          <span style={{ fontWeight:900, fontSize:12, color:"#fbbf24", letterSpacing:1.5 }}>
-            {modeDuel?duel?.mode:config.mode}
-          </span>
-          <span style={{ color:"#475569", fontSize:10 }}>·</span>
-          <span style={{ fontWeight:700, fontSize:11, color:"#94a3b8" }}>
-            {/* On gagne en atteignant manchesTotal manches gagnées → « Premier à X » est plus clair que « BO » */}
-            Premier à {manchesTotal} manche{manchesTotal > 1 ? "s" : ""}
-          </span>
-          <span style={{ color:"#475569", fontSize:10 }}>·</span>
-          <span style={{ fontWeight:600, fontSize:10, color: doubleOut ? "#4ade80" : "#64748b" }}>
-            {doubleOut ? "Double out" : "Simple out"}
-          </span>
-        </div>
-        <button
-          onClick={()=>setShowHistorique(true)}
-          style={{ background:"#0f0a1a", border:"1px solid #4c1d9544", color:"#a78bfa", cursor:"pointer", fontSize:11, fontWeight:800, padding:"5px 10px", borderRadius:8, letterSpacing:.3, touchAction:"manipulation" }}>
-          <EmoIcon e="📊" size={11} style={{verticalAlign:"-1px",marginRight:4}}/>VOLÉES
-        </button>
-      </div>
-
-      {/* Correction du départ : tant qu'AUCUNE fléchette n'a été lancée, on peut revenir choisir qui commence. */}
-      {modeDuel && Array.isArray(joueurs) && mancheEnCours === 0 && (historique?.length || 0) === 0 && joueurs.every(j => (j.flechettes || 0) === 0) && (
-        <div style={{ background:"#1a1206", borderBottom:"1px solid #3a2a0a", padding:"7px 12px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, flexShrink:0 }}>
-          <span style={{ fontSize:12, color:"#94a3b8" }}><b style={{color:"#fbbf24"}}>{joueurs[actifIdx]?.nom}</b> commence.</span>
-          <button onClick={()=>setEtape("bulle")}
-            style={{ background:"#f9731622", border:"1px solid #f97316", color:"#f97316", cursor:"pointer", fontSize:11.5, fontWeight:800, padding:"5px 11px", borderRadius:8, touchAction:"manipulation", whiteSpace:"nowrap" }}>
-            ← Changer qui commence
-          </button>
-        </div>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* PLAYER CARDS PREMIUM — glow joueur actif + score massif         */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <div ref={scoresGridRef} style={{
-        display:"grid",
-        gridTemplateColumns: joueurs.length === 2
-          ? "1fr auto 1fr"
-          : `repeat(${joueurs.length}, minmax(${joueurs.length <= 3 ? "0" : "90px"}, 1fr))`,
-        flexShrink:0, padding:"10px 10px", gap:8, alignItems:"stretch",
-        background:"linear-gradient(180deg,#0a0a0a,#0f0f12)",
-        borderBottom:"1px solid #1a1a1a",
-        overflowX: joueurs.length > 3 ? "auto" : "visible",
-      }}>
-        {displayOrder.map((realIdx, displayI) => {
-          const j = joueurs[realIdx];
-          const isActif = realIdx === actifIdx;
-          const fin = isFinishable(j.score); // finish possible → FOND de la carte en rouge
-          // Le joueur qui joue : carte JAUNE à anneau noir (rouge si un finish est possible), et
-          // tout son texte en blanc cerné de noir (contourTexte.js).
-          const jaune = isActif && !fin;
-          // 4 joueurs : cartes de 90 px (72 de place) → 34 px, sinon « 501 » (81 px en 42) dépassait
-          // et le bord de la carte coupait le contour du dernier chiffre.
-          const tailleScore = joueurs.length <= 2 ? 64 : joueurs.length === 3 ? 42 : joueurs.length === 4 ? 34 : 30;
-          const tailleNom = joueurs.length <= 2 ? 13 : 12;   // nom du joueur qui joue
-          const card = (
-            <div key={displayI} ref={isActif ? activeCardRef : null} style={{
-              position:"relative", overflow:"hidden",
-              borderRadius:14, padding:"10px 8px",
-              background: fin
-                ? (isActif ? "linear-gradient(135deg,#8f1d1d,#3a0808)" : "linear-gradient(135deg,#3a1010,#1a0707)")
-                : (isActif ? FOND_CARTE_JAUNE : "linear-gradient(135deg,#0a0a14,#070710)"),
-              animation: jaune ? "scActiveJaune 2.4s ease-in-out infinite" : "none",
-              border: fin ? `1px solid ${isActif ? "#ef4444" : "#ef444455"}` : (isActif ? "1px solid #000" : "1px solid #1a1a1a"),
-              // l'anneau noir est posé EN DUR : si le téléphone « réduit les animations », l'animation
-              // (qui le dessine aussi) s'arrête tout de suite et il disparaissait.
-              boxShadow: fin && isActif ? "0 0 22px #ef444466, inset 0 0 24px #ef444426" : jaune ? "0 0 0 2px #000" : "none",
-              transition:"all .3s",
-              opacity: isActif ? 1 : .55,
-              transform: isActif ? "scale(1)" : "scale(0.96)",
-            }}>
-
-              {/* Header carte : le nom. Plus de point orange devant quand c'est son tour : la carte
-                  jaune (ou rouge) le dit déjà, et ça laisse la place au nom en plus gros.
-                  Hauteur FIXE : sinon le score sautait de quelques px à chaque changement de tour. */}
-              <div style={{ position:"relative", display:"flex", alignItems:"center", height:18, marginBottom:2 }}>
-                {/* padding : le contour dépasse de la lettre, sans lui l'« overflow » le couperait */}
-                <span style={{ fontWeight:800, fontSize: isActif ? tailleNom : 11, lineHeight:"16px", color: isActif ? "#fbbf24" : "#64748b", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", letterSpacing:.5, textTransform:"uppercase",
-                  ...(isActif ? { ...texteContoure(1.5), padding:"1px 1.5px" } : {}) }}>
-                  {j.nom}
-                </span>
-              </div>
-
-              {/* Score MASSIF — sans effet (lisibilité max en jeu) */}
-              <div style={{
-                fontSize: tailleScore,
-                fontWeight:900, lineHeight:.95,
-                color: isActif ? "#fff" : "#475569",
-                textAlign:"center", margin:"2px 0",
-                fontVariantNumeric:"tabular-nums",
-                ...(isActif ? texteContoure(epaisseurContour(tailleScore)) : {}),
-              }}>
-                {j.score}
-              </div>
-
-              {/* Dernière volée du joueur, en petit sous le reste */}
-              <div style={{
-                textAlign:"center", marginTop:1, marginBottom:3,
-                fontSize:10.5, lineHeight:"15px", fontWeight:800, letterSpacing:.3,
-                fontVariantNumeric:"tabular-nums",
-                color: j.scorePrecedent == null ? "#3a3a46" : isActif ? "#fbbf24" : "#64748b",
-                ...(isActif ? { fontSize:12, ...texteContoure(1.5) } : {}),
-              }}>
-                {j.scorePrecedent == null ? "—" : `▸ ${j.scorePrecedent}`}
-              </div>
-
-              {/* Manches : dots compactes */}
-              <div style={{ display:"flex", gap:4, justifyContent:"center", marginBottom:6 }}>
-                {Array.from({length: manchesTotal}).map((_,mi)=>(
-                  <div key={mi} style={{
-                    width:8, height:8, borderRadius:"50%",
-                    // sur le jaune : manche gagnée = rond noir plein, manche à gagner = rond noir vide ;
-                    // sur le rouge (finish) : rond jaune plein / rond blanc vide
-                    background: mi < j.manchesGagnees
-                      ? (jaune ? "#000" : isActif?"#fbbf24":"#f97316aa")
-                      : (isActif ? "transparent" : "#1a1a1a"),
-                    boxShadow: jaune
-                      ? (mi < j.manchesGagnees ? "none" : "inset 0 0 0 1.5px #000")
-                      : isActif
-                        ? (mi < j.manchesGagnees ? "0 0 8px #fbbf24" : "inset 0 0 0 1.5px #ffffffaa")
-                        : "none",
-                  }}/>
-                ))}
-              </div>
-
-              {/* DRIX live compact */}
-              {modeDuel && drixData && (() => {
-                const d = realIdx === 0 ? drixData.challenger : drixData.defie;
-                return (
-                  <div style={{ display:"flex", gap:3, justifyContent:"center", flexWrap:"wrap" }}>
-                    <span style={{ background:"#14532d", color:"#4ade80", borderRadius:5, padding:"1px 5px", fontWeight:800, fontSize:10, opacity: isActif?1:.7,
-                      ...(isActif ? { fontSize:11, border:"1px solid #000", ...texteContoure(1) } : {}) }}>+{d.gain}</span>
-                    <span style={{ background:"#7f1d1d", color:"#f87171", borderRadius:5, padding:"1px 5px", fontWeight:800, fontSize:10, opacity: isActif?1:.7,
-                      ...(isActif ? { fontSize:11, border:"1px solid #000", ...texteContoure(1) } : {}) }}>−{d.perte}</span>
-                  </div>
-                );
-              })()}
-            </div>
-          );
-          // Insère le séparateur VS au milieu pour 2 joueurs uniquement
-          if (joueurs.length === 2 && displayI === 0) {
-            return [card, (
-              <div key="vs" style={{ display:"flex", alignItems:"center", justifyContent:"center", padding:"0 4px" }}>
-                <div style={{ width:28, height:28, borderRadius:"50%", background:"linear-gradient(135deg,#f97316,#7c3aed)", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 0 12px #f9731644" }}>
-                  <Swords size={14} color="#fff"/>
-                </div>
-              </div>
-            )];
-          }
-          return card;
-        })}
-      </div>
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* STATS LIVE COMPACTES + FINISH HELPER (1 ligne)                   */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <div style={{ padding:"6px 12px", background:"#0a0a0a", borderBottom:"1px solid #1a1a1a", flexShrink:0, display:"flex", alignItems:"center", gap:8, fontSize:11, position:"relative" }}>
-        <span style={{ color:"#64748b", fontWeight:700 }}><EmoIcon e="🎯" size={11} style={{verticalAlign:"-1px",marginRight:3}}/>Moy <strong style={{ color:"#94a3b8" }}>{moyenneManche(actif, actifIdx)}</strong></span>
-        <span style={{ color:"#475569" }}>·</span>
-        <span style={{ color:"#64748b", fontWeight:700 }}>Préc <strong style={{ color:"#94a3b8" }}>{actif.scorePrecedent ?? "—"}</strong></span>
-        <span style={{ color:"#475569" }}>·</span>
-        <span style={{ color:"#64748b", fontWeight:700 }}><EmoIcon e="🎯" size={11} style={{verticalAlign:"-1px",marginRight:3}}/><strong style={{ color:"#94a3b8" }}>{actif.flechettes}</strong></span>
-        {checkout && (
-          <div style={{ marginLeft:"auto", display:"flex", alignItems:"center", gap:5, background:"linear-gradient(90deg,#1a1200,#2a1a00)", border:"1px solid #fbbf2466", borderRadius:8, padding:"3px 9px" }}>
-            <span style={{ fontSize:11, color:"#fbbf24", fontWeight:900,display:"inline-flex",alignItems:"center",gap:3 }}><EmoIcon e="🎯" size={11}/>{checkout}</span>
-          </div>
-        )}
-        {/* Bascule de pavé — TOUJOURS visible (hors du bloc checkout), tout à droite */}
-        <button onPointerDown={e=>{ e.preventDefault(); basculerPave(); }}
-          aria-label="Changer le mode de saisie"
-          title={`Mode de saisie de ${actif.nom} — chaque joueur garde le sien`}
-          style={{ marginLeft: checkout ? 6 : "auto", flexShrink:0, width:32, height:28, borderRadius:8,
-            border:`1px solid ${modeFlech ? "#a78bfa77" : "#2a2a2a"}`,
-            background: modeFlech ? "linear-gradient(135deg,#241a3a,#15101f)" : "linear-gradient(135deg,#1f1f25,#0f0f15)",
-            color: modeFlech ? "#c4b5fd" : "#94a3b8", fontSize:14, cursor:"pointer",
-            display:"flex", alignItems:"center", justifyContent:"center",
-            boxShadow:"inset 0 1px 0 #ffffff12, 0 2px 5px #00000055" }}>
-          {modeFlech ? "⌨" : <EmoIcon e="🎯" size={14}/>}
-        </button>
-
-        {/* Bulle d'aide — une seule fois dans la vie du joueur */}
-        {aidePave && (
-          <div style={{ position:"absolute", top:"calc(100% + 10px)", right:8, zIndex:9990, width:246,
-            background:"linear-gradient(180deg,#1a1426,#100b18)", border:"1px solid #a78bfa66",
-            borderRadius:14, padding:"12px 13px", boxShadow:"0 16px 40px #000d, 0 0 22px #a78bfa22" }}>
-            {/* petite flèche qui pointe vers le bouton, juste au-dessus */}
-            <div style={{ position:"absolute", top:-7, right:12, width:12, height:12, transform:"rotate(45deg)",
-              background:"#1a1426", borderLeft:"1px solid #a78bfa66", borderTop:"1px solid #a78bfa66" }}/>
-            <div style={{ fontSize:12.5, fontWeight:900, color:"#c4b5fd", marginBottom:5, display:"flex", alignItems:"center", gap:5 }}>
-              <span style={{ fontSize:14 }}>☝️</span> Ce bouton change ton pavé
-            </div>
-            <div style={{ fontSize:11.5, color:"#cbd5e1", lineHeight:1.5, marginBottom:10 }}>
-              Saisis ton <strong style={{color:"#fff"}}>score total</strong> au clavier, ou <strong style={{color:"#fff"}}>fléchette par fléchette</strong>.
-              Chaque joueur garde son propre pavé : il change tout seul quand la main passe.
-            </div>
-            <button onPointerDown={e=>{ e.preventDefault(); fermerAidePave(); }}
-              style={{ width:"100%", minHeight:38, borderRadius:10, border:"none",
-                background:"linear-gradient(135deg,#a78bfa,#7c3aed)", color:"#fff",
-                fontWeight:900, fontSize:12.5, cursor:"pointer", touchAction:"manipulation" }}>
-              Compris
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* RACCOURCIS RAPIDES — les scores que CE joueur marque le plus      */}
-      {/* (raccourcisScores.js), les 8 sur UNE rangée                       */}
-      {/* sans défilement, 44 px de haut (taille conseillée pour un pouce)  */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {!modeFlech && (<>
-      <div style={{ display:"flex", gap:4, padding:"6px 8px", background:"#0a0a0a", flexShrink:0, borderBottom:"1px solid #1a1a1a" }}>
-        {(raccourcis[actifIdx] || RACCOURCIS_DEFAUT).map(qs => (
-          <button key={qs}
-            onPointerDown={e=>{ e.preventDefault(); if(botJoue) return; envoyer(qs); }}
-            style={{
-              flex:"1 1 0", minWidth:0, height:"min(44px, 7.2vh)", padding:0,
-              borderRadius:10, border:"1px solid #2a2a2a",
-              background:"linear-gradient(135deg,#1a1a1a,#0f0f0f)",
-              color:"#fbbf24", fontWeight:900, fontSize:"clamp(14px, 4.3vw, 18px)", fontVariantNumeric:"tabular-nums", cursor:"pointer",
-              touchAction:"manipulation", WebkitTapHighlightColor:"transparent",
-              boxShadow:"inset 0 1px 0 #ffffff10, 0 2px 4px #00000044",
-            }}>
-            {qs}
-          </button>
-        ))}
-      </div>
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* INPUT + VALIDATE BUTTON                                          */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <div style={{ padding:"8px 12px", background:"#0a0a0a", flexShrink:0, borderBottom:"1px solid #1a1a1a" }}>
-        <div style={{ display:"flex", gap:8, alignItems:"center" }}>
-          <div style={{
-            flex:1, background:"linear-gradient(135deg,#0f0f0f,#1a1a1a)",
-            border:`1px solid ${input?"#f97316aa":"#2a2a2a"}`,
-            borderRadius:12, padding:"10px 16px",
-            display:"flex", alignItems:"center", gap:8,
-            boxShadow: input ? "inset 0 0 20px #f9731622, 0 0 0 1px #f9731644" : "inset 0 1px 3px #00000088",
-            transition:"all .2s",
-          }}>
-            <span style={{ fontSize:14, color: botJoue ? "#a78bfa" : input ? "#f97316" : "#475569" }}>{botJoue ? "🤖" : "⌨️"}</span>
-            <span style={{ fontSize: botJoue ? 16 : 22, fontWeight:900, color: botJoue ? "#a78bfa" : input ? "#fff" : "#475569", flex:1, fontVariantNumeric:"tabular-nums", letterSpacing:1 }}>
-              {botJoue ? `${botPseudo} joue…` : (input || "Tape un score…")}
-            </span>
-          </div>
-          <button
-            onPointerDown={e=>{ e.preventDefault(); if(botJoue) return; input ? envoyer() : envoyer(0); }}
-            style={{
-              minWidth: input ? 96 : 92,
-              background: input
-                ? "linear-gradient(135deg,#22c55e,#16a34a)"
-                : "linear-gradient(135deg,#9a3412,#ea580c)",
-              border:"none", borderRadius:12, padding:"11px 16px",
-              fontWeight:900, fontSize: input ? 14 : 11.5,
-              color:"#fff", cursor:"pointer",
-              touchAction:"manipulation", letterSpacing:.5, whiteSpace:"nowrap",
-              boxShadow: input
-                ? "0 0 20px #22c55e88, 0 4px 12px #00000066, inset 0 1px 0 #ffffff33"
-                : "0 0 16px #f9731566, 0 4px 12px #00000066, inset 0 1px 0 #ffffff33",
-            }}>
-            {input ? <EmoText s="✓ VALIDER" size={16} gap={6} strokeWidth={3}/> : "NO SCORE"}
-          </button>
-        </div>
-      </div>
-      </>)}
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* CLAVIER PREMIUM                                                  */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <div style={{ padding:"8px 10px 10px", background:"#0a0a0a", flex:1, display:"flex", flexDirection:"column", gap:6, minHeight:0 }}>
-        {modeFlech ? (<>
-          {/* ── Aperçu de la volée en cours ── */}
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"linear-gradient(135deg,#12121a,#0b0b11)", border:"1px solid #24243040", borderRadius:12, padding:"6px 10px", flexShrink:0 }}>
-            <div style={{ display:"flex", gap:6, flex:1 }}>
-              {[0,1,2].map(i => {
-                const f = volee[i];
-                return (
-                  <div key={i} style={{ flex:1, textAlign:"center", padding:"4px 2px", borderRadius:8,
-                    background: f ? "linear-gradient(135deg,#2a1a00,#1a1200)" : "#0f0f15",
-                    border:`1px solid ${f ? "#fbbf2466" : "#22222c"}` }}>
-                    <div style={{ fontSize:14, fontWeight:900, color: f ? "#fbbf24" : "#3a3a46", lineHeight:1.15 }}>{f ? f.label : "—"}</div>
-                    <div style={{ fontSize:9, color: f ? "#94a3b8" : "#2f2f3a", lineHeight:1.2 }}>{f ? f.points : ""}</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div style={{ textAlign:"right", flexShrink:0, minWidth:62 }}>
-              {bustDouble ? (
-                <div style={{ fontSize:10.5, fontWeight:900, color:"#ef4444", lineHeight:1.3 }}>BUST<br/>finis sur<br/>un double</div>
-              ) : rienAAnnuler ? (
-                <div style={{ fontSize:11, fontWeight:800, color:"#ef4444", lineHeight:1.3 }}>Rien<br/>à annuler</div>
-              ) : (<>
-                <div style={{ fontSize:9, color:"#64748b", fontWeight:700, letterSpacing:.6 }}>TOTAL</div>
-                <div style={{ fontSize:17, fontWeight:900, color:"#22c55e", lineHeight:1 }}>{cumulVolee}</div>
-                <div style={{ fontSize:9, color:"#64748b" }}>reste {resteVirtuel}</div>
-              </>)}
-            </div>
-          </div>
-
-          {/* ── Pavé 5×5 : 1-20 sur 4 lignes, puis 25 · MISS · DOUBLE · TRIPLE · RETOUR ──
-              25 cases exactement, toutes CARRÉES. La grille est plafonnée en largeur
-              pour que ses 5 lignes tiennent toujours dans la hauteur d'un téléphone. */}
-          <div style={{ flex:1, minHeight:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(5, 1fr)", gap:6, width:"100%", maxWidth:340 }}>
-              {[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(n => (
-                <button key={n}
-                  onPointerDown={e=>{ e.preventDefault(); poserFlechette(n); }}
-                  style={{ aspectRatio:"1 / 1", width:"100%", borderRadius:12,
-                    border:"1px solid #2a2a2a",
-                    background:"linear-gradient(135deg,#1f1f25,#0f0f15)", color:"#f1f5f9",
-                    fontSize:26, fontWeight:800, cursor:"pointer", padding:0,
-                    display:"flex", alignItems:"center", justifyContent:"center",
-                    WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-                    boxShadow:"inset 0 1px 0 #ffffff10, 0 1px 3px #00000055", fontVariantNumeric:"tabular-nums" }}>
-                  {n}
-                </button>
-              ))}
-              {/* 25 (bull) — interdit si TRIPLE est armé */}
-              {(() => {
-                const interdit = !combinaisonAutorisee(25, mult);
-                return (
-                  <button disabled={interdit}
-                    onPointerDown={e=>{ e.preventDefault(); poserFlechette(25); }}
-                    style={{ aspectRatio:"1 / 1", width:"100%", borderRadius:12,
-                      border:"1px solid #22c55e66", background:"linear-gradient(135deg,#0d2417,#0a1a10)",
-                      color: interdit ? "#3a3a46" : "#4ade80", opacity: interdit ? .35 : 1,
-                      fontSize:26, fontWeight:800, cursor: interdit ? "not-allowed" : "pointer", padding:0,
-                      display:"flex", alignItems:"center", justifyContent:"center",
-                      WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-                      boxShadow:"inset 0 1px 0 #ffffff10, 0 1px 3px #00000055", fontVariantNumeric:"tabular-nums" }}>
-                    25
-                  </button>
-                );
-              })()}
-              {/* MISS — rouge */}
-              <button onPointerDown={e=>{ e.preventDefault(); poserFlechette(0); }}
-                style={{ aspectRatio:"1 / 1", width:"100%", borderRadius:12,
-                  border:"1px solid #ef444477", background:"linear-gradient(135deg,#2a0a0a,#1a0608)",
-                  color:"#ef4444", fontSize:13, fontWeight:900, cursor:"pointer", padding:0,
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  touchAction:"manipulation", boxShadow:"inset 0 1px 0 #ffffff10, 0 0 10px #ef444422" }}>MISS</button>
-              {/* DOUBLE / TRIPLE — verts, ORANGE quand armés */}
-              {[[2,"DOUBLE"],[3,"TRIPLE"]].map(([m,lab]) => {
-                const arme = mult === m;
-                const col  = arme ? "#f97316" : "#22c55e";
-                return (
-                  <button key={m} onPointerDown={e=>{ e.preventDefault(); setMult(arme ? 1 : m); }}
-                    style={{ aspectRatio:"1 / 1", width:"100%", borderRadius:12,
-                      border:`1px solid ${arme ? col : "#22c55e55"}`,
-                      background: arme ? `linear-gradient(135deg,${col}44,${col}14)` : "linear-gradient(135deg,#0d2417,#0a1a10)",
-                      color: col, fontSize:12, fontWeight:900, cursor:"pointer", padding:0,
-                      display:"flex", alignItems:"center", justifyContent:"center",
-                      touchAction:"manipulation",
-                      boxShadow: arme ? `0 0 14px ${col}66, inset 0 1px 0 #ffffff26` : "inset 0 1px 0 #ffffff10" }}>
-                    {lab}
-                  </button>
-                );
-              })}
-              {/* RETOUR */}
-              <button onPointerDown={e=>{ e.preventDefault(); retourFlechette(); }}
-                style={{ aspectRatio:"1 / 1", width:"100%", borderRadius:12,
-                  border:"1px solid #7f1d1d55", background:"linear-gradient(135deg,#241018,#160a0e)",
-                  color:"#fca5a5", fontSize:22, fontWeight:900, cursor:"pointer", padding:0,
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  touchAction:"manipulation" }}>⬅</button>
-            </div>
-          </div>
-        </>) : (
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:6, flex:1 }}>
-          {["1","2","3","4","5","6","7","8","9"].map(n=>(
-            <button key={n}
-              onPointerDown={e=>{ e.preventDefault(); appuyer(n); }}
-              style={{
-                borderRadius:14, border:"1px solid #2a2a2a",
-                background:"linear-gradient(135deg,#1f1f25,#0f0f15)",
-                color:"#f1f5f9", fontSize:30, fontWeight:800, cursor:"pointer",
-                WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-                boxShadow:"inset 0 1px 0 #ffffff14, inset 0 -2px 0 #00000044, 0 2px 6px #00000066",
-                fontVariantNumeric:"tabular-nums",
-              }}>
-              {n}
-            </button>
-          ))}
-          {/* DEL */}
-          <button
-            onPointerDown={e=>{ e.preventDefault(); if(botJoue) return; historique.length>0 && !input ? annulerDernierCoup() : appuyer("del"); }}
-            style={{
-              borderRadius:14, border:"1px solid #7f1d1d44",
-              background:"linear-gradient(135deg,#2a0a0a,#1a0608)",
-              color:"#ef4444", fontSize:24, fontWeight:800, cursor:"pointer",
-              WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-              boxShadow:"inset 0 1px 0 #ffffff10, inset 0 -2px 0 #00000044, 0 0 14px #ef444422",
-              display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:0,
-            }}>
-            <span style={{ lineHeight:1 }}>⬅</span>
-            <span style={{ fontSize:9, fontWeight:900, letterSpacing:1, marginTop:2 }}>RETOUR</span>
-          </button>
-          {/* 0 */}
-          <button
-            onPointerDown={e=>{ e.preventDefault(); appuyer("0"); }}
-            style={{
-              borderRadius:14, border:"1px solid #2a2a2a",
-              background:"linear-gradient(135deg,#1f1f25,#0f0f15)",
-              color:"#f1f5f9", fontSize:30, fontWeight:800, cursor:"pointer",
-              WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-              boxShadow:"inset 0 1px 0 #ffffff14, inset 0 -2px 0 #00000044, 0 2px 6px #00000066",
-            }}>
-            0
-          </button>
-          {/* VALIDATE (gros bouton glow) */}
-          <button
-            onPointerDown={e=>{ e.preventDefault(); if(botJoue) return; input ? envoyer() : envoyer(0); }}
-            style={{
-              borderRadius:14, border:"none",
-              background: input
-                ? "linear-gradient(135deg,#22c55e,#16a34a)"
-                : "linear-gradient(135deg,#9a3412,#ea580c)",
-              color:"#fff",
-              fontSize: input ? 32 : 13,
-              fontWeight: 900,
-              lineHeight: 1,
-              cursor:"pointer", WebkitTapHighlightColor:"transparent", touchAction:"manipulation",
-              letterSpacing: input ? 0 : .5, padding:"0 4px",
-              boxShadow: input
-                ? "0 0 24px #22c55eaa, inset 0 1px 0 #ffffff33, inset 0 -2px 0 #00000044"
-                : "0 0 20px #f9731566, inset 0 1px 0 #ffffff33, inset 0 -2px 0 #00000044",
-              display:"flex", alignItems:"center", justifyContent:"center",
-              flexDirection: input ? "row" : "column",
-              gap:2,
-            }}>
-            {input ? <EmoIcon e="✓" size={20} strokeWidth={3}/> : <><span style={{fontSize:18}}>0</span><span style={{fontSize:9,fontWeight:900,letterSpacing:1}}>NO SCORE</span></>}
-          </button>
-        </div>
-        )}
-      </div>
-
-      {/* ── Confirmation : changer de pavé alors qu'une volée est commencée ── */}
-      {confirmBascule && (
-        <div style={{ position:"fixed", inset:0, background:"#000c", zIndex:9998, display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-          <div style={{ width:"100%", maxWidth:340, background:"linear-gradient(180deg,#14141c,#0b0b11)", border:"1px solid #2a2a3e", borderRadius:18, padding:"18px 16px", boxShadow:"0 20px 60px #000c" }}>
-            <div style={{ fontWeight:900, fontSize:15, color:"#fbbf24", marginBottom:8 }}>Une volée est en cours</div>
-            <div style={{ fontSize:13, color:"#cbd5e1", lineHeight:1.5, marginBottom:16 }}>
-              Changer de mode annulera uniquement les fléchettes actuellement saisies ({volee.map(f=>f.label).join(" · ")}).<br/>
-              Les volées déjà validées ne bougent pas.
-            </div>
-            <div style={{ display:"flex", gap:8 }}>
-              <button onPointerDown={e=>{ e.preventDefault(); setConfirmBascule(false); }}
-                style={{ flex:1, minHeight:44, borderRadius:11, border:"1px solid #2a2a3e", background:"#15151d", color:"#94a3b8", fontWeight:800, fontSize:13, cursor:"pointer" }}>Annuler</button>
-              <button onPointerDown={e=>{ e.preventDefault(); appliquerBascule(); }}
-                style={{ flex:1, minHeight:44, borderRadius:11, border:"none", background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", fontWeight:900, fontSize:13, cursor:"pointer" }}>Changer de mode</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* DRAWER VOLÉES                                                    */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {showHistorique && (
-        <div onClick={()=>setShowHistorique(false)} style={{ position:"fixed", inset:0, background:"#000c", zIndex:9997, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
-          <div onClick={e=>e.stopPropagation()} style={{ width:"100%", maxWidth:520, background:"linear-gradient(180deg,#0f0f15,#0a0a0a)", borderRadius:"20px 20px 0 0", padding:"0 0 24px", maxHeight:"75vh", overflowY:"auto", boxShadow:"0 -12px 50px #000c", border:"1px solid #2a2a3e", borderBottom:"none" }}>
-            <div style={{ position:"sticky", top:0, background:"#0a0a0a", padding:"12px 18px 10px", borderBottom:"1px solid #1a1a1a", zIndex:1 }}>
-              <div style={{ width:40, height:4, borderRadius:2, background:"#2a2a3e", margin:"0 auto 10px" }}/>
-              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                <div style={{ fontWeight:900, fontSize:15, color:"#fbbf24" }}><EmoText s="📊 Historique des volées" size={15}/></div>
-                <button onPointerDown={e=>{ e.preventDefault(); setShowHistorique(false); }} style={{ background:"none", border:"none", color:"#64748b", cursor:"pointer", display:"inline-flex" }}><EmoIcon e="✕" size={20}/></button>
-              </div>
-            </div>
-            <div style={{ padding:"14px 18px" }}>
-              {joueurs.map((j, ji) => (
-                <div key={ji} style={{ marginBottom:16 }}>
-                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
-                    <span style={{ fontWeight:800, fontSize:13, color: ji===actifIdx ? "#fbbf24" : "#94a3b8" }}>{j.nom}</span>
-                    <span style={{ fontSize:11, color:"#475569" }}>{j.tours.length} volée(s) · {j.flechettes} fléchettes</span>
-                  </div>
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
-                    {j.tours.length === 0 ? (
-                      <span style={{ fontSize:12, color:"#475569", fontStyle:"italic" }}>Aucune volée jouée</span>
-                    ) : j.tours.map((v, vi) => (
-                      <span key={vi} style={{
-                        padding:"3px 8px", borderRadius:6, fontSize:12, fontWeight:700,
-                        background: v >= 100 ? "#1a0a00" : v >= 60 ? "#1a1200" : "#0f0f15",
-                        color: v >= 140 ? "#a78bfa" : v >= 100 ? "#f97316" : v >= 60 ? "#fbbf24" : v === 0 ? "#64748b" : "#94a3b8",
-                        border: `1px solid ${v >= 100 ? "#f9731644" : "#2a2a3e"}`,
-                      }}>
-                        {v}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const joues = pendingVolee ? historique.slice(0, -1) : historique;   // la volée en attente n'est pas encore jouée
+  const depart = rienJoue({ joueurs, mancheEnCours, historique });
+  const ordre = ordrePlaces(duel, joueurs.length), place = ordre.indexOf(actifIdx);
+  const surEcran = joueurs.map((j, i) => ({ ...j, photo: photoDe(j.nom, i) }));
+  const texteQuitter = !duel?.id ? "La partie en cours sera perdue."
+    : vraiDuel(duel) ? `Le duel sera annulé${drixData ? " et les DRIX ne bougeront pas" : ""}.`
+    : "Le match ne sera pas enregistré. Tu pourras le reprendre sur ce téléphone pendant 6 heures.";
+  return (<>
+    <Jeu format={format} joueurs={surEcran} ordre={ordre} actifIdx={actifIdx} botJoue={botJoue} moyennes={joueurs.map(moyenneManche)}
+      flechettesManche={actif.flechettes - (mancheStart.flechettes?.[actifIdx] ?? 0)}
+      route={modeFlech && volee.length ? routeEcrite(resteVirtuel, 3 - volee.length, doubleOut) : routeEcrite(actif.score, 3, doubleOut)}
+      entre={entreDeuxManches({ joueurs, mancheStart, mancheEnCours, historique: joues, actifIdx })} message={annulMsg} derniere={derniereDite(joues, joueurs)}
+      changerDepart={depart ? () => setEtape("bulle") : null} annuler={joues.length && !botJoue ? annuler : null}
+      enjeux={drixData ? () => setShowEnjeux(true) : null} volees={() => setShowHistorique(true)} quitter={() => setShowConfirmQuitter(true)}
+      mode={{ nom: modeFlech ? "Par fléchette" : "Total", changer: basculerPave }} aide={aidePave && depart} fermerAide={fermerAidePave}
+      clavier={modeFlech ? { effacer: retourFlechette } : { chiffre: appuyer, effacer: () => appuyer("del"), valider }}>
+      {modeFlech
+        ? <SaisieFlechettes nom={actif.nom} volee={volee} total={cumulVolee} reste={resteVirtuel} mult={mult} fige={saisieFigee} onSecteur={poserFlechette} onMult={(m) => { if (saisieLibre()) setMult(m); }} onEffacer={retourFlechette}/>
+        : <SaisieTotal nom={actif.nom} reste={actif.score} doubleOut={doubleOut} saisie={input} favoris={favorisDe(raccourcis[actifIdx])} fige={saisieFigee}
+            onChiffre={appuyer} onEffacer={() => appuyer("del")} onValider={valider} onDirect={direct} onNulle={() => direct(0)}/>}
+    </Jeu>
+    {liveXpNotif && <XpDirect texte={liveXpNotif.label} xp={liveXpNotif.xp}/>}
+    {botAnnonce && <AnnonceBot annonce={botAnnonce} photo={botAmi?.photo} place={ordre.indexOf(joueurs.findIndex((j) => j.nom === botPseudo))}/>}
+    {pendingVolee && !botJoue && (pendingVolee.type === "finish"
+      ? <Sortie joueur={surEcran[actifIdx]} place={place} val={pendingVolee.val} doubleOut={doubleOut} connu={pendingVolee.nb ? pendingVolee : null}
+          victoire={actif.manchesGagnees + 1 >= format.manches} onValider={confirmerVolee} onCorriger={annulerDernierCoup}/>
+      : <VoleeNulle nom={actif.nom} onChoisir={confirmerVolee} onCorriger={annulerDernierCoup}/>)}
+    {confirmBascule && <ChangerSaisie volee={volee.map((f) => (f.secteur ? f.label : "raté")).join(" · ")} onGarder={() => setConfirmBascule(false)} onChanger={appliquerBascule}/>}
+    {showEnjeux && drixData && <Enjeux joueurs={joueurs} ordre={ordre} drixData={drixData} onFermer={() => setShowEnjeux(false)}/>}
+    {showHistorique && <Volees joueurs={joueurs} ordre={ordre} moyenne={(j) => (j.flechettes ? moyenneCalc(j).replace(".", ",") : "–")} onFermer={() => setShowHistorique(false)}/>}
+    {showConfirmQuitter && <Quitter texte={texteQuitter} onRester={() => setShowConfirmQuitter(false)} onQuitter={quitterPartie}/>}
+  </>);
 };
