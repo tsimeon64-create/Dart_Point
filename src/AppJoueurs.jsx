@@ -6,6 +6,7 @@ import { confirmer } from "./uiConfirm.jsx";
 import { Blason } from "./classement/Blason";
 import { gradeDe } from "./classement/grades.js";
 import { useEtatEcran } from "./profil/memoire.js";
+import { PLANCHER_DRIX, calculerXP, variationsDuel } from "./duel/calculs.js";
 
 // ── Modal de crop circulaire (zoom + drag) — réutilisable ─────────────────────
 export const CropPhotoModal = ({ imageDataUrl, onSave, onClose, label="Cadrer la photo" }) => {
@@ -1468,42 +1469,6 @@ export const getNiveauXP = (xp = 0) => {
   };
 };
 
-// XP gagné par un duel terminé. Retourne [{total,lines}, {total,lines}] = [challenger, défié].
-// joueursData[i] = { nom, manchesGagnees, tours:[volées] } ; moyennes[i] = moyenne pts/volée du match.
-export const calculerXP = (joueursData = [], manchesDetail = [], duel = {}, moyennes = []) => {
-  const ids = [duel.challenger_id, duel.defie_id];
-  return joueursData.slice(0, 2).map((j, i) => {
-    const lines = [];
-    const add = (xp, label) => { if (xp > 0) lines.push({ label, xp }); };
-    const won = ids[i] === duel.gagnant_id;
-    const monManches = j.manchesGagnees || 0;
-    const advManches = joueursData[1 - i]?.manchesGagnees || 0;
-    const tours = j.tours || [];
-    const moyenne = moyennes[i] != null ? Number(moyennes[i]) : (tours.length ? tours.reduce((a, b) => a + b, 0) / tours.length : 0);
-
-    add(25, "Match joué");
-    add(15, "Défi accepté");
-    if (won) add(100, "Match gagné");
-    if (won && monManches >= 3 && advManches === 0) add(100, "Victoire 3-0");
-    add(monManches * 25, `${monManches} manche(s) gagnée(s)`);
-
-    let v180 = 0, v140 = 0, v120 = 0;
-    for (const v of tours) { if (v >= 180) v180++; else if (v >= 140) v140++; else if (v >= 120) v120++; }
-    add(v180 * 180, `${v180} × 180`);
-    add(v140 * 20, `${v140} × 140-179`);
-    add(v120 * 10, `${v120} × 120-139`);
-
-    const finishes = manchesDetail.filter(m => m.winner === j.nom && (m.winner_finish || 0) >= 120).length;
-    add(finishes * 30, `${finishes} finish ≥ 120`);
-
-    if (moyenne >= 90) add(75, "Moyenne ≥ 90");
-    else if (moyenne >= 70) add(40, "Moyenne ≥ 70");
-    else if (moyenne >= 50) add(20, "Moyenne ≥ 50");
-
-    return { total: lines.reduce((s, l) => s + l.xp, 0), lines };
-  });
-};
-
 // Bulle de niveau XP à superposer sur une photo de profil (le conteneur doit être position:relative).
 export const NiveauBulle = ({ xp = 0, size = 22, corner = "bottom-right", style = {} }) => {
   const niveau = getNiveauXP(xp).niveau;
@@ -1560,36 +1525,10 @@ export const appliquerDrixDuel = async (duel, perfBonus = null) => {
     const drixD = jD.drix || 1000;
     const challengerGagne = duel.gagnant_id === duel.challenger_id;
     const manches = Math.max(1, duel.manches || 1);
-    const K = 32 * manches;
-
-    // ── Rivalité hebdo ? ────────────────────────────────────────────────────────
-    // Détection désormais basée sur duel.type === 'rivalite' (champ persistant en base)
-    // au lieu d'un check localStorage. Cela garantit qu'un duel n'est traité comme
-    // rivalité QUE s'il a explicitement été créé via le bouton 'Défier mon rival'.
+    // Rivalité hebdo : vue sur duel.type (champ gardé en base), jamais devinée. Calcul partagé avec la
+    // fin d'un duel sur un seul téléphone (src/duel/finDuel.js).
     const isRivalite = duel.type === "rivalite";
-
-    // ── Probabilités ELO (utilisées seulement si pas rivalité) ─────────────────
-    const EA = 1 / (1 + Math.pow(10, (drixD - drixC) / 400));
-    const EB = 1 - EA;
-
-    // Plancher : un gain / une perte ne descend jamais sous 7 DRIX PAR MANCHE.
-    const plancher  = 7 * manches;
-    const gainBaseC = Math.max(plancher, Math.round(K * EB));
-    const gainBaseD = Math.max(plancher, Math.round(K * EA));
-    const perteC    = Math.max(plancher, Math.round(K * EA));
-    const perteD    = Math.max(plancher, Math.round(K * EB));
-
-    // ── Calcul ELO / Rivalité ────────────────────────────────────────────────────
-    // Rivalité hebdo : vainqueur +50 plat, perdant 0 (pas de perte ELO)
-    // Match normal  : ELO standard
-    let eloC, eloD;
-    if (isRivalite) {
-      eloC = challengerGagne ? 50 : 0;
-      eloD = challengerGagne ? 0  : 50;
-    } else {
-      eloC = challengerGagne ? gainBaseC : -perteC;
-      eloD = challengerGagne ? -perteD   : gainBaseD;
-    }
+    const [eloC, eloD] = variationsDuel({ type: duel.type, manches, drix: [drixC, drixD], gagnantIdx: challengerGagne ? 0 : 1 });
 
     // Bonus de performance : DÉSACTIVÉ — l'appelant (AppJeux) passe désormais perfBonus=null,
     // donc bonus = 0 → DRIX = ELO pur (victoire/défaite). Code conservé pour réactivation éventuelle.
@@ -1599,8 +1538,8 @@ export const appliquerDrixDuel = async (duel, perfBonus = null) => {
     const variationC = eloC + bonusC;
     const variationD = eloD + bonusD;
 
-    const newDrixC = Math.max(100, drixC + variationC);
-    const newDrixD = Math.max(100, drixD + variationD);
+    const newDrixC = Math.max(PLANCHER_DRIX, drixC + variationC);
+    const newDrixD = Math.max(PLANCHER_DRIX, drixD + variationD);
 
     const resultatC = challengerGagne ? "victoire" : "defaite";
     const resultatD = challengerGagne ? "defaite"  : "victoire";

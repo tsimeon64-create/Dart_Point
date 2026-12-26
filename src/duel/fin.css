@@ -1,0 +1,97 @@
+/* ── ÉCRAN DE FIN D'UN MATCH (maquette 05). Préfixe fi-, toujours dans .rf ── */
+.rf.fi { display: grid; gap: 14px; max-width: 480px; padding: 0 16px 28px; font-variant-numeric: tabular-nums; }
+.rf.fi p { margin: 0; }
+.fi-haut, .fi-bas { display: grid; gap: 14px; align-content: start; min-width: 0; }
+
+/* La coupe dans son rayon de lumière. */
+.fi-coupe { position: relative; display: flex; justify-content: center; margin: 0 -16px -8px; padding-top: 8px; overflow: hidden; background: radial-gradient(60% 85% at 50% 0, rgba(245, 187, 67, .3), transparent 72%), radial-gradient(38% 22% at 50% 92%, rgba(245, 187, 67, .2), transparent); }
+.fi-coupe .rf-illu { width: 124px; height: 124px; animation: fi-arrive .45s ease-out both; }
+.fi-confettis { position: absolute; inset: 0; pointer-events: none; }
+.fi-confettis i { position: absolute; top: -14px; width: 11px; height: 6px; border-radius: 1.5px; opacity: 0; animation: fi-tombe 1.8s cubic-bezier(.3, .3, .6, 1) both; }
+@keyframes fi-tombe { 0% { opacity: 1; transform: none; } 55% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--fi-x), 140px) rotate(var(--fi-r)); } }
+@keyframes fi-arrive { from { opacity: 0; transform: translateY(-10px) scale(.92); } }
+
+.rf .fi-titre { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: clamp(1.6rem, 7.6vw, 2.15rem); font-weight: 800; line-height: 1.08; letter-spacing: -.02em; text-align: center; text-wrap: balance; }
+.rf .fi-titre:focus-visible { outline: none; }   /* le lecteur d'écran arrive ici ; ce n'est pas un bouton */
+.fi-titre > span { min-width: 0; overflow-wrap: anywhere; }
+.fi-laurier { flex: none; width: 24px; height: 54px; color: #C99A45; }
+.fi-laurier:last-child { transform: scaleX(-1); }
+
+/* Les deux joueurs, chacun à sa place, et le score au milieu. */
+.fi-duo { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+.fi-joueur { display: grid; justify-items: center; grid-row: 1 / 3; min-width: 0; }
+.fi-joueur.p0 { grid-column: 1; } .fi-joueur.p1 { grid-column: 3; }
+.fi-joueur .du-plaque { position: relative; justify-content: center; min-width: 88px; margin-top: -10px; padding: 4px 8px; font-size: 1rem; }
+.fi .du-rond .rf-avatar { display: block; }
+/* « THO / MAÉ » : deux noms sur une plaque, sur deux lignes si elle est trop étroite. */
+.fi-duo.equipes .du-plaque { padding: 4px 6px; font-size: .9375rem; line-height: 1.15; text-align: center; } .fi-duo.equipes .du-plaque > span { white-space: normal; }
+.rf .fi-insigne { position: absolute; right: -4px; top: -4px; width: 34px; height: 34px; }
+.fi-score { grid-column: 2; align-self: end; font-size: clamp(2.7rem, 14vw, 3.9rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; text-align: center; white-space: nowrap; }
+.fi-nature { grid-column: 2; align-self: start; padding-top: 10px; text-align: center; }
+.fi-nature > span, .fi-sortie > span { display: inline-block; padding: 5px 12px; border: 1px solid var(--du-laiton); border-radius: 99px; background: #111116; font-size: .875rem; font-weight: 600; line-height: 1.25; }
+.fi-nature small { display: block; margin-top: 5px; color: var(--rf-second); font-size: .8125rem; }
+.fi-nature.seule { grid-column: auto; padding: 0; }
+
+/* DRIX : la même hauteur avant et après la confirmation, rien ne saute. */
+.fi-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fi-drix { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 124px; padding: 10px 8px; text-align: center; }
+.fi-drix > strong { font-size: clamp(2.1rem, 11vw, 2.75rem); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
+.fi-drix small { color: var(--rf-second); font-size: .8125rem; }
+.fi-vide { width: 96px; height: .72em; border-radius: 8px; background: rgba(255, 243, 217, .1); }
+.fi-delta { padding: 3px 12px; border: 1px solid #6B6872; border-radius: 99px; background: #17171F; font-size: .9375rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.fi-delta.plus { border-color: #57C04F; background: #12300F; color: #A5F09B; }
+.fi-delta.moins { border-color: #E0695E; background: #3A1512; color: #FFB4AB; }
+.fi-drix.equipe { align-content: stretch; min-height: 150px; }
+.fi-drix ul { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.fi-drix li { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; }
+.fi-drix li > span:first-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 700; }
+.fi-drix li strong { font-size: 1.375rem; font-weight: 800; line-height: 1.1; }
+.fi-note { text-align: center; text-wrap: balance; }
+
+.fi-table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; table-layout: fixed; text-align: center; }
+.fi-table thead th { width: 32%; padding: 9px 8px; background: color-mix(in srgb, var(--du-j) 54%, #0B0B0F); font-size: 1rem; font-weight: 800; }
+.fi-table thead th > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-table tbody :is(td, th) { padding: 8px 4px; border-top: 1px solid var(--du-laiton-doux); line-height: 1.25; }
+.fi-table tbody td { font-size: 1.1875rem; font-weight: 800; }
+.fi-table tbody th { background: rgba(110, 86, 48, .16); font-size: .9375rem; font-weight: 500; }
+
+.fi-rangs { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fi-rangs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; }
+.rf .fi-rang-nom { font-weight: 800; overflow-wrap: anywhere; line-height: 1.2; }
+.fi-rang-score { text-align: center; } .fi-rang-score b { display: block; font-size: 1.5rem; line-height: 1.05; } .fi-rang-score small { color: var(--rf-second); font-size: .8125rem; }
+
+.fi-sortie { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.fi-sortie::before, .fi-sortie::after { content: ""; flex: 0 1 56px; height: 1px; background: linear-gradient(90deg, transparent, var(--du-laiton)); }
+.fi-sortie::after { transform: scaleX(-1); }
+.fi-sortie > span { flex: none; max-width: 100%; padding: 7px clamp(12px, 4.6vw, 20px); font-size: clamp(1rem, 4.4vw, 1.0625rem); font-weight: 700; }
+
+.fi-etat { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.fi-etat > p:first-child { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 1.0625rem; font-weight: 600; }
+.fi-coche { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #1E7F1B; color: #fff; }
+.fi-tourne { animation: fi-tourne 1s linear infinite; }
+@keyframes fi-tourne { to { transform: rotate(1turn); } }
+.rf .fi-attend { display: grid; gap: 10px; padding: 14px; border-color: var(--rf-dore); }
+.fi-attend > p:first-child { display: flex; align-items: center; gap: 10px; font-size: 1.0625rem; }
+.fi-attend svg { flex: none; }
+
+.fi-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fi-actions > .du-action, .fi-actions > .du-contour:only-of-type, .fi-actions > .du-contour:last-child:nth-child(even) { grid-column: 1 / -1; }
+.fi-actions svg { flex: none; }
+.rf .fi-actions > .du-contour { gap: 8px; text-align: left; padding: 8px; font-size: 1rem; }
+.rf .fi-xp { padding: 4px 14px; }
+.fi-xp-joueur { padding: 6px 0 10px; } .fi-xp-joueur + .fi-xp-joueur { border-top: 1px solid var(--rf-bord); padding-top: 12px; }
+.rf .fi-partage { font-size: .9375rem; min-height: 46px; }
+
+@media (max-width: 359px) {
+  .fi-duo { column-gap: 4px; }
+  .fi-duo .du-rond { --du-t: 72px !important; }
+  .fi-joueur .du-plaque { min-width: 72px; padding: 3px 5px; font-size: .875rem; }
+  .fi-nature > span { padding: 5px 8px; font-size: .8125rem; }
+}
+/* Ordinateur, tablette et téléphone couché : le résultat à gauche, les chiffres et les boutons à droite. */
+@media (min-width: 760px) {
+  .rf.fi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; max-width: 980px; padding-top: 8px; }
+  .fi-bas { padding-top: 14px; }
+  .fi-coupe .rf-illu { width: 150px; height: 150px; }
+}
+@media (min-width: 760px) and (max-height: 480px) { .fi-coupe .rf-illu { width: 92px; height: 92px; } .fi-haut, .fi-bas { gap: 10px; } }

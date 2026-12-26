@@ -7,11 +7,11 @@
 import { sb } from "../base.js";
 
 const PLANCHER = 100;
-const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+export const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // Une demande restée sans réponse ne doit pas bloquer la fin de partie pour toujours.
-const borner = (demande, ms) => { let t; return Promise.race([demande, new Promise((_, non) => { t = setTimeout(() => non(new Error("sans réponse")), ms); })]).finally(() => clearTimeout(t)); };
+export const borner = (demande, ms) => { let t; return Promise.race([demande, new Promise((_, non) => { t = setTimeout(() => non(new Error("sans réponse")), ms); })]).finally(() => clearTimeout(t)); };
 // crypto.randomUUID n'existe pas sur une adresse sans https (essais sur le téléphone, en wifi).
-const identifiant = () => {
+export const identifiant = () => {
   const o = crypto.getRandomValues(new Uint8Array(16)); o[6] = (o[6] & 15) | 64; o[8] = (o[8] & 63) | 128;
   const h = [...o].map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;

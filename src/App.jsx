@@ -64,6 +64,8 @@ import { lireVoleesDe } from "./direct/lectures.js";
 import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
 import "./profil/profil.css";
 import { MatchDuel } from "./duel/MatchDuel";
+import { partieFinie } from "./duel/partieFinie.js";
+import { surveillerFins } from "./duel/reprise.js";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
 const isFinishableScore = (s) => s >= 2 && s <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(s);
@@ -3156,8 +3158,6 @@ const ReplayConfigModal = ({ title, players, form, setForm, onLancer, onClose, l
 // DRIX applied to all 4 players via onResultat intercept.
 const ScoreurDoublette = ({ joueur, setPage }) => {
   const [gameKey, setGameKey] = useState(0);
-  const [replayOpen, setReplayOpen] = useState(false);
-  const [replayForm, setReplayForm] = useState({ mode:"501", manches:1 });
 
   // Lue une seule fois : effacée à la fin du match, elle manquait ensuite à « Rejouer le match ».
   const [config] = useState(() => {
@@ -3167,6 +3167,7 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   // Les scores enregistrés, partie par partie : { 0: { id: drix }, 1: … }. La partie en cours garde les
   // scores d'AVANT elle, sinon le gain affiché sur l'écran de fin changerait sous les yeux du joueur.
   const [apres, setApres] = useState({});
+  const [suivis, setSuivis] = useState({});   // où en est l'enregistrement de chaque partie, pour l'écran de fin
 
   if (!config) return <div style={{ textAlign:"center",padding:60,color:C.muted }}>Configuration introuvable.</div>;
 
@@ -3196,18 +3197,24 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   // première du scoreur : on lit le vainqueur dans les manches, jamais dans le nom des équipes.
   const handleResultat = async ({ scoreC, scoreD }) => {
     try { localStorage.removeItem("dp_doublette"); } catch { /* stockage indisponible */ }
+    const partie = gameKey, suivre = (s) => setSuivis((v) => ({ ...v, [partie]: s }));
     const enregistrer = creerEnregistrement({ ...config, mode: config.mode || "501", manches: config.manches || 1, gagneA: scoreC > scoreD, auteur: joueur }, {
       auScore: (id, drix) => setApres((v) => ({ ...v, [gameKey]: { ...v[gameKey], [id]: drix } })),
     });
-    await aLaSuite(async () => { for (;;) {
-      try { await enregistrer(); return; }
+    // Rappelé après un « Abandonner », il reprend où il s'était arrêté : rien ne compte deux fois.
+    const lancer = () => { suivre({ etat: "envoi" }); return aLaSuite(async () => { for (;;) {
+      try { suivre({ etat: "ok", lignes: await enregistrer() }); return; }
       catch (e) {
         console.error("DRIX doublette:", e);
         // Fermer la fenêtre sans répondre (null) relance l'enregistrement : seul « Abandonner » abandonne.
-        if (await confirmer("Cette doublette n'est pas encore entièrement enregistrée.\nVérifie ta connexion, puis réessaie.", { ok: "Réessayer", annuler: "Abandonner" }) === false) return;
+        if (await confirmer("Cette doublette n'est pas encore entièrement enregistrée.\nVérifie ta connexion, puis réessaie.", { ok: "Réessayer", annuler: "Abandonner" }) === false) { suivre({ etat: "echec", fragile: true, onReessayer: lancer }); return; }
       }
-    } });
+    } }); };
+    await lancer();
   };
+  // Les DRIX réellement écrits, joueur par joueur. Tant qu'ils ne le sont pas : null, jamais une estimation.
+  const suivi = suivis[gameKey] || { etat: "envoi" }, ligneDe = (id) => suivi.lignes?.find((l) => l.joueur_id === id);
+  const equipes = [config.teamA, config.teamB].map((e) => e.map((p) => { const l = ligneDe(p.id); return { nom: p.pseudo || "?", drix: l ? { avant: l.drix_avant, apres: l.drix_apres, variation: l.variation } : null }; }));
 
   const handleRejouer = () => {
     const aJour = (equipe) => equipe.map((p) => ({ ...p, drix: drixAvant(p, gameKey + 1) }));
@@ -3215,16 +3222,12 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
     setGameKey(k => k + 1);
   };
 
-  const teamPlayersDisplay = [
-    `${config.teamA[0]?.pseudo||"?"} & ${config.teamA[1]?.pseudo||"?"}`,
-    `${config.teamB[0]?.pseudo||"?"} & ${config.teamB[1]?.pseudo||"?"}`,
-  ];
-
   return (
     <Scoreur
       key={gameKey}
       duel={fakeDuel}
       drixData={drixData}
+      suivi={{ ...suivi, equipes }}
       onResultat={handleResultat}
       onRejouer={handleRejouer}
       onDuelTermine={() => { try { localStorage.removeItem("dp_doublette"); } catch {} }}
@@ -9773,6 +9776,8 @@ export default function App() {
   }, []);
   // Expose globalement pour les modules importés
   useEffect(() => { window.dpToast = showToast; return () => { delete window.dpToast; }; }, [showToast]);
+  // Un match fini sans réseau : son résultat repart tout seul (src/duel/reprise.js).
+  useEffect(() => surveillerFins((texte) => showToast(texte, "success", 5000)), [showToast]);
   const [installPrompt,setInstallPrompt]=useState(null);
   const [isInstalled,setIsInstalled]=useState(false);
   const [showEmailRequired,setShowEmailRequired]=useState(false);
@@ -10169,7 +10174,7 @@ export default function App() {
     ouvrirPage(h);
   };
   const navSafe = (targetPage) => {
-    if (isGamePage(pageRef.current)) { setPendingNav(targetPage); }
+    if (isGamePage(pageRef.current) && !partieFinie()) { setPendingNav(targetPage); }
     else { nav(targetPage, true); }
   };
 
@@ -10243,8 +10248,8 @@ export default function App() {
       // Fenêtre ouverte (défi, QR code) : « Retour » la ferme, sans quitter l'écran.
       if (fermerFenetre()) { window.history.pushState({ dp: true }, ""); return; }
 
-      if (isGamePage(p)) {
-        setPendingNav(RETOUR);   // page de jeu : on demande d'abord
+      if (isGamePage(p) && !partieFinie()) {
+        setPendingNav(RETOUR);   // partie en cours : on demande d'abord
       } else if (h.length > 1) {
         // Navigation normale → retour dans l'historique interne
         // (sans rouvrir un jeu déjà quitté)
@@ -10278,7 +10283,7 @@ export default function App() {
   // gardent l'en-tête complet, avec leur flèche de retour dans la page.
   const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
   const direct = idDirect(page);   // match regardé : plein cadre, sans en-tête ni barre du bas
-  const sansPied = ecranRefonte || estPageProfil(page) || estComptoir(page) || page === "drix" || !!direct;
+  const sansPied = ecranRefonte || estPageProfil(page) || estComptoir(page) || page === "drix" || page.startsWith("scoreur-duel-") || page === "scoreur-doublette" || !!direct;
   useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
   const profil = { bars, associations, setPage:nav, ouvrirBar:(s)=>{ setBarSlug(s); nav("bar"); }, ouvrirAsso:(s)=>{ setAssoSlug(s); nav("asso"); } };
@@ -10562,7 +10567,7 @@ export default function App() {
                 animation: "toastIn .3s cubic-bezier(.4,1.4,.6,1) both",
               }}>
                 <span style={{ display:"flex", color: c.border }}><EmoIcon e={c.icon} size={15} color={c.border}/></span>
-                <span style={{ flex: 1 }}>{t.message}</span>
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{t.message}</span>
               </div>
             );
           })}

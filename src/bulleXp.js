@@ -38,7 +38,8 @@ export const nouvelEtatBulle = () => ({ reserve: false, paye: false, fini: false
 // false sinon, null si on n'a pas pu vérifier (on réessaiera).
 //   duelId / matchId : le match en cours, à exclure (l'un ou l'autre selon le type de match).
 //   ⚠️ duels.date est en millisecondes ; tournois_potes_matchs.date_fin est une date ISO.
-export const bonusDejaVerseCeJour = async ({ fetchFn = globalThis.fetch, sbUrl, sbKey, compteId, adversaireId, duelId = null, matchId = null, debutJour }) => {
+//   finJour : la fin de ce jour-là, pour un résultat envoyé seulement le lendemain (finDuel.js).
+export const bonusDejaVerseCeJour = async ({ fetchFn = globalThis.fetch, sbUrl, sbKey, compteId, adversaireId, duelId = null, matchId = null, debutJour, finJour = null }) => {
   if (!adversaireId) return false;
   const lire = async (chemin) => {
     const r = await fetchFn(`${sbUrl}/rest/v1/${chemin}`, { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` } });
@@ -49,12 +50,12 @@ export const bonusDejaVerseCeJour = async ({ fetchFn = globalThis.fetch, sbUrl, 
   };
   try {
     // 1) Les duels du jour qui lui ont payé ce bonus contre cet adversaire
-    const duels = await lire(`duels?bulle_xp_joueur=eq.${compteId}&date=gte.${debutJour}`
+    const duels = await lire(`duels?bulle_xp_joueur=eq.${compteId}&date=gte.${debutJour}${finJour ? `&date=lt.${finJour}` : ""}`
       + `&or=(challenger_id.eq.${adversaireId},defie_id.eq.${adversaireId})${duelId ? `&id=neq.${duelId}` : ""}&select=id&limit=1`);
     if (duels.length) return true;
     // 2) Les matchs de tournoi du jour qui lui ont payé ce bonus. L'adversaire y est une
     //    INSCRIPTION (joueur1_id / joueur2_id) : on remonte à son compte.
-    const matchs = await lire(`tournois_potes_matchs?bulle_xp_joueur=eq.${compteId}&date_fin=gte.${new Date(debutJour).toISOString()}`
+    const matchs = await lire(`tournois_potes_matchs?bulle_xp_joueur=eq.${compteId}&date_fin=gte.${new Date(debutJour).toISOString()}${finJour ? `&date_fin=lt.${new Date(finJour).toISOString()}` : ""}`
       + `${matchId ? `&id=neq.${matchId}` : ""}&select=joueur1_id,joueur2_id`);
     const inscrits = [...new Set(matchs.flatMap((m) => [m.joueur1_id, m.joueur2_id]).filter(Boolean))];
     if (!inscrits.length) return false;
