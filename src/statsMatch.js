@@ -7,15 +7,16 @@
 //   • premierALaBulle       = index du joueur qui a commencé la 1re manche (elles alternent)
 // Fichier PUR (aucun import React) → testable à part : node tests/stats-match.test.mjs
 
-// Les tranches de score d'une volée, comme sur les appli de fléchettes : 60+ veut dire « entre
-// 60 et 79 », pas « 60 ou plus ». 180 a sa propre ligne.
+// Les tranches de score d'une volée. Elles s'excluent : une volée n'est comptée qu'une fois, et le
+// libellé le dit (« 60 à 79 »). ⚠️ Les clés, elles, sont écrites dans les cartes déjà publiées : ne pas
+// les renommer.
 export const BANDES = [
-  { cle: "p60",  label: "60+",  min: 60,  max: 79 },
-  { cle: "p80",  label: "80+",  min: 80,  max: 99 },
-  { cle: "p100", label: "100+", min: 100, max: 119 },
-  { cle: "p120", label: "120+", min: 120, max: 139 },
-  { cle: "p140", label: "140+", min: 140, max: 169 },
-  { cle: "p170", label: "170+", min: 170, max: 179 },
+  { cle: "p60",  label: "60 à 79", min: 60,  max: 79 },
+  { cle: "p80",  label: "80 à 99", min: 80,  max: 99 },
+  { cle: "p100", label: "100 à 119", min: 100, max: 119 },
+  { cle: "p120", label: "120 à 139", min: 120, max: 139 },
+  { cle: "p140", label: "140 à 169", min: 140, max: 169 },
+  { cle: "p170", label: "170 à 179", min: 170, max: 179 },
   { cle: "p180", label: "180",  min: 180, max: 180 },
 ];
 
@@ -26,6 +27,10 @@ const nb = (v) => (Number.isFinite(+v) ? +v : 0);
 const compteMoins30 = (volees) => volees.filter((v) => v < 30).length;
 const compte26 = (volees) => volees.filter((v) => v === 26).length;
 const arrondi2 = (v) => Math.round(v * 100) / 100;
+
+// Combien de passages au pas de tir pour ces fléchettes. winner_volees vaut round(fléchettes / 3) : une
+// sortie dès la 1re fléchette de la 6e volée (16 fléchettes) n'en comptait que 5.
+const voleesPour = (flechettes, comptees) => (flechettes > 0 ? Math.ceil(flechettes / 3) : comptees);
 
 // Les volées d'une manche appartenant à un joueur : le détail de manche ne garde que des
 // compteurs, on redécoupe donc `tours` manche par manche avec le nombre de volées de chacune.
@@ -129,7 +134,7 @@ export const calculerStatsMatch = ({ joueurs = [], manches = [], premierALaBulle
       manchesGagnees: gagnees,
       moyenne: flechettes > 0 ? arrondi2((points / flechettes) * 3) : 0,
       first9: first9DepuisManches(manches, nom) ?? calculFirst9(manches, nom, desManches),
-      volees: tours.length,
+      volees: tours.length + nb(j?.busts),   // une volée bust n'est pas dans `tours`, mais elle a été jouée
       flechettes,
       points,
       meilleureVolee: tours.length ? Math.max(...tours) : 0,
@@ -182,7 +187,7 @@ export const statsDepuisManches = (manches, noms = []) => {
         if (m.starter === nom) { commencees++; if (gagnant) commenceesGagnees++; }
         else { recues++; if (gagnant) recuesGagnees++; }
       }
-      flech += fl; poids += poidsManche; volees += p("volees");
+      flech += fl; poids += poidsManche; volees += voleesPour(fl, p("volees"));
       points += (nb(p("moy")) * poidsManche) / 3;   // moy = 3 × points / fléchettes
       meilleureVolee = Math.max(meilleureVolee, p("max"));
       nb26 += p("26");
@@ -280,7 +285,7 @@ export const statsParMancheDepuisDetail = (manches, noms = []) =>
         nom,
         moyenne: p("moy") ? arrondi2(p("moy")) : 0,
         first9: f9f > 0 ? arrondi2((p("f9_pts") / f9f) * 3) : null,
-        volees: p("volees"),
+        volees: voleesPour(p("flech"), p("volees")),
         flechettes: p("flech"),
         meilleureVolee: p("max"),
         moins30: brut("moins30") !== undefined ? p("moins30") : null,

@@ -1,6 +1,7 @@
 // ── LECTURES DES PROFILS ───────────────────────────────────────────────────────
 // Une seule façon de lire un joueur, pour « Mon profil », la fiche d'un autre et la page Stats.
 // Ce fichier ne fait QUE lire, sauf crediterBadges (déjà fait par l'ancien profil).
+import { sb } from "../base.js";
 import { lireCartes, oublierClassement, oublierPlaces } from "../classement/lectures.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -155,14 +156,20 @@ export const crediterBadges = (id, acquis) => {
   file = suite.catch(() => null);
   return suite;
 };
+// L'XP n'est changé que s'il vaut encore ce qu'on vient de lire : la fin d'un match écrit la même
+// case au même moment (duel/finDuel.js), et l'un effaçait l'autre. Sinon on relit et on recommence.
+const vaut = (colonne, v) => `${colonne}=${v == null ? "is.null" : `eq.${v}`}`;
 const crediter = async (id, acquis) => {
-  const frais = await dbJ.getJoueur(id);
-  if (!frais) return null;
-  const credites = frais.xp_badges_credited || 0;
-  if (acquis.length <= credites) return frais;
-  const credit = { xp: (frais.xp || 0) + (acquis.length - credites) * 100, xp_badges_credited: acquis.length };
-  await dbJ.updateJoueur(id, credit);
-  return { ...frais, ...credit };
+  for (let essai = 0; essai < 4; essai++) {
+    const frais = await dbJ.getJoueur(id);
+    if (!frais) return null;
+    const credites = frais.xp_badges_credited || 0;
+    if (acquis.length <= credites) return frais;
+    const credit = { xp: (frais.xp || 0) + (acquis.length - credites) * 100, xp_badges_credited: acquis.length };
+    const pris = await sb(`joueurs?id=eq.${id}&${vaut("xp", frais.xp)}&${vaut("xp_badges_credited", frais.xp_badges_credited)}&select=id`, { method: "PATCH", body: JSON.stringify(credit) });
+    if (pris?.length) return { ...frais, ...credit };
+  }
+  return null;
 };
 // Mes badges : ceux d'aujourd'hui et ceux déjà rangés. « Régulier » (7 jours de suite) resterait
 // sinon verrouillé dès qu'on arrête de jouer deux jours.

@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { SCORER } from "./theme";
-import { Search, Swords, Check, X } from "lucide-react";
+import { Beer, Swords, X } from "lucide-react";
 import { EmoIcon, EmoText } from "./icons";
 import { calculerProfilBot, genererScoreBot, BOT_LUCKY_LITTLER } from "./botFleche";
 import { useRaccourcis } from "./raccourcisScores";
-import { calculerStatsMatch, statsParManche, BANDES } from "./statsMatch";
+import { calculerStatsMatch, statsParManche } from "./statsMatch";
 import { texteDernieresManches } from "./moyenneRecente";
 import { verserBonusBulleFinDeMatch, bonusDejaVerseCeJour, debutDuJour, nouvelEtatBulle, XP_BULLE } from "./bulleXp";
 import { BoutonPartagerComptoir } from "./partageComptoir";
@@ -16,6 +16,9 @@ import { Jeu } from "./duel/scoreur/Jeu";
 import { SaisieFlechettes, SaisieTotal } from "./duel/scoreur/Saisie";
 import { Sortie, VoleeNulle } from "./duel/scoreur/Sortie";
 import { AnnonceBot, ChangerSaisie, Enjeux, Quitter, Volees, XpDirect } from "./duel/scoreur/Fenetres";
+import { EcranFin } from "./duel/EcranFin";
+import { cartePartie } from "./duel/bilan.js";
+import { demarrerFin, enregistrerFin, suivreFin } from "./duel/finDuel.js";
 
 // ── Fiche d'un bot : ce qu'on MONTRE au joueur avant d'affronter ──────────────
 // ⚠️ La moyenne du champion (122) est un RÉGLAGE interne du générateur, pas sa
@@ -80,93 +83,6 @@ import {
 } from "./voleeFlechettes";
 import { FriendNameInput } from "./FriendPicker";
 import { retenirX01 } from "./refonte/dernierePartie";
-
-// Moyenne (pts/volée) affichée AU CENTIÈME (2 décimales, virgule FR). "—" si absente.
-const fmtMoy = (m) => (m == null || m === "" ? "—" : Number(m).toFixed(2).replace(".", ","));
-
-
-// ── Confetti ──────────────────────────────────────────────────────────────────
-const Confetti = () => {
-  const canvasRef = useRef(null);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width = window.innerWidth;
-    const H = canvas.height = window.innerHeight;
-    const cols = ["#f97316","#22c55e","#60a5fa","#a78bfa","#f59e0b","#ec4899","#ef4444","#fff","#fde047"];
-    const particles = Array.from({ length: 140 }, () => ({
-      x: Math.random() * W,
-      y: -10 - Math.random() * 200,
-      vx: (Math.random() - 0.5) * 5,
-      vy: 1.5 + Math.random() * 4,
-      color: cols[Math.floor(Math.random() * cols.length)],
-      w: 7 + Math.random() * 9,
-      h: 4 + Math.random() * 5,
-      rot: Math.random() * 360,
-      rotV: (Math.random() - 0.5) * 8,
-      circle: Math.random() > 0.6,
-      active: true, // false = ne recycle plus, continue à tomber jusqu'en bas
-    }));
-    // burst initial depuis le centre
-    particles.slice(0, 60).forEach(p => { p.x = W / 2 + (Math.random() - 0.5) * W * 0.8; p.y = -5; });
-
-    let running = true;
-    let frame;
-
-    const draw = () => {
-      if (!running) return;
-      ctx.clearRect(0, 0, W, H);
-      let anyVisible = false;
-      particles.forEach(p => {
-        if (p.y > H + 40) {
-          // Recycle si encore actif, sinon disparaît
-          if (p.active) { p.y = -10; p.x = Math.random() * W; p.vy = 1.5 + Math.random() * 3; }
-          else return; // hors écran et inactif → skip
-        }
-        p.x += p.vx; p.y += p.vy; p.rot += p.rotV; p.vy += 0.04;
-        if (p.y <= H + 40) anyVisible = true;
-        ctx.save();
-        ctx.globalAlpha = 1;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot * Math.PI / 180);
-        ctx.fillStyle = p.color;
-        if (p.circle) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2); ctx.fill(); }
-        else { ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }
-        ctx.restore();
-      });
-      // Si plus rien de visible → arrêter
-      if (!anyVisible && particles.every(p => !p.active)) { running = false; ctx.clearRect(0, 0, W, H); return; }
-      frame = requestAnimationFrame(draw);
-    };
-
-    draw();
-
-    // Après 3s : stopper le recyclage → les particules tombent hors écran et disparaissent
-    const tStop = setTimeout(() => { particles.forEach(p => { p.active = false; }); }, 3000);
-
-    return () => { running = false; cancelAnimationFrame(frame); clearTimeout(tStop); };
-  }, []);
-  return <canvas ref={canvasRef} style={{ position:"fixed",inset:0,zIndex:9999,pointerEvents:"none" }}/>;
-};
-
-// ── Nombre animé (compte de 0 → target) ──────────────────────────────────────
-const AnimCount = ({ target, duration=1400, prefix="", suffix="" }) => {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    let start = null;
-    const step = ts => {
-      if (!start) start = ts;
-      const p = Math.min((ts - start) / duration, 1);
-      const e = 1 - Math.pow(1 - p, 3); // ease-out cubic
-      setVal(Math.round(e * target));
-      if (p < 1) requestAnimationFrame(step);
-    };
-    const id = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(id);
-  }, [target, duration]);
-  return <>{prefix}{val}{suffix}</>;
-};
 
 // ── PILE OU FACE — tire au sort qui commence ──────────────────────────────────
 // Une pièce avec la photo d'un joueur sur chaque face. Le gagnant est tiré AVANT
@@ -264,702 +180,7 @@ const PileOuFace = ({ joueurs, onFini, onFermer }) => {
   );
 };
 
-// ── Écran de fin (composant séparé pour pouvoir utiliser des hooks) ────────────
-const SB_URL_J = "https://secuyejzngzhnnuweuwm.supabase.co";
-const SB_KEY_J = "sb_publishable_kx6R8ywhyheCFwYMlYwSdA_L9MfqWyC";
-
-const FinScreen = ({ gagnant, duel, drixData, drixBreakdown=null, modeDuel, moyenne, demarrer, quitterPartie, onRejouer=null, joueurs: joueursData=[], manchesDetail=[], premierALaBulle=0, manchesAGagner=null, publierBot=null, etatPublication="attente", partageLibre=null, joueurConnecte=null }) => {
-  const [show, setShow] = useState(false);
-  const [drixShow, setDrixShow] = useState(false);
-  const [winnerPhoto, setWinnerPhoto] = useState(null);
-  const [loserPhoto, setLoserPhoto]   = useState(null);
-  const [showStats, setShowStats] = useState(false);
-  const [showShareToast, setShowShareToast] = useState(false);
-
-  useEffect(() => {
-    setShow(true);
-    const t = setTimeout(() => setDrixShow(true), 800);
-    // Fetch les photos des deux joueurs si en mode duel
-    if (modeDuel && duel) {
-      const wId = gagnant?.nom === duel.challenger_pseudo ? duel.challenger_id : duel.defie_id;
-      const lId = gagnant?.nom === duel.challenger_pseudo ? duel.defie_id      : duel.challenger_id;
-      if (wId) {
-        fetch(`${SB_URL_J}/rest/v1/joueurs?id=eq.${wId}&select=photo`, {
-          headers: { apikey: SB_KEY_J, Authorization: `Bearer ${SB_KEY_J}` }
-        }).then(r => r.json()).then(d => { if (d?.[0]?.photo) setWinnerPhoto(d[0].photo); }).catch(() => {});
-      }
-      if (lId) {
-        fetch(`${SB_URL_J}/rest/v1/joueurs?id=eq.${lId}&select=photo`, {
-          headers: { apikey: SB_KEY_J, Authorization: `Bearer ${SB_KEY_J}` }
-        }).then(r => r.json()).then(d => { if (d?.[0]?.photo) setLoserPhoto(d[0].photo); }).catch(() => {});
-      }
-    }
-    return () => clearTimeout(t);
-  }, []);
-
-  const gagnantIsChallenger = gagnant?.nom === duel?.challenger_pseudo;
-  const dxGagnant = drixData ? (gagnantIsChallenger ? drixData.challenger : drixData.defie) : null;
-  const dxPerdant = drixData ? (gagnantIsChallenger ? drixData.defie : drixData.challenger) : null;
-
-  // ── Stats helpers ──────────────────────────────────────────────────────────
-  const computeStats = (j) => {
-    const tours = j?.tours || [];
-    const moy = j?.flechettes > 0 ? Math.round((j.totalPoints / j.flechettes) * 3 * 10) / 10 : 0;
-    return {
-      moy,
-      nb180:   tours.filter(v=>v===180).length,
-      nb140:   tours.filter(v=>v>=140&&v<180).length,
-      nb100:   tours.filter(v=>v>=100&&v<140).length,
-      nb80:    tours.filter(v=>v>=80&&v<100).length,
-      nb60:    tours.filter(v=>v>=60&&v<80).length,
-      bestVolee: tours.length > 0 ? Math.max(...tours) : 0,
-    };
-  };
-
-  // Reconstruit j0/j1 depuis joueursData ou fallback depuis duel+gagnant
-  const j0 = joueursData[0] || { nom: duel?.challenger_pseudo||"Joueur 1", manchesGagnees:0, tours:[], flechettes:0, totalPoints:0 };
-  const j1 = joueursData[1] || { nom: duel?.defie_pseudo||"Joueur 2", manchesGagnees:0, tours:[], flechettes:0, totalPoints:0 };
-  const s0 = computeStats(j0);
-  const s1 = computeStats(j1);
-  // Fiche détaillée (First 9, tranches, checkout, keep/break…) — tout est recalculé à partir
-  // des volées et du détail des manches, rien n'est stocké en plus (voir src/statsMatch.js).
-  const [d0, d1] = calculerStatsMatch({ joueurs: [j0, j1], manches: manchesDetail, premierALaBulle });
-  const pct1 = (v) => Math.round((v || 0) * 10) / 10;
-  const fraction = (o) => `${pct1(o?.pct)}%` + (o?.total ? ` (${o.gagnes ?? o.reussis}/${o.total ?? o.tentatives})` : "");
-  const checkoutTxt = (o) => (o?.tentatives ? `${pct1(o.pct)}% (${o.reussis}/${o.tentatives})` : "—");
-  const gagnantIdx = gagnant?.nom === j0.nom ? 0 : 1;
-  // Nom du perdant. On part du duel officiel quand il existe, SINON des joueurs réellement
-  // présents dans la partie : sans ce repli, une partie contre un bot (ou une partie libre)
-  // n'a pas de `duel`, et le partage WhatsApp affichait « face à — ».
-  const perdantNom = (gagnantIsChallenger ? duel?.defie_pseudo : duel?.challenger_pseudo)
-    || (gagnantIdx === 0 ? j1?.nom : j0?.nom) || "";
-
-  const hi = (a, b, highIsBetter=true) => {
-    if (a === b || a == null || b == null) return -1;
-    return highIsBetter ? (a > b ? 0 : 1) : (a < b ? 0 : 1);
-  };
-
-  const StatRow = ({ label, v0, v1, h=-1 }) => (
-    <div style={{ display:"grid", gridTemplateColumns:"1fr 110px 1fr", alignItems:"center", padding:"7px 0", borderBottom:"1px solid #1e1e2e" }}>
-      <div style={{ textAlign:"right", fontWeight: h===0?"900":"500", color: h===0?"#22c55e":"#e2e8f0", fontSize:14 }}>{v0 ?? "—"}</div>
-      <div style={{ textAlign:"center", fontSize:11, color:"#64748b" }}>{label}</div>
-      <div style={{ textAlign:"left", fontWeight: h===1?"900":"500", color: h===1?"#22c55e":"#e2e8f0", fontSize:14 }}>{v1 ?? "—"}</div>
-    </div>
-  );
-
-  // ── Highlights du match ────────────────────────────────────────────────────
-  const bestVolee = Math.max(s0.bestVolee||0, s1.bestVolee||0);
-  const bestMoy   = Math.max(s0.moy||0, s1.moy||0);
-  const bestFinish = manchesDetail.reduce((m,x)=>{
-    const f = x.winner_finish ? parseInt(x.winner_finish) : 0;
-    return Math.max(m, f||0);
-  }, 0);
-  const score = `${gagnantIdx===0?j0.manchesGagnees:j1.manchesGagnees} – ${gagnantIdx===0?j1.manchesGagnees:j0.manchesGagnees}`;
-
-  // ── Analyse IA dynamique ───────────────────────────────────────────────────
-  const analyseIA = (() => {
-    const winner = gagnantIdx===0 ? j0 : j1;
-    const loser  = gagnantIdx===0 ? j1 : j0;
-    const winMoy = gagnantIdx===0 ? s0.moy : s1.moy;
-    const loseMoy = gagnantIdx===0 ? s1.moy : s0.moy;
-    const winM = winner.manchesGagnees||0;
-    const loseM = loser.manchesGagnees||0;
-    const ecart = winM - loseM;
-    if (ecart >= 3 && winMoy > 70) return { emoji:"🔥", text:`${winner.nom} a dominé de bout en bout avec une moyenne exceptionnelle.` };
-    if (ecart >= 3) return { emoji:"⚡", text:`${winner.nom} n'a laissé aucune chance à ${loser.nom}.` };
-    if (ecart === 1 && winM >= 3) return { emoji:"⚔️", text:`Match très serré, tout s'est joué dans la dernière manche.` };
-    if (bestFinish >= 100) return { emoji:"🎯", text:`Finish de classe à ${bestFinish}. Du grand art.` };
-    if (winMoy > loseMoy * 1.2) return { emoji:"💎", text:`${winner.nom} a aligné les volées de qualité.` };
-    if (loseM > 0 && winM - loseM <= 1) return { emoji:"💀", text:`${loser.nom} a craqué dans les moments clés.` };
-    return { emoji:"🏆", text:`Belle victoire de ${winner.nom}. Que la revanche commence.` };
-  })();
-
-  // ── Bonus chips (gagnant + perdant) ────────────────────────────────────────
-  const winnerBonuses = drixBreakdown ? (gagnantIsChallenger ? drixBreakdown.challenger.bonus : drixBreakdown.defie.bonus) : null;
-  const loserBonuses  = drixBreakdown ? (gagnantIsChallenger ? drixBreakdown.defie.bonus      : drixBreakdown.challenger.bonus) : null;
-  const winnerTotal   = drixBreakdown ? Math.abs((gagnantIsChallenger ? drixBreakdown.challenger.totalVariation : drixBreakdown.defie.totalVariation)) : (dxGagnant?.gain || 0);
-  const loserTotal    = drixBreakdown ? Math.abs((gagnantIsChallenger ? drixBreakdown.defie.totalVariation     : drixBreakdown.challenger.totalVariation)) : (dxPerdant?.perte || 0);
-  const loserSign     = drixBreakdown ? ((gagnantIsChallenger ? drixBreakdown.defie.totalVariation : drixBreakdown.challenger.totalVariation) >= 0) : false;
-  const hasAnyBonus = (b) => b && ((b.bonusManches||0)>0 || (b.nbGrossesVolees||0)>0 || (b.nbGrosFinish||0)>0);
-  const winnerHasBonus = hasAnyBonus(winnerBonuses);
-  const loserHasBonus  = hasAnyBonus(loserBonuses);
-  // XP gagné par le match (les performances 180/finish/moyenne sont désormais versées en XP, pas en DRIX)
-  const winnerXp = drixBreakdown ? (gagnantIsChallenger ? drixBreakdown.challenger.xp : drixBreakdown.defie.xp) : null;
-  const loserXp  = drixBreakdown ? (gagnantIsChallenger ? drixBreakdown.defie.xp      : drixBreakdown.challenger.xp) : null;
-
-  // Partage WhatsApp — ouvre WhatsApp avec un résumé du match
-  const partagerWhatsApp = () => {
-    const winnerNom = gagnant?.nom || "—";
-    const loserNom = perdantNom || "—";
-    const scoreW = gagnantIdx === 0 ? j0.manchesGagnees : j1.manchesGagnees;
-    const scoreL = gagnantIdx === 0 ? j1.manchesGagnees : j0.manchesGagnees;
-    const moyW = moyenne(gagnant);
-    const drixLine = modeDuel && duel?.type !== "amical" && winnerTotal > 0
-      ? `\n💎 *+${winnerTotal} DRIX* pour ${winnerNom}`
-      : "";
-    const finishLine = bestFinish ? `\n🎯 Meilleur finish : ${bestFinish}` : "";
-    const voleeLine  = bestVolee  ? `\n🔥 Plus grosse volée : ${bestVolee}` : "";
-    const appUrl = (typeof window !== "undefined" && window.location?.origin) || "https://dartpoint.netlify.app";
-
-    const text =
-      `🎯 *DartPoint — Résultat du match*\n\n` +
-      `🏆 *${winnerNom}* l'emporte ${scoreW}–${scoreL} face à ${loserNom}\n` +
-      `📊 Moyenne : ${moyW}` +
-      finishLine + voleeLine + drixLine +
-      `\n\n🍻 Rejoins-moi sur DartPoint pour suivre nos duels :\n${appUrl}`;
-
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    try {
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-    } catch {
-      setShowShareToast(true);
-      setTimeout(()=>setShowShareToast(false), 2200);
-    }
-  };
-
-  return (
-    <div style={{ maxWidth:520,margin:"0 auto",padding:"12px 14px 80px",fontFamily:"Inter,sans-serif",position:"relative",zIndex:1 }}>
-      <Confetti/>
-      <style>{`
-        @keyframes finHeroIn   { 0%{opacity:0;transform:translateY(-12px) scale(.9)} 60%{transform:translateY(2px) scale(1.04)} 100%{opacity:1;transform:translateY(0) scale(1)} }
-        @keyframes finTitleGlow{ 0%,100%{text-shadow:0 0 24px #fbbf2466,0 0 48px #f9731644} 50%{text-shadow:0 0 36px #fbbf24cc,0 0 72px #f97316aa} }
-        @keyframes finScoreIn  { 0%{opacity:0;transform:scale(.4)} 70%{transform:scale(1.15)} 100%{opacity:1;transform:scale(1)} }
-        @keyframes finAvatarIn { 0%{opacity:0;transform:translateY(20px) scale(.8)} 100%{opacity:1;transform:translateY(0) scale(1)} }
-        @keyframes finCardIn   { 0%{opacity:0;transform:translateY(14px)} 100%{opacity:1;transform:translateY(0)} }
-        @keyframes finRejouerGlow { 0%,100%{box-shadow:0 0 18px #f9731555,0 4px 20px #ea580c44} 50%{box-shadow:0 0 48px #f97316dd,0 6px 36px #ea580caa} }
-        @keyframes finCheckPop { 0%{transform:scale(0) rotate(-90deg)} 60%{transform:scale(1.3) rotate(10deg)} 100%{transform:scale(1) rotate(0)} }
-        @keyframes finBgPulse  { 0%,100%{opacity:.4} 50%{opacity:.7} }
-        @keyframes finChipIn   { 0%{opacity:0;transform:translateX(-12px)} 100%{opacity:1;transform:translateX(0)} }
-        @keyframes finSwords   { 0%,100%{transform:rotate(-8deg) scale(1)} 50%{transform:rotate(8deg) scale(1.1)} }
-        @keyframes finShine    { 0%{transform:translateX(-120%) skewX(-18deg)} 60%,100%{transform:translateX(320%) skewX(-18deg)} }
-        @keyframes finProgBar  { from{width:0} }
-      `}</style>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 1. HERO VICTOIRE — Titre énorme avec glow                          */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <div style={{
-        position:"relative", overflow:"hidden", borderRadius:24, padding:"24px 16px 18px",
-        marginBottom:14, textAlign:"center",
-        background:"radial-gradient(ellipse at center top, #14532d 0%, #052010 60%, #0a0a0a 100%)",
-        border:"1px solid #22c55e44",
-        boxShadow:"0 0 60px #22c55e22, inset 0 1px 0 #ffffff14",
-        animation:"finHeroIn .7s cubic-bezier(.34,1.56,.64,1) both",
-      }}>
-        {/* Orbes lumineuses fond */}
-        <div style={{ position:"absolute",top:-40,left:"30%",width:160,height:160,borderRadius:"50%",background:"radial-gradient(circle,#fbbf2433,transparent 70%)",animation:"finBgPulse 3s ease-in-out infinite",pointerEvents:"none" }}/>
-        <div style={{ position:"absolute",bottom:-40,right:"20%",width:140,height:140,borderRadius:"50%",background:"radial-gradient(circle,#22c55e33,transparent 70%)",animation:"finBgPulse 3.5s ease-in-out infinite",pointerEvents:"none" }}/>
-        {/* Shine balayage */}
-        <div style={{ position:"absolute",top:0,left:0,bottom:0,width:120,background:"linear-gradient(90deg,transparent,#ffffff1a,transparent)",animation:"finShine 5s ease-in-out infinite",pointerEvents:"none" }}/>
-
-        {/* Trophée */}
-        <div style={{ marginBottom:6, animation:"finAvatarIn .6s .15s both", filter:"drop-shadow(0 0 16px #fbbf24cc)", display:"flex", justifyContent:"center" }}><EmoIcon e="🏆" size={54} color="#fbbf24"/></div>
-
-        {/* Titre VICTOIRE */}
-        <div style={{
-          fontWeight:900, fontSize:42, lineHeight:1, letterSpacing:4,
-          background:"linear-gradient(180deg,#fde047,#f97316)",
-          WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent",
-          animation:"finTitleGlow 2.6s ease-in-out infinite",
-        }}>VICTOIRE</div>
-
-        {/* Nom gagnant */}
-        <div style={{ fontWeight:800, fontSize:20, color:"#fff", marginTop:8, letterSpacing:.5 }}>{gagnant?.nom}</div>
-
-        {/* Score central — gros */}
-        <div style={{ marginTop:14, display:"flex", alignItems:"center", justifyContent:"center", gap:18, animation:"finScoreIn .8s .35s cubic-bezier(.34,1.56,.64,1) both" }}>
-          <div style={{ fontSize:54, fontWeight:900, color:"#fff", lineHeight:1, fontVariantNumeric:"tabular-nums", textShadow:"0 0 24px #22c55e66" }}>
-            {gagnantIdx===0 ? j0.manchesGagnees : j1.manchesGagnees}
-          </div>
-          <div style={{ animation:"finSwords 1.4s ease-in-out infinite", filter:"drop-shadow(0 0 8px #fbbf24cc)" }}>
-            <Swords size={28} color="#fbbf24"/>
-          </div>
-          <div style={{ fontSize:54, fontWeight:900, color:"#475569", lineHeight:1, fontVariantNumeric:"tabular-nums" }}>
-            {gagnantIdx===0 ? j1.manchesGagnees : j0.manchesGagnees}
-          </div>
-        </div>
-        <div style={{ fontSize:10, fontWeight:700, color:"#86efac", letterSpacing:2, marginTop:6, textTransform:"uppercase" }}>{/* En partie libre `duel` est vide : on affichait « 3 » par défaut même pour un match en 1 manche */}
-          {(() => { const n = manchesAGagner || duel?.manches || 1; return `Score final · Premier à ${n} manche${n > 1 ? "s" : ""}`; })()}</div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 2. AVATARS PREMIUM — Gagnant vs Perdant                            */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr auto 1fr", gap:8, alignItems:"center", marginBottom:14, animation:"finCardIn .5s .4s both" }}>
-        {/* Gagnant */}
-        <div style={{ textAlign:"center", animation:"finAvatarIn .5s .5s both" }}>
-          <div style={{ position:"relative", display:"inline-block", marginBottom:6 }}>
-            <div style={{ width:78, height:78, borderRadius:"50%", border:"3px solid #22c55e", overflow:"hidden", boxShadow:"0 0 30px #22c55e88, inset 0 0 16px #22c55e33", background:"#0f1a0f", display:"flex", alignItems:"center", justifyContent:"center" }}>
-              {winnerPhoto
-                ? <img src={winnerPhoto} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }}/>
-                : <EmoIcon e="🏆" size={32} color="#fbbf24"/>}
-            </div>
-            <div style={{ position:"absolute", bottom:-6, left:"50%", transform:"translateX(-50%)", background:"linear-gradient(135deg,#22c55e,#16a34a)", borderRadius:8, padding:"3px 10px", fontSize:9, fontWeight:900, color:"#0a0a0a", whiteSpace:"nowrap", letterSpacing:.6, boxShadow:"0 4px 12px #22c55e66" }}><EmoText s="🏆 GAGNANT" size={9} gap={3}/></div>
-          </div>
-          <div style={{ marginTop:10, fontWeight:900, fontSize:14, color:"#fff", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{gagnant?.nom}</div>
-        </div>
-
-        {/* VS */}
-        <div style={{ textAlign:"center", padding:"0 4px" }}>
-          <div style={{ width:38, height:38, borderRadius:"50%", background:"linear-gradient(135deg,#fbbf24,#f97316)", display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto", boxShadow:"0 0 20px #fbbf2488", animation:"finSwords 1.6s ease-in-out infinite" }}>
-            <Swords size={16} color="#0a0a0a"/>
-          </div>
-          <div style={{ fontSize:9, fontWeight:900, color:"#fbbf24", letterSpacing:2, marginTop:5 }}>VS</div>
-        </div>
-
-        {/* Perdant */}
-        <div style={{ textAlign:"center", animation:"finAvatarIn .5s .65s both" }}>
-          <div style={{ position:"relative", display:"inline-block", marginBottom:6 }}>
-            <div style={{ width:78, height:78, borderRadius:"50%", border:"3px solid #ef4444", overflow:"hidden", boxShadow:"0 0 24px #ef444466", background:"#1a0a0a", display:"flex", alignItems:"center", justifyContent:"center", opacity:.85, filter:"grayscale(.3)" }}>
-              {loserPhoto
-                ? <img src={loserPhoto} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }}/>
-                : <EmoIcon e="💔" size={32} color="#ef4444"/>}
-            </div>
-            <div style={{ position:"absolute", bottom:-6, left:"50%", transform:"translateX(-50%)", background:"linear-gradient(135deg,#ef4444,#b91c1c)", borderRadius:8, padding:"3px 10px", fontSize:9, fontWeight:900, color:"#fff", whiteSpace:"nowrap", letterSpacing:.6, boxShadow:"0 4px 12px #ef444466" }}><EmoText s="💔 PERDANT" size={9} gap={3}/></div>
-          </div>
-          <div style={{ marginTop:10, fontWeight:800, fontSize:14, color:"#94a3b8", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{perdantNom||"—"}</div>
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 3. MINI STATS CARTES PREMIUM                                       */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:14, animation:"finCardIn .5s .55s both" }}>
-        {[
-          { icon:"🎯", label:"Moyenne", val:moyenne(gagnant), col:"#22c55e" },
-          { icon:"⚡", label:"Fléchettes", val:gagnant?.flechettes||0, col:"#f97316" },
-          { icon:"🔥", label:"Tours", val:gagnant?.tours?.length||0, col:"#a78bfa" },
-        ].map(s => (
-          <div key={s.label} style={{ background:"linear-gradient(135deg,#0f0f1a,#0a0a14)", border:`1px solid ${s.col}33`, borderRadius:14, padding:"12px 8px", textAlign:"center", boxShadow:`0 0 18px ${s.col}11, inset 0 1px 0 #ffffff08` }}>
-            <div style={{ marginBottom:3, filter:`drop-shadow(0 0 6px ${s.col}66)`, display:"flex", justifyContent:"center" }}><EmoIcon e={s.icon} size={18} color={s.col}/></div>
-            <div style={{ fontSize:20, fontWeight:900, color:s.col, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>{s.val}</div>
-            <div style={{ fontSize:9, color:"#64748b", fontWeight:700, letterSpacing:1, marginTop:3, textTransform:"uppercase" }}>{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 4. SECTION DRIX — Cartes visuelles gagnant/perdant                */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {modeDuel && duel?.type !== "amical" && (drixData || drixBreakdown) && (
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:14, animation:"finCardIn .5s .7s both" }}>
-          {/* Gagnant */}
-          <div style={{ position:"relative", overflow:"hidden", background:"linear-gradient(135deg,#14532d,#0f1a0f)", border:"1px solid #22c55e55", borderRadius:16, padding:"14px 10px 12px", textAlign:"center", boxShadow:"0 0 28px #22c55e22, inset 0 1px 0 #ffffff14" }}>
-            <div style={{ position:"absolute", inset:0, background:"radial-gradient(ellipse at top, #22c55e22, transparent 70%)", pointerEvents:"none" }}/>
-            <div style={{ position:"relative", marginBottom:2, display:"flex", justifyContent:"center" }}><EmoIcon e="🔥" size={18} color="#f97316"/></div>
-            <div style={{ position:"relative", fontSize:30, fontWeight:900, color:"#4ade80", lineHeight:1, textShadow:"0 0 12px #22c55e88" }}>
-              +<AnimCount target={winnerTotal} duration={1600}/>
-            </div>
-            <div style={{ position:"relative", fontSize:11, color:"#86efac", fontWeight:800, marginTop:4, letterSpacing:1 }}>DRIX GAGNÉS</div>
-          </div>
-          {/* Perdant */}
-          <div style={{ position:"relative", overflow:"hidden", background:"linear-gradient(135deg,#1a0a0a,#0f0608)", border:"1px solid #ef444444", borderRadius:16, padding:"14px 10px 12px", textAlign:"center" }}>
-            <div style={{ position:"absolute", inset:0, background:"radial-gradient(ellipse at top, #ef444411, transparent 70%)", pointerEvents:"none" }}/>
-            <div style={{ position:"relative", marginBottom:2, display:"flex", justifyContent:"center" }}><EmoIcon e={loserSign?"🔥":"💔"} size={18} color={loserSign?"#f97316":"#ef4444"}/></div>
-            <div style={{ position:"relative", fontSize:30, fontWeight:900, color:loserSign?"#4ade80":"#fca5a5", lineHeight:1 }}>
-              {loserSign?"+":"−"}<AnimCount target={loserTotal} duration={1600}/>
-            </div>
-            <div style={{ position:"relative", fontSize:11, color:loserSign?"#86efac":"#fca5a5", fontWeight:800, marginTop:4, letterSpacing:1 }}>{loserSign?"DRIX GAGNÉS":"DRIX PERDUS"}</div>
-          </div>
-        </div>
-      )}
-
-      {/* Cas partie amicale — célébration premium, sans DRIX */}
-      {modeDuel && duel?.type === "amical" && (
-        <div style={{
-          position:"relative", overflow:"hidden",
-          background:"linear-gradient(135deg,#1a0f2e,#0f0a1a)",
-          border:"1px solid #a78bfa55", borderRadius:16,
-          padding:"16px 14px 14px", marginBottom:14,
-          boxShadow:"0 0 28px #a78bfa22, inset 0 1px 0 #ffffff14",
-          animation:"finCardIn .5s .7s both",
-        }}>
-          {/* Orbes */}
-          <div style={{ position:"absolute",top:-30,left:"20%",width:120,height:120,borderRadius:"50%",background:"radial-gradient(circle,#a78bfa33,transparent 70%)",pointerEvents:"none" }}/>
-          <div style={{ position:"absolute",bottom:-30,right:"15%",width:100,height:100,borderRadius:"50%",background:"radial-gradient(circle,#f9731622,transparent 70%)",pointerEvents:"none" }}/>
-          {/* Shine */}
-          <div style={{ position:"absolute",top:0,left:0,bottom:0,width:80,background:"linear-gradient(90deg,transparent,#ffffff15,transparent)",animation:"finShine 4.5s ease-in-out infinite",pointerEvents:"none" }}/>
-
-          <div style={{ position:"relative", display:"flex", alignItems:"center", gap:14 }}>
-            {/* Icône */}
-            <div style={{ width:54,height:54,borderRadius:14,background:"linear-gradient(135deg,#7c3aed,#a78bfa)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,boxShadow:"0 0 22px #a78bfa55" }}><EmoIcon e="🤝" size={28} color="#fff"/></div>
-            {/* Texte */}
-            <div style={{ flex:1, minWidth:0 }}>
-              <div style={{ fontSize:10,fontWeight:800,color:"#a78bfa",letterSpacing:2,textTransform:"uppercase",marginBottom:3 }}>Partie amicale</div>
-              <div style={{ fontSize:16,fontWeight:900,color:"#fff",lineHeight:1.15 }}>Match enregistré · sans DRIX</div>
-              <div style={{ fontSize:11,color:"#94a3b8",marginTop:3 }}>Le résultat compte dans tes stats, mais le classement n'est pas impacté</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 5. BONUS DE PERFORMANCE — Chips pour les 2 joueurs                */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {modeDuel && (winnerHasBonus || loserHasBonus) && (() => {
-        const BonusChips = ({ b, delay=0 }) => (
-          <div style={{ display:"flex", flexWrap:"wrap", gap:6, justifyContent:"center" }}>
-            {b.bonusManches > 0 && (
-              <div style={{ background:"#1a1200", border:"1px solid #f59e0b55", borderRadius:10, padding:"6px 10px", display:"flex", alignItems:"center", gap:6, animation:`finChipIn .4s ${delay}s both` }}>
-                <EmoIcon e="💎" size={15} color="#a78bfa"/>
-                <div>
-                  <div style={{ fontSize:11, fontWeight:700, color:"#fbbf24", lineHeight:1 }}>+{b.bonusManches} DRIX</div>
-                  <div style={{ fontSize:9, color:"#92400e", marginTop:2 }}>{b.bonusManches/5} manche(s)</div>
-                </div>
-              </div>
-            )}
-            {b.nbGrossesVolees > 0 && (
-              <div style={{ background:"#1a0a00", border:"1px solid #f9731655", borderRadius:10, padding:"6px 10px", display:"flex", alignItems:"center", gap:6, animation:`finChipIn .4s ${delay+0.1}s both` }}>
-                <EmoIcon e="🔥" size={15} color="#f97316"/>
-                <div>
-                  <div style={{ fontSize:11, fontWeight:700, color:"#f97316", lineHeight:1 }}>+{b.bonusVolees} DRIX</div>
-                  <div style={{ fontSize:9, color:"#9a3412", marginTop:2 }}>{b.nbGrossesVolees} grosse(s) volée(s)</div>
-                </div>
-              </div>
-            )}
-            {b.nbGrosFinish > 0 && (
-              <div style={{ background:"#0a0014", border:"1px solid #a78bfa55", borderRadius:10, padding:"6px 10px", display:"flex", alignItems:"center", gap:6, animation:`finChipIn .4s ${delay+0.2}s both` }}>
-                <EmoIcon e="🏆" size={15} color="#fbbf24"/>
-                <div>
-                  <div style={{ fontSize:11, fontWeight:700, color:"#a78bfa", lineHeight:1 }}>+{b.bonusFinish} DRIX</div>
-                  <div style={{ fontSize:9, color:"#6b21a8", marginTop:2 }}>{b.nbGrosFinish} gros finish</div>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-        const winnerNom = gagnant?.nom;
-        return (
-          <div style={{ marginBottom:14, animation:"finCardIn .5s .85s both" }}>
-            <div style={{ fontSize:10, fontWeight:800, color:"#64748b", letterSpacing:2, marginBottom:8, textTransform:"uppercase", textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}><EmoIcon e="⭐" size={11}/>Bonus de performance</div>
-            {/* Deux colonnes si les 2 joueurs ont des bonus, sinon 1 colonne */}
-            {(winnerHasBonus && loserHasBonus) ? (
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                <div style={{ background:"#0f1a0f", border:"1px solid #22c55e33", borderRadius:12, padding:"10px 8px" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:"#86efac", textAlign:"center", marginBottom:6, display:"flex", alignItems:"center", justifyContent:"center", gap:4 }}><EmoIcon e="🏆" size={11} color="#86efac"/>{winnerNom}</div>
-                  <BonusChips b={winnerBonuses} delay={0.9}/>
-                </div>
-                <div style={{ background:"#1a0a0a", border:"1px solid #ef444433", borderRadius:12, padding:"10px 8px" }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:"#fca5a5", textAlign:"center", marginBottom:6, display:"flex", alignItems:"center", justifyContent:"center", gap:4 }}><EmoIcon e="💔" size={11} color="#fca5a5"/>{perdantNom}</div>
-                  <BonusChips b={loserBonuses} delay={1.0}/>
-                </div>
-              </div>
-            ) : winnerHasBonus ? (
-              <div style={{ background:"#0f1a0f", border:"1px solid #22c55e33", borderRadius:12, padding:"10px 8px" }}>
-                <div style={{ fontSize:10, fontWeight:800, color:"#86efac", textAlign:"center", marginBottom:6, display:"flex", alignItems:"center", justifyContent:"center", gap:4 }}><EmoIcon e="🏆" size={11} color="#86efac"/>{winnerNom}</div>
-                <BonusChips b={winnerBonuses} delay={0.9}/>
-              </div>
-            ) : (
-              <div style={{ background:"#1a0a0a", border:"1px solid #ef444433", borderRadius:12, padding:"10px 8px" }}>
-                <div style={{ fontSize:10, fontWeight:800, color:"#fca5a5", textAlign:"center", marginBottom:6, display:"flex", alignItems:"center", justifyContent:"center", gap:4 }}><EmoIcon e="💔" size={11} color="#fca5a5"/>{perdantNom}</div>
-                <BonusChips b={loserBonuses} delay={0.9}/>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 5bis. XP GAGNÉ — total + détail (180, finishes, moyenne, manches…) */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {modeDuel && ((winnerXp?.total || 0) > 0 || (loserXp?.total || 0) > 0) && (() => {
-        const XpCard = ({ nom, xp, sub }) => (
-          <div style={{ background:`${sub}0d`, border:`1px solid ${sub}33`, borderRadius:12, padding:"10px 9px" }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:6, marginBottom:6 }}>
-              <span style={{ fontSize:10, fontWeight:800, color:sub, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{nom}</span>
-              <span style={{ fontSize:14, fontWeight:900, color:"#fbbf24", fontVariantNumeric:"tabular-nums", flexShrink:0 }}>+{xp?.total||0} XP</span>
-            </div>
-            {(xp?.lines||[]).map((ln,i)=>(
-              <div key={i} style={{ display:"flex", justifyContent:"space-between", fontSize:9.5, padding:"1.5px 0", color:"#94a3b8", gap:6 }}>
-                <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{ln.label}</span>
-                <span style={{ fontWeight:700, color:"#fbbf24", flexShrink:0 }}>+{ln.xp}</span>
-              </div>
-            ))}
-          </div>
-        );
-        return (
-          <div style={{ marginBottom:14, animation:"finCardIn .5s .85s both" }}>
-            <div style={{ fontSize:10, fontWeight:800, color:"#fbbf24", letterSpacing:2, marginBottom:8, textTransform:"uppercase", textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}><EmoIcon e="⭐" size={11}/>XP gagné</div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-              <XpCard nom={gagnant?.nom} xp={winnerXp} sub="#22c55e"/>
-              <XpCard nom={perdantNom} xp={loserXp} sub="#ef4444"/>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 6. PLUS DE STATS (fiche détaillée) puis HIGHLIGHTS DU MATCH       */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <button onClick={()=>setShowStats(true)}
-        style={{ width:"100%", padding:"12px 10px", borderRadius:14, border:"1px solid #fbbf2455", marginBottom:14,
-          background:"linear-gradient(135deg,#1a1200,#2a1a00)", color:"#fbbf24", fontWeight:800, fontSize:13.5,
-          cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:8,
-          touchAction:"manipulation", animation:"finCardIn .5s .95s both" }}>
-        <EmoIcon e="📊" size={16} color="#fbbf24"/>
-        <span>Plus de stats</span>
-        <span style={{ fontSize:12, color:"#a16207" }}>▾</span>
-      </button>
-
-      <div style={{ background:"linear-gradient(135deg,#0a0a14,#050510)", border:"1px solid #ffffff10", borderRadius:14, padding:"12px 14px", marginBottom:14, animation:"finCardIn .5s 1s both" }}>
-        <div style={{ fontSize:10, fontWeight:800, color:"#64748b", letterSpacing:2, marginBottom:10, textTransform:"uppercase", textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}><EmoIcon e="📌" size={11}/>Highlights du match</div>
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"#0f0f1a", borderRadius:10, padding:"8px 10px" }}>
-            <EmoIcon e="🏆" size={18} color="#fbbf24"/>
-            <div style={{ minWidth:0 }}>
-              <div style={{ fontSize:9, color:"#475569", letterSpacing:.5 }}>PLUS GROSSE VOLÉE</div>
-              <div style={{ fontSize:15, fontWeight:800, color:"#fff" }}>{bestVolee||"—"}</div>
-            </div>
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"#0f0f1a", borderRadius:10, padding:"8px 10px" }}>
-            <EmoIcon e="🎯" size={18} color="#60a5fa"/>
-            <div style={{ minWidth:0 }}>
-              <div style={{ fontSize:9, color:"#475569", letterSpacing:.5 }}>MEILLEUR FINISH</div>
-              <div style={{ fontSize:15, fontWeight:800, color:"#fff" }}>{bestFinish||"—"}</div>
-            </div>
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"#0f0f1a", borderRadius:10, padding:"8px 10px" }}>
-            <EmoIcon e="🔥" size={18} color="#f97316"/>
-            <div style={{ minWidth:0 }}>
-              <div style={{ fontSize:9, color:"#475569", letterSpacing:.5 }}>SCORE FINAL</div>
-              <div style={{ fontSize:15, fontWeight:800, color:"#fff" }}>{score}</div>
-            </div>
-          </div>
-          <div style={{ display:"flex", alignItems:"center", gap:8, background:"#0f0f1a", borderRadius:10, padding:"8px 10px" }}>
-            <EmoIcon e="⚡" size={18} color="#fbbf24"/>
-            <div style={{ minWidth:0 }}>
-              <div style={{ fontSize:9, color:"#475569", letterSpacing:.5 }}>MOYENNE MAX</div>
-              <div style={{ fontSize:15, fontWeight:800, color:"#fff" }}>{bestMoy||"—"}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 7. ANALYSE IA                                                     */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <div style={{ background:"linear-gradient(135deg,#0a0a14,#050510)", border:"1px solid #60a5fa33", borderRadius:14, padding:"14px 16px", marginBottom:14, display:"flex", alignItems:"flex-start", gap:12, animation:"finCardIn .5s 1.15s both" }}>
-        <div style={{ lineHeight:1, filter:"drop-shadow(0 0 8px #60a5fa66)", display:"flex" }}><EmoIcon e={analyseIA.emoji} size={24} color="#60a5fa"/></div>
-        <div style={{ flex:1 }}>
-          <div style={{ fontSize:9, fontWeight:800, color:"#60a5fa", letterSpacing:2, marginBottom:3, textTransform:"uppercase" }}>Analyse du match</div>
-          <div style={{ fontSize:13, color:"#cbd5e1", lineHeight:1.45, fontStyle:"italic" }}>"{analyseIA.text}"</div>
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 8. MATCH VALIDÉ                                                   */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {modeDuel && (
-        <div style={{ background:"#0a1a0a", border:"1px solid #22c55e44", borderRadius:14, padding:"12px 16px", marginBottom:14, display:"flex", alignItems:"center", gap:12, animation:"finCardIn .5s 1.25s both" }}>
-          <div style={{ width:36, height:36, borderRadius:"50%", background:"linear-gradient(135deg,#22c55e,#16a34a)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 0 16px #22c55e88", animation:"finCheckPop .6s 1.4s both" }}>
-            <Check size={20} color="#fff" strokeWidth={3}/>
-          </div>
-          <div style={{ flex:1 }}>
-            <div style={{ fontSize:13, fontWeight:900, color:"#22c55e", letterSpacing:1, display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}><EmoIcon e="✔" size={14} strokeWidth={3}/>MATCH VALIDÉ</div>
-            <div style={{ fontSize:11, color:"#86efac", marginTop:2 }}>L'adversaire peut contester dans les 24h</div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 9. REVANCHE / REJOUER LE MATCH — CTA principal                    */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {(onRejouer || demarrer) && (
-        <button onClick={onRejouer || demarrer} style={{
-          width:"100%", padding:"18px", borderRadius:18, border:"2px solid #fbbf2477",
-          background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff",
-          fontWeight:900, fontSize:19, cursor:"pointer", marginBottom:10,
-          animation:"finRejouerGlow 2s ease-in-out infinite",
-          letterSpacing:.5, position:"relative", overflow:"hidden",
-          display:"flex", alignItems:"center", justifyContent:"center", gap:10,
-          touchAction:"manipulation",
-        }}>
-          <div style={{ position:"absolute", top:0, left:0, bottom:0, width:80, background:"linear-gradient(90deg,transparent,#ffffff22,transparent)", animation:"finShine 3s ease-in-out infinite", pointerEvents:"none" }}/>
-          <span style={{ position:"relative", display:"inline-flex" }}><EmoIcon e="⚔️" size={22}/></span>
-          <span style={{ position:"relative" }}>{modeDuel ? "REJOUER LE MATCH" : "REVANCHE"}</span>
-        </button>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 10. BOUTON VALIDER (gros bouton vert, équivalent au Rejouer)      */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      <style>{`@keyframes finValiderGlow{0%,100%{box-shadow:0 0 18px #22c55e55,0 4px 20px #16a34a44}50%{box-shadow:0 0 48px #22c55edd,0 6px 36px #16a34aaa}}`}</style>
-      <button onClick={quitterPartie} style={{
-        width:"100%", padding:"18px", borderRadius:18, border:"2px solid #4ade8077",
-        background:"linear-gradient(135deg,#22c55e,#16a34a)", color:"#fff",
-        fontWeight:900, fontSize:19, cursor:"pointer", marginBottom:10,
-        animation:"finValiderGlow 2s ease-in-out infinite",
-        letterSpacing:.5, position:"relative", overflow:"hidden",
-        display:"flex", alignItems:"center", justifyContent:"center", gap:10,
-        touchAction:"manipulation",
-      }}>
-        <div style={{ position:"absolute", top:0, left:0, bottom:0, width:80, background:"linear-gradient(90deg,transparent,#ffffff22,transparent)", animation:"finShine 3s ease-in-out infinite", pointerEvents:"none" }}/>
-        <span style={{ position:"relative", display:"inline-flex" }}><EmoIcon e={modeDuel ? "✅" : "🏠"} size={22}/></span>
-        <span style={{ position:"relative" }}>{modeDuel ? "VALIDER LE MATCH" : "RETOUR ACCUEIL"}</span>
-      </button>
-
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* 11. ACTIONS SECONDAIRES                                           */}
-      {/* ════════════════════════════════════════════════════════════════ */}
-      {/* Publier au Comptoir — SEULEMENT en partie bot, et c'est un filet de sécurité :
-          une partie contre un bot n'est enregistrée nulle part (pas de duel, donc rien dans
-          l'historique), la publication est sa SEULE trace. Si la fenêtre de fin de partie a été
-          ratée, ou si on a répondu « Non » puis changé d'avis, tout se rejoue depuis ici tant
-          qu'on n'a pas quitté l'écran. */}
-      {publierBot && (
-        <button onClick={etatPublication === "attente" ? publierBot : undefined}
-          disabled={etatPublication !== "attente"}
-          style={{ width:"100%", padding:"13px", borderRadius:14, marginBottom:8,
-            border:`1px solid ${etatPublication === "publie" ? "#22c55e77" : "#f9731677"}`,
-            background: etatPublication === "publie" ? "#0a1a0a" : "linear-gradient(135deg,#1a0f00,#241300)",
-            color: etatPublication === "publie" ? "#22c55e" : "#f97316",
-            fontWeight:800, fontSize:13, cursor: etatPublication === "attente" ? "pointer" : "default",
-            display:"flex", alignItems:"center", justifyContent:"center", gap:8, touchAction:"manipulation" }}>
-          <EmoIcon e={etatPublication === "publie" ? "✅" : "🍻"} size={16}/>
-          <span>{etatPublication === "publie" ? "Publié au Comptoir" : etatPublication === "envoi" ? "Publication…" : "Publier au Comptoir"}</span>
-        </button>
-      )}
-      {/* Partie LIBRE : la partager au Comptoir (un duel publie sa carte tout seul, un match
-          contre un bot a son bouton juste au-dessus). Format : src/partageComptoir.jsx. */}
-      {partageLibre && (
-        <BoutonPartagerComptoir joueur={joueurConnecte} style={{ marginBottom:8 }} construire={() => {
-          const js = (joueursData || []).filter(Boolean);
-          const moy = (j) => (j.flechettes > 0 ? Math.round((j.totalPoints / j.flechettes) * 3 * 10) / 10 : 0);
-          // Le gagnant d'abord, puis par manches gagnées, puis par moyenne.
-          const tri = [...js].sort((a, b) =>
-            ((b.nom === gagnant?.nom) - (a.nom === gagnant?.nom)) || ((b.manchesGagnees || 0) - (a.manchesGagnees || 0)) || (moy(b) - moy(a)));
-          const tours = js.flatMap((j) => j.tours || []);
-          const nb180 = tours.filter((v) => v === 180).length;
-          const meilleureVolee = tours.length ? Math.max(...tours) : 0;
-          const grosFinish = (manchesDetail || []).reduce((m, x) => Math.max(m, x?.winner_finish || 0), 0);
-          const n = partageLibre.manches || 1;
-          const deux = tri.length === 2 && (manchesDetail || []).length > 0;
-          // Pour la fiche « Plus de stats » (501 à deux) : celui qui a commencé, dans l'ordre de tri.
-          const pb = Math.max(0, tri.indexOf(js[premierALaBulle]));
-          return {
-            jeu: "x01", titre: String(partageLibre.mode || "501"),
-            details: `Premier à ${n} manche${n > 1 ? "s" : ""} · ${partageLibre.doubleOut ? "Double out" : "Simple out"}`,
-            classement: tri.map((j) => ({
-              nom: j.nom, score: j.manchesGagnees || 0, unite: `manche${(j.manchesGagnees || 0) > 1 ? "s" : ""}`,
-              detail: `moy ${String(moy(j)).replace(".", ",")} · ${j.flechettes || 0} fléch.`,
-              gagnant: j.nom === gagnant?.nom,
-            })),
-            faits: [
-              meilleureVolee > 0 ? { label: "Meilleure volée", valeur: String(meilleureVolee) } : null,
-              nb180 > 0 ? { label: "180", valeur: `${nb180}×` } : null,
-              grosFinish > 0 ? { label: "Plus gros finish", valeur: String(grosFinish) } : null,
-            ].filter(Boolean),
-            ...(deux ? { manches: manchesDetail, stats: calculerStatsMatch({ joueurs: tri, manches: manchesDetail, premierALaBulle: pb }) } : {}),
-          };
-        }}/>
-      )}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-        <button onClick={()=>setShowStats(true)} style={{ padding:"11px 6px", borderRadius:12, border:"1px solid #22c55e44", fontWeight:700, fontSize:12, cursor:"pointer", background:"#0a1a0a", color:"#22c55e", display:"flex", flexDirection:"column", alignItems:"center", gap:3 }}>
-          <EmoIcon e="📊" size={16}/>
-          <span>Stats</span>
-        </button>
-        <button onClick={partagerWhatsApp} style={{ padding:"11px 6px", borderRadius:12, border:"1px solid #22c55e55", fontWeight:700, fontSize:12, cursor:"pointer", background:"linear-gradient(135deg,#0a1a0a,#0f1f15)", color:"#22c55e", display:"flex", flexDirection:"column", alignItems:"center", gap:3, boxShadow:"0 0 12px #22c55e22" }}>
-          <EmoIcon e="💬" size={16}/>
-          <span>WhatsApp</span>
-        </button>
-      </div>
-
-      {/* Toast partage */}
-      {showShareToast && (
-        <div style={{ position:"fixed", bottom:80, left:"50%", transform:"translateX(-50%)", background:"linear-gradient(135deg,#16a34a,#22c55e)", color:"#fff", padding:"12px 20px", borderRadius:24, fontSize:13, fontWeight:700, boxShadow:"0 8px 24px #22c55e88", zIndex:9999 }}>
-          <EmoIcon e="⚠️" size={13} color="#fff" style={{verticalAlign:"-2px",marginRight:5}}/>Impossible d'ouvrir WhatsApp
-        </div>
-      )}
-
-      {/* ── Modal stats ─────────────────────────────────────────────────────── */}
-      {showStats && (
-        <div
-          onClick={()=>setShowStats(false)}
-          style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:1000,display:"flex",alignItems:"flex-end",justifyContent:"center" }}
-        >
-          <div
-            onClick={e=>e.stopPropagation()}
-            style={{ width:"100%",maxWidth:520,background:"#0d0d18",borderRadius:"20px 20px 0 0",padding:"0 0 32px",maxHeight:"88vh",overflowY:"auto",boxShadow:"0 -8px 40px #000a" }}
-          >
-            {/* Handle + titre */}
-            <div style={{ position:"sticky",top:0,background:"#0d0d18",padding:"14px 20px 10px",borderBottom:"1px solid #1e1e2e",zIndex:1 }}>
-              <div style={{ width:40,height:4,borderRadius:2,background:"#2a2a3e",margin:"0 auto 12px" }}/>
-              <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center" }}>
-                <div style={{ fontWeight:900,fontSize:18,color:"#e2e8f0" }}><EmoText s="📊 Stats de la partie" size={17}/></div>
-                <button onClick={()=>setShowStats(false)} style={{ background:"none",border:"none",color:"#64748b",cursor:"pointer",lineHeight:1,display:"inline-flex" }}><EmoIcon e="✕" size={20}/></button>
-              </div>
-            </div>
-
-            <div style={{ padding:"16px 20px" }}>
-              {/* En-têtes joueurs */}
-              <div style={{ display:"grid",gridTemplateColumns:"1fr 110px 1fr",marginBottom:4 }}>
-                <div style={{ textAlign:"right",fontWeight:800,fontSize:13,color: gagnantIdx===0?"#22c55e":"#94a3b8" }}>
-                  {j0.nom} {gagnantIdx===0?<EmoIcon e="🏆" size={13} color="#fbbf24" style={{verticalAlign:"-1px"}}/>:""}
-                </div>
-                <div/>
-                <div style={{ textAlign:"left",fontWeight:800,fontSize:13,color: gagnantIdx===1?"#22c55e":"#94a3b8" }}>
-                  {gagnantIdx===1?<EmoIcon e="🏆" size={13} color="#fbbf24" style={{verticalAlign:"-1px"}}/>:""} {j1.nom}
-                </div>
-              </div>
-
-              <StatRow label="Manches" v0={j0.manchesGagnees} v1={j1.manchesGagnees} h={hi(j0.manchesGagnees,j1.manchesGagnees)}/>
-              <StatRow label="Moyenne" v0={s0.moy} v1={s1.moy} h={hi(s0.moy,s1.moy)}/>
-              <StatRow label="Fléchettes" v0={j0.flechettes} v1={j1.flechettes} h={hi(j0.flechettes,j1.flechettes,false)}/>
-              <StatRow label="Volées" v0={(j0.tours||[]).length} v1={(j1.tours||[]).length} h={hi((j0.tours||[]).length,(j1.tours||[]).length,false)}/>
-              <StatRow label="Meilleure volée" v0={s0.bestVolee||"—"} v1={s1.bestVolee||"—"} h={hi(s0.bestVolee,s1.bestVolee)}/>
-              <StatRow label="First 9" v0={d0.first9||"—"} v1={d1.first9||"—"} h={hi(d0.first9,d1.first9)}/>
-              {/* Les tranches de volées, comme sur les appli de fléchettes : « 60+ » = de 60 à 79. */}
-              {/* Les petites volées d'abord : « <30 » et le fameux « 26 ». */}
-              <StatRow label="<30" v0={d0.moins30} v1={d1.moins30} h={hi(d0.moins30,d1.moins30,false)}/>
-              <StatRow label="26" v0={d0.n26} v1={d1.n26} h={hi(d0.n26,d1.n26,false)}/>
-              {BANDES.map(b => (
-                <StatRow key={b.cle} label={b.label} v0={d0[b.cle]} v1={d1[b.cle]} h={hi(d0[b.cle],d1[b.cle])}/>
-              ))}
-              <StatRow label="Plus gros finish" v0={d0.highFinish||"—"} v1={d1.highFinish||"—"} h={hi(d0.highFinish,d1.highFinish)}/>
-              <StatRow label="Finishs 100+" v0={d0.finishs100} v1={d1.finishs100} h={hi(d0.finishs100,d1.finishs100)}/>
-              <StatRow label="Meilleure manche" v0={d0.meilleureManche ? `${d0.meilleureManche} fléch.` : "—"} v1={d1.meilleureManche ? `${d1.meilleureManche} fléch.` : "—"} h={hi(d0.meilleureManche,d1.meilleureManche,false)}/>
-              <StatRow label="Pire manche" v0={d0.pireManche ? `${d0.pireManche} fléch.` : "—"} v1={d1.pireManche ? `${d1.pireManche} fléch.` : "—"} h={hi(d0.pireManche,d1.pireManche,false)}/>
-              <StatRow label="Checkout" v0={checkoutTxt(d0.checkout)} v1={checkoutTxt(d1.checkout)} h={hi(d0.checkout.pct,d1.checkout.pct)}/>
-              {/* Keep = je commence la manche et je la gagne · Break = je gagne celle de l'adversaire */}
-              <StatRow label="Keep" v0={d0.keep.total?fraction(d0.keep):"—"} v1={d1.keep.total?fraction(d1.keep):"—"} h={hi(d0.keep.pct,d1.keep.pct)}/>
-              <StatRow label="Break" v0={d0.brk.total?fraction(d0.brk):"—"} v1={d1.brk.total?fraction(d1.brk):"—"} h={hi(d0.brk.pct,d1.brk.pct)}/>
-
-              {/* Détail manches */}
-              {manchesDetail.length > 0 && (
-                <div style={{ marginTop:20 }}>
-                  <div style={{ fontSize:11,fontWeight:700,color:"#475569",textTransform:"uppercase",letterSpacing:1,marginBottom:10 }}>Détail des manches</div>
-                  {manchesDetail.map((m,i)=>(
-                    <div key={i} style={{ background:"#13131f",borderRadius:12,padding:"12px 14px",marginBottom:8 }}>
-                      <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6 }}>
-                        <div style={{ fontSize:11,color:"#475569" }}>Manche {i+1}</div>
-                        <div style={{ fontSize:12,fontWeight:700,color:"#22c55e",display:"flex",alignItems:"center",gap:4 }}><EmoIcon e="🏆" size={11} color="#22c55e"/>{m.winner}</div>
-                      </div>
-                      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:6 }}>
-                        <div style={{ background:"#0a0a14",borderRadius:8,padding:"8px 10px" }}>
-                          <div style={{ fontSize:11,color:"#22c55e",fontWeight:700,marginBottom:2 }}>{m.winner}</div>
-                          <div style={{ fontSize:12,color:"#94a3b8" }}>{m.winner_volees} volées · moy {fmtMoy(m.winner_moy)}</div>
-                          {m.winner_180>0 && <div style={{ fontSize:11,color:"#f97316",display:"flex",alignItems:"center",gap:3 }}><EmoIcon e="💥" size={11} color="#f97316"/>{m.winner_180}×180</div>}
-                          <div style={{ fontSize:11,color:"#64748b" }}>Finish : {m.winner_finish||"—"}</div>
-                        </div>
-                        <div style={{ background:"#0a0a14",borderRadius:8,padding:"8px 10px" }}>
-                          <div style={{ fontSize:11,color:"#94a3b8",fontWeight:700,marginBottom:2 }}>{m.loser}</div>
-                          <div style={{ fontSize:12,color:"#94a3b8" }}>{m.loser_volees} volées · moy {fmtMoy(m.loser_moy)}</div>
-                          {m.loser_180>0 && <div style={{ fontSize:11,color:"#f97316",display:"flex",alignItems:"center",gap:3 }}><EmoIcon e="💥" size={11} color="#f97316"/>{m.loser_180}×180</div>}
-                          <div style={{ fontSize:11,color:"#64748b" }}>Reste : {m.reste_loser}</div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-import { finaliserDuel, dbJ, analyserJoueur, analyseDepuisVue, chancesContre, CircleGauge, STYLE_JAUGE, depuisReset } from "./AppJoueurs";
+import { dbJ, analyserJoueur, analyseDepuisVue, chancesContre, CircleGauge, STYLE_JAUGE, depuisReset } from "./AppJoueurs";
 
 // ── AppJeux.jsx ───────────────────────────────────────────────────────────────
 // Scores depuis lesquels un checkout (finish) est possible : tous les scores de 2 à
@@ -1042,9 +263,10 @@ const JoueursConfigSection = ({ config, setConfig, modeDuel, joueur }) => {
   );
 };
 
-export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null, onReglages = null, onAnnulerDuel = null }) => {
+export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null, onReglages = null, onAnnulerDuel = null, suivi = null }) => {
   // Partie libre seulement : `modeInitial` (« 501 » / « 301 ») préréglé par les cartes de jeu,
   // `configInitiale` = réglages de la dernière partie (« Rejouer ») → on ouvre directement la bulle.
+  // `suivi` : quand c'est `onResultat` qui enregistre (doublette), où il en est, pour l'écran de fin.
   const modeDuel = !!duel;
 
   // ── REPRISE AUTO : si une partie (duel/tournoi) a été coupée (appel, appli tuée, plantage…),
@@ -1136,7 +358,6 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   };
   const [mancheEnCours, setMancheEnCours] = useState(resume?.mancheEnCours ?? 0); // 0-based
   const [gagnant, setGagnant] = useState(null);
-  const [resultEnregistre, setResultEnregistre] = useState(false);
   const [showConfirmQuitter, setShowConfirmQuitter] = useState(false);
   const [showHistorique, setShowHistorique] = useState(false);
   const [historique, setHistorique] = useState(resume?.historique || []);
@@ -1179,7 +400,9 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // saisies HUMAINES attendent un tiers de seconde ; le bot, lui, appelle envoyer() sans passer par là.
   const reposRef = useRef({ saisie: 0, annuler: 0 });
   useEffect(() => { setVolee([]); setMult(1); reposRef.current.saisie = performance.now() + 350; }, [actifIdx, mancheEnCours]);
-  const [drixBreakdown, setDrixBreakdown] = useState(null); // breakdown détaillé post-match
+  const [resultat, setResultat] = useState(null); // fin d'un duel : ce qui est VRAIMENT écrit en base (duel/finDuel.js)
+  const finEnvoyee = useRef(false);               // un résultat ne part qu'une fois par partie, même sur un double appui
+  useEffect(() => (etape === "fin" && duel?.id && !onResultat ? suivreFin(duel.id, setResultat) : undefined), [etape, duel?.id, !onResultat]); // eslint-disable-line react-hooks/exhaustive-deps
   const [liveXpNotif, setLiveXpNotif] = useState(null); // célébration XP live { label, xp }
 
   // ── Live session tracking ──
@@ -1349,7 +572,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     const plafond = () => bonusDejaVerseCeJour({ sbUrl: SB_URL, sbKey: SB_KEY, compteId, adversaireId,
       duelId: estPotes ? null : duel.id, matchId, debutJour: debutDuJour() });
     const res = await verserBonusBulleFinDeMatch({ sbUrl: SB_URL, sbKey: SB_KEY, cible, compteId, cleLocale: `dp_bulle_xp_${duel.id}`, etat, plafond });
-    if (res === "paye") window.dpToast?.(`+${XP_BULLE} XP pour ${nomQuiCommence} — gagnant de la bulle 🎯`, "success");
+    if (res === "paye") window.dpToast?.(`+${XP_BULLE} XP pour ${nomQuiCommence} — gagnant de la bulle`, "success");
   };
 
   // nomsOverride : en mode libre, ordre de passage choisi à la bulle (sinon ordre de config).
@@ -1370,7 +593,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     setActifIdx(startIdx);
     setGagnant(null);
     setInput("");
-    setResultEnregistre(false);
+    finEnvoyee.current = false;
     setHistorique([]);
     setManchesHistory([]);
     setMancheStart({ vol:Array(n).fill(0), pts:Array(n).fill(0), nbtours:Array(n).fill(0), flechettes:Array(n).fill(0) });
@@ -1627,27 +850,28 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const quitterPartie = async () => {
     setShowConfirmQuitter(false);
     // Une doublette ou un match libre n'ont pas de numéro : il n'y a rien à annuler en base, mais on quitte
-    // quand même. Sinon « Valider le match » menait à un « Mode libre » qui rejouait la doublette pour de vrai.
+    // quand même. Sinon « Terminer » menait à un « Mode libre » qui rejouait la doublette pour de vrai.
     if (modeDuel && setPage) {
-      await closeLiveSession();
-      // ⚠ Ne JAMAIS marquer abandonne si le match est déjà terminé !
-      // Sinon clic 'Valider' sur l'écran de fin écrasait statut=termine → abandonne
-      // (ce qui créait des duels avec gagnant_id set + statut=abandonne en base)
-      const matchDejaTermine = resultEnregistre || etape === "fin";
-      if (duel.id && !matchDejaTermine) {
-        try {
-          await fetch(`${SB_URL}/rest/v1/duels?id=eq.${duel.id}`, {
-            method: "PATCH",
-            headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
-            body: JSON.stringify({ statut: "abandonne" }),
-          });
-        } catch {}
+      // ⚠ Écran de fin : « Terminer » n'écrit RIEN. Le match est clos, et marquer « abandonne » ici
+      // effaçait son statut « termine » (des duels avec un gagnant ET abandonnés, en base).
+      if (etape !== "fin") {
+        await closeLiveSession();
+        if (duel.id && !onResultat) {
+          try {
+            // Seulement s'il est encore ouvert : un autre téléphone a pu le terminer pendant ce temps.
+            await fetch(`${SB_URL}/rest/v1/duels?id=eq.${duel.id}&statut=not.in.(termine,conteste,annule_admin)`, {
+              method: "PATCH",
+              headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
+              body: JSON.stringify({ statut: "abandonne" }),
+            });
+          } catch {}
+        }
       }
       if (onQuitter) onQuitter(); else setPage("mon-profil");
       return;
     }
     setJoueurs(null); setGagnant(null); setInput("");
-    setResultEnregistre(false); setHistorique([]);
+    finEnvoyee.current = false; setHistorique([]);
     setEtape("config");
   };
 
@@ -1757,123 +981,32 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     annulerDernierCoup();
   };
 
-  const enregistrerResultatDuel = async (gagnantNom, scoreC, scoreD, moyC, moyD, manchesDetail=[], joueursData=[]) => {
-    try { if (resumeKey) localStorage.removeItem(resumeKey); } catch (e) {} // partie FINIE → efface le brouillon de reprise (sinon "partie fantôme" en rouvrant le match)
+  // gagnantIdx : 0 = challenger, 1 = défié. Jamais le nom : deux joueurs peuvent porter le même.
+  const enregistrerResultatDuel = async (gagnantNom, scoreC, scoreD, moyC, moyD, manchesDetail=[], joueursData=[], gagnantIdx=(scoreC > scoreD ? 0 : 1)) => {
+    if (finEnvoyee.current) return;
+    finEnvoyee.current = true;
+    const effacerBrouillon = () => { try { if (resumeKey) localStorage.removeItem(resumeKey); } catch { /* stockage indisponible */ } };   // sinon « partie fantôme » en rouvrant le match
     if (onResultat) {
+      effacerBrouillon();
       // sessionId = la partie live de ce match : c'est le SEUL lien fiable entre un match de
       // tournoi et ses stats fines (avant, on devait deviner par les noms et l'heure).
       onResultat({ gagnantNom, scoreC, scoreD, moyC, moyD, joueurs: joueursData, manchesDetail, sessionId: liveIdRef.current || null });
-      setResultEnregistre(true);
       crediterBulleXp(bulleStartIdx);   // match de tournoi TERMINÉ : bonus du gagnant de la bulle
       if (onDuelTermine) onDuelTermine();
       return;
     }
-    if (!duel || resultEnregistre) return;
-    const gagnantId = gagnantNom === duel.challenger_pseudo ? duel.challenger_id : duel.defie_id;
-    const gagnantIsChallenger = gagnantId === duel.challenger_id;
-    try {
-      await fetch(`${SB_URL}/rest/v1/duels?id=eq.${duel.id}`, {
-        method: "PATCH",
-        headers: { "apikey":SB_KEY, "Authorization":`Bearer ${SB_KEY}`, "Content-Type":"application/json", "Prefer":"return=minimal" },
-        body: JSON.stringify({
-          statut: "termine",
-          gagnant_id: gagnantId,
-          gagnant_pseudo: gagnantNom,
-          score_manches_challenger: scoreC,
-          score_manches_defie: scoreD,
-          score_challenger: moyC,
-          score_defie: moyD,
-          manches_detail: manchesDetail,
-          valide_challenger: gagnantIsChallenger,
-          valide_defie: !gagnantIsChallenger,
-          date: Date.now(),
-        })
-      });
-
-      // DRIX = ELO pur (bonus de performance désactivé). Le 2e argument porte les
-      // données du match → attribution d'XP (match, manches, volées, finishes, moyenne).
-      const breakdown = await finaliserDuel(
-        { ...duel, gagnant_id: gagnantId },
-        { joueursData, manchesDetail, moyennes: [moyC, moyD] }
-      );
-      if (breakdown) setDrixBreakdown(breakdown);
-      // Duel TERMINÉ : bonus du gagnant de la bulle — APRÈS finaliserDuel, qui vient d'écrire l'XP
-      // du match (relue par le bonus ; en parallèle, une écriture aurait effacé l'autre).
-      crediterBulleXp(bulleStartIdx);
-
-      // ── Post Comptoir (TOUS les duels — y compris amicaux) ──
-      {
-        const isAmical = duel.type === "amical";
-        const perdantNom = gagnantIsChallenger ? duel.defie_pseudo : duel.challenger_pseudo;
-        const j0 = joueursData[0]; const j1 = joueursData[1];
-        const all180 = [...(j0?.tours||[]),...(j1?.tours||[])].filter(v=>v===180).length;
-        const highlights = [
-          all180 > 0 ? `💥 ${all180}×180 dans ce match` : "",
-          manchesDetail.some(m=>(m.winner_finish||0)>=160) ? `🐟 Big Fish ≥ 160 !` : "",
-        ].filter(Boolean).join("  ");
-
-        // Pour les amicales : pas de breakdown DRIX, on construit un objet minimal
-        const bkC = breakdown?.challenger;
-        const bkD = breakdown?.defie;
-        const bkW = bkC ? (gagnantIsChallenger ? bkC : bkD) : null;
-        const bkL = bkC ? (gagnantIsChallenger ? bkD : bkC) : null;
-
-        const duelPost = {
-          duel_id:    duel.id,
-          isAmical:   isAmical,
-          isRivalite: breakdown?.isRivalite || false,
-          mode:       duel.mode || "501",
-          headline: `🏆 ${gagnantNom} bat ${perdantNom} ${scoreC}-${scoreD}`,
-          highlights: highlights || null,
-          winner: {
-            nom: gagnantNom,
-            nbManches: gagnantIsChallenger ? scoreC : scoreD,
-            // DRIX info seulement si pas amical
-            elo: bkW?.eloVariation || 0,
-            bonusManches: bkW?.bonus?.bonusManches || 0,
-            bonusVolees: bkW?.bonus?.bonusVolees || 0,
-            nbVolees: bkW?.bonus?.nbGrossesVolees || 0,
-            bonusFinish: bkW?.bonus?.bonusFinish || 0,
-            nbFinish: bkW?.bonus?.nbGrosFinish || 0,
-            total: bkW?.totalVariation || 0,
-            xp: bkW?.xp?.total || 0,
-            xpLines: bkW?.xp?.lines || [],
-          },
-          loser: {
-            nom: perdantNom,
-            nbManches: gagnantIsChallenger ? scoreD : scoreC,
-            elo: bkL?.eloVariation || 0,
-            bonusManches: bkL?.bonus?.bonusManches || 0,
-            bonusVolees: bkL?.bonus?.bonusVolees || 0,
-            nbVolees: bkL?.bonus?.nbGrossesVolees || 0,
-            bonusFinish: bkL?.bonus?.bonusFinish || 0,
-            nbFinish: bkL?.bonus?.nbGrosFinish || 0,
-            total: bkL?.totalVariation || 0,
-            xp: bkL?.xp?.total || 0,
-            xpLines: bkL?.xp?.lines || [],
-          },
-          manches: manchesDetail || [],
-          // Stats complètes (First 9, tranches, keep/break…) : calculées ICI, tant qu'on a encore
-          // les volées. Une carte déjà publiée n'en a pas : le Comptoir les recalcule alors depuis
-          // « manches », en moins complet (voir statsDepuisManches).
-          stats: calculerStatsMatch({ joueurs: [j0, j1], manches: manchesDetail || [], premierALaBulle: bulleStartIdx }),
-          statsManches: statsParManche({ joueurs: [j0, j1], manches: manchesDetail || [] }),
-        };
-        const contenu = `__DUEL__|${JSON.stringify(duelPost)}`;
-        const gagnantPhotoArr = await fetch(`${SB_URL}/rest/v1/joueurs?id=eq.${gagnantId}&select=photo`, {
-          headers:{ "apikey":SB_KEY,"Authorization":`Bearer ${SB_KEY}` }
-        }).then(r=>r.json()).catch(()=>[]);
-        const gagnantPhoto = gagnantPhotoArr?.[0]?.photo || null;
-        fetch(`${SB_URL}/rest/v1/wall_posts`, {
-          method:"POST",
-          headers:{ "apikey":SB_KEY,"Authorization":`Bearer ${SB_KEY}`,"Content-Type":"application/json","Prefer":"return=minimal" },
-          body: JSON.stringify({ joueur_id:gagnantId, joueur_pseudo:gagnantNom, joueur_photo:gagnantPhoto, contenu, date:Date.now() }),
-        }).catch(()=>{});
-      }
-
-      setResultEnregistre(true);
-      if (onDuelTermine) onDuelTermine({ gagnantId });
-    } catch(e) { console.error("Erreur enregistrement duel:", e); }
+    if (!duel) return;
+    // Le résultat est rangé sur le téléphone tout de suite, AVANT que le brouillon disparaisse : fermer
+    // l'appli maintenant ne perd plus le match. DRIX, stats, XP, bulle, Comptoir : src/duel/finDuel.js.
+    const envoi = demarrerFin({ duel, gagnantIdx, scores: [scoreC, scoreD], moyennes: [moyC, moyD], manches: manchesDetail, joueurs: joueursData, premierALaBulle: bulleStartIdx });
+    effacerBrouillon();
+    finDeDuel(await envoi);
+  };
+  // Les badges et le message de la bulle : une fois, quand le résultat est vraiment enregistré.
+  const finDeDuel = (r) => {
+    if (r.etat === "echec") return;
+    if (r.bulle?.etat === "paye") window.dpToast?.(`+${XP_BULLE} XP pour ${[duel.challenger_pseudo, duel.defie_pseudo][r.bulle.idx]} — gagnant de la bulle`, "success");
+    onDuelTermine?.({ gagnantId: [duel.challenger_id, duel.defie_id][r.gagnantIdx] });
   };
 
   // ── Suivi live session ────────────────────────────────────────────────────
@@ -2662,28 +1795,34 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   );
 
   // ── ÉCRAN FIN ─────────────────────────────────────────────────────────────
-  if (etape === "fin") return (
-    <FinScreen
-      gagnant={gagnant}
-      duel={duel}
-      drixData={drixData}
-      drixBreakdown={drixBreakdown}
-      modeDuel={modeDuel}
-      moyenne={moyenne}
-      demarrer={demarrer}
-      quitterPartie={quitterPartie}
-      onRejouer={botPseudo ? rejouerBot : onRejouer}
-      joueurs={joueurs}
-      manchesDetail={manchesHistory}
-      premierALaBulle={bulleStartIdx}
-      manchesAGagner={modeDuel ? (duel?.manches || 1) : config.manches}
-      publierBot={postBot ? () => publierPostBot() : null}
-      etatPublication={etatPostBot}
-      // Partie LIBRE seulement (ni duel, ni tournoi, ni bot) : bouton « Partager au Comptoir »
-      partageLibre={!modeDuel && !onResultat && !botPseudo ? { mode: config.mode, manches: config.manches, doubleOut: config.doubleOut !== false } : null}
-      joueurConnecte={joueur}
-    />
-  );
+  if (etape === "fin") {
+    const aGagner = modeDuel ? (duel?.manches || 1) : config.manches;
+    const noms = joueurs.map((j) => j.nom), scores = joueurs.map((j) => j.manchesGagnees || 0);
+    const partie = {
+      noms, scores, joueurs, manches: manchesHistory, premierALaBulle: bulleStartIdx,
+      gagnantIdx: gagnant?.idx ?? Math.max(0, scores.findIndex((n) => n >= aGagner)),
+      photos: modeDuel ? [duel.challenger_photo, duel.defie_photo] : noms.map((n) => (botPseudo && n === botPseudo ? botAmi?.photo : n === joueur?.pseudo ? joueur.photo : null)),
+    };
+    const nature = botPseudo ? "bot" : !modeDuel ? "libre" : duel.challenger_compte_id !== undefined ? "tournoi" : suivi ? "doublette" : null;
+    const rejouer = botPseudo ? rejouerBot : onRejouer || (modeDuel ? null : demarrer);
+    return (
+      <EcranFin partie={partie} duel={duel} nature={nature} mode={modeDuel ? duel.mode || "501" : config.mode} aGagner={aGagner}
+        resultat={onResultat ? suivi : duel ? resultat || { etat: "envoi" } : null} equipes={suivi?.equipes} onReessayer={onResultat ? suivi?.onReessayer : async () => finDeDuel(await enregistrerFin(duel.id))}
+        onRejouer={rejouer} libelleRejouer={modeDuel ? "Revanche" : "Rejouer"} onTerminer={quitterPartie}>
+        {/* Contre un bot, rien n'est enregistré ailleurs : la publication est la SEULE trace du match. On peut
+            donc encore publier ici, après avoir raté la question de fin de partie ou répondu « Non ». */}
+        {postBot && (
+          <button type="button" className="du-contour" disabled={etatPostBot !== "attente"} onClick={() => publierPostBot()}>
+            <Beer size={20} aria-hidden="true"/>{etatPostBot === "publie" ? "Publié au Comptoir" : etatPostBot === "envoi" ? "Publication…" : "Publier au Comptoir"}
+          </button>
+        )}
+        {/* Partie libre : à partager soi-même (un duel publie sa carte tout seul). */}
+        {nature === "libre" && !onResultat && (
+          <BoutonPartagerComptoir joueur={joueur} style={{ minHeight: 52, borderRadius: 14, fontSize: 16 }} construire={() => cartePartie({ ...partie, mode: config.mode, aGagner, doubleOut: config.doubleOut !== false })}/>
+        )}
+      </EcranFin>
+    );
+  }
 
   // ── ÉCRAN JEU — position fixed, plein écran, zero scroll ─────────────────
   if (!joueurs) return null;

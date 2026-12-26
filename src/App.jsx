@@ -70,6 +70,8 @@ import { inscrireDuel } from "./duel/creerDuel.js";
 import { annulerDrixDuDuel } from "./duel/contester.js";
 import { aContester } from "./duel/preparer.js";
 import { useEnvoi } from "./profil/Composants";
+import { partieFinie } from "./duel/partieFinie.js";
+import { surveillerFins } from "./duel/reprise.js";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
 const isFinishableScore = (s) => s >= 2 && s <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(s);
@@ -1164,6 +1166,7 @@ const HelpModal = ({ emoji="📖", title, items=[], visual=null, onClose }) => (
 // DRIX applied to all 4 players via onResultat intercept.
 const ScoreurDoublette = ({ joueur, setPage }) => {
   const [gameKey, setGameKey] = useState(0);
+
   // Lue une seule fois : effacée à la fin du match, elle manquait ensuite à « Rejouer le match ».
   const [config] = useState(() => {
     try { return JSON.parse(localStorage.getItem("dp_doublette")||"null"); }
@@ -1172,6 +1175,7 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   // Les scores enregistrés, partie par partie : { 0: { id: drix }, 1: … }. La partie en cours garde les
   // scores d'AVANT elle, sinon le gain affiché sur l'écran de fin changerait sous les yeux du joueur.
   const [apres, setApres] = useState({});
+  const [suivis, setSuivis] = useState({});   // où en est l'enregistrement de chaque partie, pour l'écran de fin
 
   if (!config) return <div style={{ textAlign:"center",padding:60,color:C.muted }}>Configuration introuvable.</div>;
 
@@ -1201,18 +1205,24 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   // première du scoreur : on lit le vainqueur dans les manches, jamais dans le nom des équipes.
   const handleResultat = async ({ scoreC, scoreD }) => {
     try { localStorage.removeItem("dp_doublette"); } catch { /* stockage indisponible */ }
+    const partie = gameKey, suivre = (s) => setSuivis((v) => ({ ...v, [partie]: s }));
     const enregistrer = creerEnregistrement({ ...config, mode: config.mode || "501", manches: config.manches || 1, gagneA: scoreC > scoreD, auteur: joueur }, {
       auScore: (id, drix) => setApres((v) => ({ ...v, [gameKey]: { ...v[gameKey], [id]: drix } })),
     });
-    await aLaSuite(async () => { for (;;) {
-      try { await enregistrer(); return; }
+    // Rappelé après un « Abandonner », il reprend où il s'était arrêté : rien ne compte deux fois.
+    const lancer = () => { suivre({ etat: "envoi" }); return aLaSuite(async () => { for (;;) {
+      try { suivre({ etat: "ok", lignes: await enregistrer() }); return; }
       catch (e) {
         console.error("DRIX doublette:", e);
         // Fermer la fenêtre sans répondre (null) relance l'enregistrement : seul « Abandonner » abandonne.
-        if (await confirmer("Cette doublette n'est pas encore entièrement enregistrée.\nVérifie ta connexion, puis réessaie.", { ok: "Réessayer", annuler: "Abandonner" }) === false) return;
+        if (await confirmer("Cette doublette n'est pas encore entièrement enregistrée.\nVérifie ta connexion, puis réessaie.", { ok: "Réessayer", annuler: "Abandonner" }) === false) { suivre({ etat: "echec", fragile: true, onReessayer: lancer }); return; }
       }
-    } });
+    } }); };
+    await lancer();
   };
+  // Les DRIX réellement écrits, joueur par joueur. Tant qu'ils ne le sont pas : null, jamais une estimation.
+  const suivi = suivis[gameKey] || { etat: "envoi" }, ligneDe = (id) => suivi.lignes?.find((l) => l.joueur_id === id);
+  const equipes = [config.teamA, config.teamB].map((e) => e.map((p) => { const l = ligneDe(p.id); return { nom: p.pseudo || "?", drix: l ? { avant: l.drix_avant, apres: l.drix_apres, variation: l.variation } : null }; }));
 
   const handleRejouer = () => {
     const aJour = (equipe) => equipe.map((p) => ({ ...p, drix: drixAvant(p, gameKey + 1) }));
@@ -1220,16 +1230,12 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
     setGameKey(k => k + 1);
   };
 
-  const teamPlayersDisplay = [
-    `${config.teamA[0]?.pseudo||"?"} & ${config.teamA[1]?.pseudo||"?"}`,
-    `${config.teamB[0]?.pseudo||"?"} & ${config.teamB[1]?.pseudo||"?"}`,
-  ];
-
   return (
     <Scoreur
       key={gameKey}
       duel={fakeDuel}
       drixData={drixData}
+      suivi={{ ...suivi, equipes }}
       onResultat={handleResultat}
       onRejouer={handleRejouer}
       onDuelTermine={() => { try { localStorage.removeItem("dp_doublette"); } catch {} }}
@@ -7767,6 +7773,8 @@ export default function App() {
   }, []);
   // Expose globalement pour les modules importés
   useEffect(() => { window.dpToast = showToast; return () => { delete window.dpToast; }; }, [showToast]);
+  // Un match fini sans réseau : son résultat repart tout seul (src/duel/reprise.js).
+  useEffect(() => surveillerFins((texte) => showToast(texte, "success", 5000)), [showToast]);
   const [installPrompt,setInstallPrompt]=useState(null);
   const [isInstalled,setIsInstalled]=useState(false);
   const [showEmailRequired,setShowEmailRequired]=useState(false);
@@ -8152,6 +8160,8 @@ export default function App() {
     p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
+  const seReprend = (p) => p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-");
+
   // Fin d'un jeu : on revient à l'écran qui l'a lancé (« Défis du jour » ou « Autres jeux »).
   const quitterDefi = (p) => sortirDuJeu((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
   const quitterArcade = (p) => nav(p === "jeux" ? "jeux-flechettes" : p);
@@ -8166,7 +8176,7 @@ export default function App() {
     ouvrirPage(h);
   };
   const navSafe = (targetPage) => {
-    if (isGamePage(pageRef.current)) { setPendingNav(targetPage); }
+    if (isGamePage(pageRef.current) && !partieFinie()) { setPendingNav(targetPage); }
     else { nav(targetPage, true); }
   };
 
@@ -8240,8 +8250,8 @@ export default function App() {
       // Fenêtre ouverte (défi, QR code) : « Retour » la ferme, sans quitter l'écran.
       if (fermerFenetre()) { window.history.pushState({ dp: true }, ""); return; }
 
-      if (isGamePage(p)) {
-        setPendingNav(RETOUR);   // page de jeu : on demande d'abord
+      if (isGamePage(p) && !partieFinie()) {
+        setPendingNav(RETOUR);   // partie en cours : on demande d'abord
       } else if (h.length > 1) {
         // Navigation normale → retour dans l'historique interne
         // (sans rouvrir un jeu déjà quitté)
@@ -8276,7 +8286,7 @@ export default function App() {
   const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
   const direct = idDirect(page);   // match regardé : plein cadre, sans en-tête ni barre du bas
   const reglageDuel = estPageDuel(page);   // « Préparer le duel » : le bas de l'écran est à son bouton
-  const sansPied = ecranRefonte || reglageDuel || page === "defi" || page === "defi-ami" || estPageProfil(page) || estComptoir(page) || page === "drix" || !!direct;
+  const sansPied = ecranRefonte || reglageDuel || page === "defi" || page === "defi-ami" || estPageProfil(page) || estComptoir(page) || page === "drix" || page.startsWith("scoreur-duel-") || page === "scoreur-doublette" || !!direct;
   useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
   const profil = { bars, associations, setPage:nav, ouvrirBar:(s)=>{ setBarSlug(s); nav("bar"); }, ouvrirAsso:(s)=>{ setAssoSlug(s); nav("asso"); } };
@@ -8496,21 +8506,14 @@ export default function App() {
       {/* Modale confirmation quitter partie. Au-dessus des écrans de jeu (jusqu'à 100001) : à 2000,
           elle s'ouvrait DERRIÈRE Double Down et ses règles, et « Retour » semblait ne rien faire. */}
       {pendingNav && (
-        <div onClick={()=>setPendingNav(null)} style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:100002,display:"flex",alignItems:"center",justifyContent:"center",padding:20 }}>
-          <div onClick={e=>e.stopPropagation()} style={{ position:"relative",background:"#1a1a1a",border:"1px solid #2a2a2a",borderRadius:20,padding:32,maxWidth:320,width:"100%",textAlign:"center",boxShadow:"0 24px 64px #000000aa" }}>
-            <button onClick={()=>setPendingNav(null)} aria-label="Fermer" style={{ position:"absolute",top:10,right:10,background:"none",border:"none",color:C.muted,fontSize:22,cursor:"pointer",lineHeight:1,padding:"4px 8px",touchAction:"manipulation" }}><X size={18}/></button>
-            <div style={{ marginBottom:12,display:"flex",justifyContent:"center" }}><EmoIcon e="⚠️" size={44} color={C.yellow}/></div>
-            <h2 style={{ fontWeight:800,fontSize:19,marginBottom:8,color:C.text }}>Quitter la partie ?</h2>
-            <p style={{ color:C.muted,fontSize:14,marginBottom:28,lineHeight:1.6 }}>Ta partie en cours sera perdue et les scores ne seront pas sauvegardés.</p>
-            <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
-              <button onClick={()=>setPendingNav(null)}
-                style={{ background:"#14532d",border:"1px solid #22c55e44",borderRadius:12,color:"#22c55e",fontSize:14,fontWeight:700,padding:"13px",cursor:"pointer",touchAction:"manipulation" }}>
-                ▶ Continuer
-              </button>
-              <button onClick={quitterPartie}
-                style={{ background:"#7f1d1d",border:"1px solid #ef444444",borderRadius:12,color:"#ef4444",fontSize:14,fontWeight:700,padding:"13px",cursor:"pointer",touchAction:"manipulation" }}>
-                <EmoIcon e="🚪" size={14} style={{verticalAlign:"-2px",marginRight:5}}/>Quitter
-              </button>
+        <div className="rf" onClick={()=>setPendingNav(null)} style={{ position:"fixed",inset:0,background:"#000000cc",zIndex:100002,display:"flex",alignItems:"center",justifyContent:"center",padding:20 }}>
+          <div role="alertdialog" aria-modal="true" aria-label="Quitter la partie ?" onClick={e=>e.stopPropagation()} style={{ background:"#17171F",border:"1px solid rgba(222,168,87,.45)",borderRadius:20,padding:"26px 22px 22px",maxWidth:340,width:"100%",textAlign:"center",boxShadow:"0 24px 64px #000000aa" }}>
+            <h2 style={{ fontWeight:800,fontSize:20,margin:"0 0 10px" }}>Quitter la partie ?</h2>
+            {/* Un duel et un match de tournoi sont gardés sur le téléphone (dp_game_…) : dire « perdue » était faux. */}
+            <p style={{ fontSize:15,margin:"0 0 22px",lineHeight:1.5,opacity:.85 }}>{seReprend(page) ? `Le match reste sur ce téléphone : tu peux le reprendre pendant 6 heures, depuis ${page.startsWith("scoreur-potes-") ? "le tournoi" : "Rivalité"}.` : "Ta partie en cours sera perdue et les scores ne seront pas sauvegardés."}</p>
+            <div style={{ display:"grid",gap:10 }}>
+              <button autoFocus className="rf-bouton" onClick={()=>setPendingNav(null)}>Continuer la partie</button>
+              <button className="rf-bouton contour" onClick={quitterPartie}>Quitter</button>
             </div>
           </div>
         </div>
@@ -8560,7 +8563,7 @@ export default function App() {
                 animation: "toastIn .3s cubic-bezier(.4,1.4,.6,1) both",
               }}>
                 <span style={{ display:"flex", color: c.border }}><EmoIcon e={c.icon} size={15} color={c.border}/></span>
-                <span style={{ flex: 1 }}>{t.message}</span>
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{t.message}</span>
               </div>
             );
           })}

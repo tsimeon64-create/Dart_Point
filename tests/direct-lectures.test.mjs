@@ -382,12 +382,12 @@ await test("changement rapide de match : l'ancien se tait, rien ne passe de l'un
 await test("victoire : résultat officiel lu, puis une relecture toutes les 30 secondes", async () => {
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")], duels: [{ id: "d1", statut: "termine", gagnant_id: "ami", challenger_id: "ami", defie_id: "x", score_manches_challenger: 2, score_manches_defie: 0 }] }), p = partie(b, { j1: "ami", j2: "x", duel_id: "d1" }).manche(), m = await suivre(b, moi);
   assert.equal(b.compter("duels"), 0); p.jouer(60, 180, 60, 180, 60, 141);
-  await avancer(5 * S); assert.deepEqual([m.lire().match.etape, m.lire().match.resultat.gagnant, score(m.lire()), b.compter("duels")], ["fini", 0, "2–0", 1]);
+  await avancer(5 * S); assert.deepEqual([m.lire().match.etape, m.lire().match.resultat.gagnant, score(m.lire()), b.compter("duels")], ["fini", 1, "0–2", 1]);
   await avancer(5 * S); const n = b.compter("live_volees"); await avancer(29 * S); assert.equal(b.compter("live_volees"), n); await avancer(S); assert.equal(b.compter("live_volees"), n + 1); m.arreter();
 });
 await test("dernière volée annulée au scoreur : l'ancien résultat est oublié", async () => {
   const moi = nouveau(), duel = { id: "d1", statut: "termine", gagnant_id: "ami", challenger_id: "ami", defie_id: "x" }, b = base({ amis: [amitie(moi, "ami")], duels: [duel] }), p = partie(b, { j1: "ami", j2: "x", duel_id: "d1", aGagner: 1 }).manche(), m = await suivre(b, moi);
-  assert.equal(m.lire().match.resultat.gagnant, 0);
+  assert.equal(m.lire().match.resultat.gagnant, 1, "dans un duel, le challenger (« ami ») est à droite");
   b.tables.live_volees.pop(); Object.assign(p.s, { statut: "en_cours", score1: 0, stats_j1: { ...p.s.stats_j1, volees: 2, flech: 6, total_pts: 360, reste: 141 } }); await avancer(30 * S);
   assert.deepEqual([m.lire().match.etape, m.lire().match.resultat], ["en_cours", null]);
   p.s.statut = "termine"; b.panne = (c) => (c.startsWith("duels") ? 500 : null); await avancer(5 * S);
@@ -397,7 +397,7 @@ await test("appli du scoreur fermée : interrompu, sans vainqueur ; puis la repr
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")], duels: [{ id: "d1", statut: "accepte", challenger_id: "ami", defie_id: "x" }] }), p = partie(b, { j1: "ami", j2: "x", duel_id: "d1" }).manche(), m = await suivre(b, moi);
   p.s.statut = "termine"; b.panne = (c) => (c.startsWith("duels") ? 500 : null); await avancer(5 * S);
   assert.deepEqual([m.lire().match.etape, m.lire().lien.coupe], ["en_cours", true], "tant que le duel n'a pas répondu, on n'annonce rien");
-  b.panne = () => null; await avancer(5 * S); assert.deepEqual([m.lire().match.etape, m.lire().match.resultat, m.lire().suite, score(m.lire())], ["interrompu", null, null, "1–0"]);
+  b.panne = () => null; await avancer(5 * S); assert.deepEqual([m.lire().match.etape, m.lire().match.resultat, m.lire().suite, score(m.lire())], ["interrompu", null, null, "0–1"]);
   partie(b, { id: uuid(2), j1: "ami", j2: "x", duel_id: "d1" }); await avancer(30 * S); assert.equal(m.lire().suite, uuid(2)); m.arreter();
 });
 await test("une erreur imprévue n'arrête pas les relectures", async () => {
