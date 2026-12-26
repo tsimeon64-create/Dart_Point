@@ -14,5 +14,9 @@ export const estComptoir = (page) => !!lireComptoir(page);
 // Une carte visée se place toute seule : la coquille ne remet pas la position.
 export const viseUneCarte = (page) => !!lireComptoir(page)?.refId;
 
+let discussion = null;   // la cloche parle d'un commentaire : la carte visée ouvrira sa discussion, une seule fois
+export const viserDiscussion = (id) => { discussion = String(id); };
+export const prendreDiscussion = (id) => { const oui = discussion === String(id); discussion = null; return oui; };
+
 export const pageDirect = (id) => `direct-${id}`;
 export const idDirect = (page) => (String(page || "").startsWith("direct-") ? String(page).slice("direct-".length) || null : null);

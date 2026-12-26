@@ -23,6 +23,12 @@ const surManche = (match, m, i) => {
 };
 const fins = ({ reussies, tentees }) => (reussies === null || tentees === null || reussies > tentees ? VIDE : `${nombre(reussies)} sur ${nombre(tentees)}`);
 
+// Sur les manches qu'il a gagnées, et seulement si le compte de CHACUNE est sûr.
+const parManche = (match, i) => {
+  const l = match.manches.filter((m) => m.gagnant === i && m.finition !== null && m.flechettes[i] !== null);
+  return l.length > 0 && l.length === match.joueurs[i].manches ? l.reduce((s, m) => s + m.flechettes[i], 0) / l.length : null;
+};
+
 // [libellé, valeurs des deux joueurs, décimales, sans barre]
 const lignesDe = (match, m) => {
   const s = m ? [0, 1].map((i) => surManche(match, m, i)) : match.joueurs.map((j) => ({ ...j.stats, manches: j.manches, reste: j.reste }));
@@ -38,6 +44,7 @@ const lignesDe = (match, m) => {
     !m && ["Manches gagnées", deux((x) => x.manches)],
     !m && ["Fins réussies", deux((x) => fins(x.finitions)), 0, true],
     m ? ["Finition", deux((x) => x.finition), 0, true] : ["Meilleure finition", deux((x) => x.finitions.meilleure)],
+    !m && ["Fléchettes par manche gagnée", [parManche(match, 0), parManche(match, 1)], 1],
     ["Volées jouées", deux((x) => x.volees)],
     ["Points marqués", deux((x) => x.points)],
     ["Busts", deux((x) => x.busts)],

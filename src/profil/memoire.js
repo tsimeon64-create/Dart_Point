@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 
 const MAX = 40;
 const ecrans = new Map();   // page → { y, etats }
+export const etatGarde = (page, cle) => ecrans.get(page)?.etats[cle];   // lu depuis un autre écran
 const fiche = (page) => {
   if (!ecrans.has(page)) {
     if (ecrans.size >= MAX) ecrans.delete(ecrans.keys().next().value);

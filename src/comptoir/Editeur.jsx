@@ -33,7 +33,7 @@ export const Editeur = ({ fil, onPublie }) => {
   useEffect(garder, [texte, photo, audience, joueur.id, fil]); // eslint-disable-line
   useEffect(() => () => clearTimeout(repli.current), []);
   useHauteur(champ, texte, 220, deplie);
-  const nettoyer = () => { setTexte(""); setPhoto(null); setErreur(""); setOuvert(false); essai.current = null; };
+  const nettoyer = () => { setTexte(""); setPhoto(null); setErreur(""); setOuvert(false); setAudience((x) => (x === "amis" ? x : fil)); essai.current = null; };
   // Parti pendant qu'on regardait un autre onglet : le brouillon a été oublié, la case se vide aussi.
   useEffect(() => {
     if (envoyait.current && !enCours) { const b = lireBrouillon(joueur.id, fil); if (!b?.texte && !b?.photo) nettoyer(); }
@@ -49,7 +49,7 @@ export const Editeur = ({ fil, onPublie }) => {
     finally { if (vivant.current) setLecture(false); }
   };
   // « Mes amis » choisi dans Général reste « Mes amis ». Dans Amis, on revient toujours à Amis.
-  const vider = () => { nettoyer(); setAudience((x) => (x === "amis" ? x : fil)); oublierBrouillon(joueur.id, fil); };
+  const vider = () => { nettoyer(); oublierBrouillon(joueur.id, fil); };
 
   const publier = () => envoyer(async () => {
     const contenu = texte.trim() || "📷", publique = audience === "general";
@@ -66,7 +66,7 @@ export const Editeur = ({ fil, onPublie }) => {
       const p = avant || (publique ? (await callWall("addPost", { contenu: texte.trim(), imageUrl: photo }))?.post : await publierAmis(joueur, contenu, photo));
       if (!p?.id) throw new Error("publication non enregistrée");
       publiees.add(p.id);
-      oublierBrouillon(joueur.id, fil);
+      garderBrouillon(joueur.id, fil, { audience, garder: fil === "general" && audience === "amis" });   // le texte est oublié, le choix « Mes amis » reste
       onPublie(audience, publique ? elementPublic(p) : elementPost(p));
       window.dpToast?.(a.fait, "success");
       if (vivant.current) { vider(); champ.current?.blur(); }

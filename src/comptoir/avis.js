@@ -13,6 +13,7 @@ const COMS = "select=id,ref_id,joueur_id,joueur_pseudo,contenu,date";
 
 export const creerReactions = ({ lire = sb, appeler = callWall, connus = connaitre } = {}) => {
   const m = creerMagasin({ ref: {}, erreur: false }), enVol = new Set(), gestes = new Map();
+  const rates = new Set();   // cartes dont la lecture a échoué : relues avec la suivante
   const ajouts = [], otes = new Set();   // ce que j'ai écrit ou supprimé : une lecture partie avant ne doit pas l'effacer
   const poser = (id, f) => m.poser((e) => ({ ...e, ref: { ...e.ref, [id]: { ...reactionDe(e, id), ...f(reactionDe(e, id)) } } }));
   const tout = (chemin) => sbToutes(chemin, { lire });
@@ -28,20 +29,22 @@ export const creerReactions = ({ lire = sb, appeler = callWall, connus = connait
   };
   const siens = (id, lus, avant) => [...lus.filter((c) => !otes.has(c.id)), ...ajouts.slice(avant).filter((a) => a.id === id && !otes.has(a.c.id) && !lus.some((c) => c.id === a.c.id)).map((a) => a.c)];
   const charger = async (tous, moiId) => {
-    const ids = [...new Set(tous)].filter((id) => id && !estFabriquee(id));
-    if (!ids.length) return;
+    const demandes = [...new Set(tous)].filter((id) => id && !estFabriquee(id));
+    if (!demandes.length) return;
+    const ids = [...new Set([...demandes, ...rates])];
     const avant = ajouts.length;
     try {
       const [aimes, coms] = await Promise.all([lireAimes(ids, moiId), parPaquets(ids, (l) => tout(`wall_comments?ref_id=in.(${l})&order=date.asc,id.asc&${COMS}`))]);
       const parRef = Object.fromEntries(ids.map((id) => [id, []]));
       coms.forEach((c) => parRef[c.ref_id]?.push(c));
+      ids.forEach((id) => rates.delete(id));
       m.poser((e) => {
         const ref = { ...e.ref };
         ids.forEach((id) => { ref[id] = { ...reactionDe(e, id), ...aimes(e, id), coms: siens(id, parRef[id], avant) }; });
-        return { ref, erreur: false };
+        return { ref, erreur: rates.size > 0 };
       });
       connus({ ids: coms.map((c) => c.joueur_id) }, lire);
-    } catch { m.poser((e) => ({ ...e, erreur: true })); throw new Error("reactions"); }
+    } catch { demandes.forEach((id) => rates.add(id)); m.poser((e) => ({ ...e, erreur: true })); throw new Error("reactions"); }
   };
 
   return {

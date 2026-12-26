@@ -7,7 +7,7 @@ import { ListeDirect, BandeDirect } from "../direct/ListeDirect";
 import { useDirects } from "../direct/useDirects.js";
 import { Attente, Onglets, useVivant } from "../profil/Composants";
 import { compte, nombre } from "../profil/formats.js";
-import { ouvrirEcran, useEtatEcran } from "../profil/memoire.js";
+import { etatGarde, ouvrirEcran, useEtatEcran } from "../profil/memoire.js";
 import { Decor, Illustration } from "../refonte/Illustration";
 import { demanderConnexion } from "../refonte/destination.js";
 import { confirmer } from "../uiConfirm.jsx";
@@ -20,7 +20,7 @@ import { parJour, regrouper } from "./fil.js";
 import { Nom, Portrait } from "./Joueur";
 import { lireCible, peutVoirCible, presenter } from "./lectures.js";
 import { useMagasin } from "./magasin.js";
-import { PAGES_FIL, lireComptoir } from "./route.js";
+import { PAGES_FIL, lireComptoir, prendreDiscussion } from "./route.js";
 import { lireJoueurSemaine } from "./semaine.js";
 import { usePeutEcrire, verifierSession } from "./session.js";
 import "./comptoir.css";
@@ -92,6 +92,7 @@ const SansAmis = ({ setPage, allerA }) => (
   <div className="pf-carte cp-vide"><h2 className="pf-h2">Ton Comptoir t'attend</h2><p className="pf-leg">Ajoute des joueurs que tu connais : leurs matchs et leurs messages arriveront ici.</p>
     <button type="button" className="rf-bouton" onClick={() => setPage("joueurs")}>Découvrir des joueurs</button><button type="button" className="rf-bouton contour" onClick={() => allerA("general")}>Voir Général</button></div>
 );
+const SEMAINE = 7 * 86400000;
 const ecrire = () => document.querySelector(".cp-editeur textarea")?.focus();
 
 // ── Un fil : éditeur, bande du direct, cartes jour par jour ────────────────────
@@ -99,7 +100,7 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
   const [c, garder] = useEtatEcran(page, "controle", null), vivant = useVivant();
   // Le contrôle gardé appartient à UN joueur : après une reconnexion, on repart d'un fil neuf.
   const cle = `${fil}|${joueur?.id || ""}`, controle = useMemo(() => (c?.cle === cle ? c.controle : creerControle({ genre: fil, moi: joueur && { id: joueur.id, pseudo: joueur.pseudo } })), [cle]); // eslint-disable-line
-  const e = useMagasin(controle.magasin), sansAvis = useMagasin(controle.reactions.magasin, (x) => x.erreur), peut = usePeutEcrire(), [maintenant, setMaintenant] = useState(Date.now), vise = useRef(null), [eclat, setEclat] = useState(false);
+  const e = useMagasin(controle.magasin), sansAvis = useMagasin(controle.reactions.magasin, (x) => x.erreur), peut = usePeutEcrire(), [maintenant, setMaintenant] = useState(Date.now), vise = useRef(null), [eclat, setEclat] = useState(false), [discuter, setDiscuter] = useState(null);
 
   useEffect(() => { garder({ cle, controle }); if (!controle.magasin.lire().relu) controle.suite(); }, [controle]); // eslint-disable-line
   useEffect(() => { if (joueur) seConnaitre(joueur); }, [joueur]);
@@ -116,6 +117,7 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
     if (!element || !vise.current || cible.montree) return;
     cible.montree = true;   // au retour d'un profil, on ne la surligne pas une seconde fois
     vise.current.focus({ preventScroll: true }); setEclat(true);
+    if (prendreDiscussion(element.id)) setDiscuter(element.id);
     const t = setTimeout(() => setEclat(false), 5000);
     return () => clearTimeout(t);
   }, [element]); // eslint-disable-line
@@ -128,11 +130,14 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
   };
   const actualiser = async () => { const ok = await controle.rafraichir(); if (!vivant.current) return; if (ok) { try { window.scrollTo({ top: 0 }); } catch { /* rien */ } } else window.dpToast?.("Impossible d'actualiser pour l'instant.", "error"); };
   useEffect(() => { outils.current = actualiser; return () => { outils.current = null; }; });   // bouton de la bannière
-  // Publié ailleurs que dans ce fil : l'autre onglet repartira d'une lecture neuve.
-  const publie = (audience, x) => { if (audience === fil) controle.ajouter(x); else ouvrirEcran(PAGES_FIL[audience]); };
+  // Publié ailleurs que dans ce fil : l'autre onglet le reçoit s'il est déjà lu, sinon il repartira d'une lecture neuve.
+  const publie = (audience, x) => {
+    const autre = etatGarde(PAGES_FIL[audience], "controle");
+    if (audience === fil) controle.ajouter(x); else if (autre?.cle === `${audience}|${joueur.id}`) autre.controle.ajouter(x); else ouvrirEcran(PAGES_FIL[audience]);
+  };
   const carte = (x) => <Isoler key={x.id}><Carte e={x} onSupprimer={supprimer}/></Isoler>;
 
-  const contexte = useMemo(() => ({ joueur, page, setPage, bars, ouvrirBar, maintenant, reactions: controle.reactions }), [joueur, page, setPage, bars, ouvrirBar, maintenant, controle]);
+  const contexte = useMemo(() => ({ joueur, page, setPage, bars, ouvrirBar, maintenant, discuter, reactions: controle.reactions }), [joueur, page, setPage, bars, ouvrirBar, maintenant, discuter, controle]);
   // Le joueur de la semaine se glisse après deux cartes : les nouvelles des amis passent d'abord.
   const total = jours.reduce((s, j) => s + j.elements.length, 0), apres = fil === "amis" ? Math.min(2, total) : 0, semaine = fil === "amis" && <JoueurSemaine joueur={joueur}/>;
   let rang = 0;
@@ -152,6 +157,7 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
 
       {!general && e.etat === "ok" && e.amis === 0 && <SansAmis setPage={setPage} allerA={allerA}/>}
       {e.neuves > 0 && <div className="cp-neuves-bande"><button type="button" className="cp-neuves" onClick={actualiser}><ArrowUp size={18} aria-hidden="true"/>{e.neuves >= 30 ? "Plus de 30" : e.neuves} {e.neuves > 1 ? "nouvelles publications" : "nouvelle publication"}</button></div>}
+      {e.etat === "ok" && e.elements.length > 0 && maintenant - e.elements[0].date > SEMAINE && <p className="pf-mini" role="status">Rien de neuf depuis une semaine. {joueur && <button type="button" className="cp-lien" onClick={ecrire}>Lancer une discussion</button>} <button type="button" className="cp-lien" onClick={() => allerA("direct")}>Voir les matchs</button></p>}
       <div className="cp-liste" aria-busy={occupe}>
         {jours.map((j) => <section key={j.titre} aria-label={j.titre}><h2 className="cp-jour">{j.titre}</h2>{j.elements.map((x) => (++rang === apres ? <Fragment key={x.id}>{carte(x)}{semaine}</Fragment> : carte(x)))}</section>)}
         {!apres && e.etat === "ok" && semaine}
@@ -183,6 +189,7 @@ const Accueil = ({ page }) => (
 const Corps = ({ page, route, joueur, allerA, trouverFil, outils, ...reste }) => {
   const [cible, relireCible] = useCible(route.refId, joueur, page), fil = route.refId ? cible?.fil || null : route.fil;
   useEffect(() => { trouverFil(fil); }, [fil, trouverFil]);
+  useEffect(() => { if (cible !== "panne") return undefined; outils.current = relireCible; return () => { outils.current = null; }; });   // bouton de la bannière
   if (route.refId && cible === "panne") return <div className="rf-carte rf-message" role="alert"><span>Cette publication n'a pas pu être lue.</span><button type="button" onClick={relireCible}>Réessayer</button></div>;
   if (fil === null) return <Attente hauteurs={[260, 150]} texte="Recherche de la publication…"/>;
   if (fil === "direct") return <ListeDirect joueur={joueur} setPage={reste.setPage} page={page}/>;
@@ -203,7 +210,7 @@ export const Comptoir = ({ page, joueur, setPage, changerOnglet, bars, ouvrirBar
         <Decor className="cp-pub" sizes="(min-width: 768px) 1200px, 200vw"/>
         <Illustration nom="comptoir" className="cp-tireuses" sizes="200px" prioritaire/>
         <h1>Le Comptoir</h1>
-        <button type="button" className={`rf-icone${tour ? " tourne" : ""}`} aria-label="Actualiser" onClick={actualiser}><RefreshCw size={22} aria-hidden="true"/></button>
+        {(joueur || actif === "general" || route.refId) && <button type="button" className={`rf-icone${tour ? " tourne" : ""}`} aria-label="Actualiser" onClick={actualiser}><RefreshCw size={22} aria-hidden="true"/></button>}
       </header>
       <Onglets nom="Le Comptoir" panneau={panneau} actif={actif} onChange={allerA}
         liste={[{ cle: "amis", nom: "Amis" }, { cle: "general", nom: "Général", neuf: nouveaux }, { cle: "direct", nom: "Direct", neuf: directs.matchs?.length || 0, sens: " en cours" }]}/>

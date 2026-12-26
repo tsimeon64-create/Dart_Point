@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { sb } from "../base.js";
 import { connaitre } from "../comptoir/annuaire.js";
 import { creerMagasin, useMagasin } from "../comptoir/magasin.js";
-import { creerBoucle, duelDe, lireDirects, lireTypes, mesAmis } from "./lectures.js";
+import { creerBoucle, duelDe, lireDirects, lireTypes, lireVoleesDe, mesAmis } from "./lectures.js";
 import { directsVisibles } from "./selection.js";
 
 const CADENCE = 10000, PERIME = 60000;
@@ -25,7 +25,11 @@ export const creerDirects = (lire = sb) => {
     try {
       const amis = await mesAmis(qui, l, frais), lues = await lireDirects([qui, ...amis], Date.now(), l);
       if (!actuel()) return null;
-      const matchs = directsVisibles(lues, { moi: qui, amis, maintenant: Date.now() });
+      const visibles = directsVisibles(lues, { moi: qui, amis, maintenant: Date.now() });
+      // Ratées, les volées manquent à la carte (pas de tour), jamais à la liste.
+      const volees = visibles.length ? await lireVoleesDe(visibles.map((s) => s.id), l).catch(() => null) : null;
+      if (!actuel()) return null;
+      const matchs = visibles.map((s) => ({ ...s, volees: volees && volees.filter((v) => v.session_id === s.id) }));
       connaitre({ ids: matchs.flatMap((s) => [s.joueur1_id, s.joueur2_id]) }, lire);   // les photos, une fois par joueur
       m.poser({ moi: qui, etat: "ok", matchs: typer(matchs), amis, relu: Date.now() });
       // Le type arrive après : la liste ne l'attend pas, et s'en passe s'il manque.

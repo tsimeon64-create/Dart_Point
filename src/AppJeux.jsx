@@ -1967,13 +1967,18 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     try {
       const format = manches === 1 ? "Bo1" : `Bo${manches * 2 - 1}`;
       const sv = parseInt(mode) || 501;
-      const initSt = { moy:0, volees:0, total_pts:0, nb180:0, reste:sv, max_finish:0, busts:0 };
+      // Partie reprise après une coupure : la nouvelle session part du vrai score, pas de 0–0.
+      const etatInitial = (j) => {
+        const flech = j?.flechettes || 0, tours = j?.tours || [];
+        return { moy: flech > 0 ? Math.round(j.totalPoints / flech * 3 * 10) / 10 : 0, volees: tours.length, flech, total_pts: j?.totalPoints || 0, nb180: tours.filter(v => v === 180).length, reste: j?.score ?? sv, max_finish:0, busts:0 };
+      };
       const body = {
         mode, format,
         joueur1_id:p1.id, joueur1_pseudo:p1.pseudo, joueur1_drix:p1.drix,
         joueur2_id:p2.id, joueur2_pseudo:p2.pseudo, joueur2_drix:p2.drix,
         debut:Date.now(), statut:"en_cours",
-        score1:0, score2:0, stats_j1:initSt, stats_j2:initSt,
+        score1: joueurs?.[0]?.manchesGagnees || 0, score2: joueurs?.[1]?.manchesGagnees || 0,
+        stats_j1: etatInitial(joueurs?.[0]), stats_j2: etatInitial(joueurs?.[1]),
         ...(botSide ? { bot_side: botSide } : {}), // colonne ajoutée par migration ; seulement en mode bot
         ...(duelId ? { duel_id: duelId } : {}),     // seulement pour un vrai duel
       };

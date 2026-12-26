@@ -48,8 +48,10 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
     // La première fois, on vérifie d'abord que ce joueur a le droit de regarder. Ensuite tout part
     // ensemble : score, volées, messages et réactions sont ceux du même instant.
     const avance = ouvert ? suivre() : null;
-    const [s, a] = await Promise.all([lireSession(id, l), moi === null ? Promise.resolve([]) : mesAmis(moi, l, frais)].map(essai));
-    const acces = s && a ? (await essai(droit(s.valeur, a.valeur, l)))?.valeur : null;
+    let [s, a] = await Promise.all([lireSession(id, l), moi === null ? Promise.resolve([]) : mesAmis(moi, l, frais)].map(essai));
+    let acces = s && a ? (await essai(droit(s.valeur, a.valeur, l)))?.valeur : null;
+    // La liste d'amis peut avoir 2 minutes : on la relit avant de refuser un ami tout juste accepté.
+    if (acces === "interdit" && !frais) { a = await essai(mesAmis(moi, l, true)); acces = a ? (await essai(droit(s.valeur, a.valeur, l)))?.valeur : null; }
     if (!actuel()) return null;
     if (acces && acces !== "ok") {   // retiré ou jamais permis : rien ne reste, même en mémoire
       ouvert = false; volees = null; listes = { messages: { serveur: [], locaux: [] }, reactions: { serveur: [], locaux: [] } };

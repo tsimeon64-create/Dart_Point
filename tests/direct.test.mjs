@@ -345,6 +345,7 @@ test("pas de détail des fléchettes : detail null, moyenne de manche inconnue p
   assert.equal(e.joueurs[0].stats.moyenne, m.session.stats_j1.moy);
   // Une seule fin : le total suffit.
   assert.deepEqual(scoreur({ aGagner: 2 }).suite(180, 60, 180, 60, 101, 60, [40, 1]).etat().manches[0].moyennes, [150.3, 60]);
+  assert.deepEqual(scoreur({ aGagner: 2 }).suite(180, 60, 180, 60, 101, 60, [40, 1]).etat().manches[0].flechettes, [10, 9]);
   // Après le match, le duel donne les fléchettes de chaque manche.
   m.suite(180, 60, 180, 60, 141);
   const duel = { statut: "termine", challenger_id: G, defie_id: L, gagnant_id: G, score_manches_challenger: 3, score_manches_defie: 0,

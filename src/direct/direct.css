@@ -104,6 +104,8 @@
 
 /* ── Onglet Direct ── */
 .rf .dl-panneau { scroll-margin-top: calc(var(--pf-haut) + 60px); }
+/* Au clavier, l'élément visé s'arrête SOUS les barres collées. */
+.rf .dl-panneau :is(summary, .pf-lien, .pf-segments button, .rf-bouton.plein, .do-reaction) { scroll-margin-top: calc(var(--pf-haut) + 60px); }
 /* Onglets collés : un onglet court ne fait pas remonter la page d'un coup. */
 .rf.dl[data-defile] .dl-panneau { min-height: calc(100vh - var(--pf-haut) - 60px); min-height: calc(100dvh - var(--pf-haut) - 60px); }
 .rf .dl-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--dl-ecart); align-items: start; }

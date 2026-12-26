@@ -19,7 +19,7 @@ import { estComptoir } from "./route.js";
 import { verifierSession } from "./session.js";
 
 const MAX = 1000;
-const panneReseau = (quoi) => window.dpToast?.(typeof navigator !== "undefined" && navigator.onLine === false ? "Tu es hors connexion. Réessaie dès que le réseau revient." : `${quoi} n'est pas passé. Réessaie.`, "error");
+const panneReseau = (quoi) => window.dpToast?.(typeof navigator !== "undefined" && navigator.onLine === false ? "Tu es hors connexion. Réessaie dès que le réseau revient." : `${quoi} Réessaie.`, "error");
 
 const useReaction = (id) => { const { reactions } = useFil(); return useMagasin(reactions.magasin, (e) => reactionDe(e, id)); };
 const useAimer = (id, quoi) => {
@@ -32,7 +32,7 @@ const useAimer = (id, quoi) => {
 };
 
 const Coeur = ({ id, quoi, petit = false }) => {
-  const r = useReaction(id), aimer = useAimer(id, "Ton j'aime");
+  const r = useReaction(id), aimer = useAimer(id, "Ton j'aime n'est pas passé.");
   return (
     <button type="button" className={`cp-coeur${petit ? " petit" : ""}`} aria-pressed={r.moi} aria-label={`J'aime ${quoi}`} onClick={aimer}>
       <Heart size={petit ? 18 : 26} fill={r.moi ? "currentColor" : "none"} strokeWidth={r.moi ? 0 : 2} aria-hidden="true"/>{!petit && r.n === 0 && <span aria-hidden="true">J'aime</span>}
@@ -62,8 +62,13 @@ const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
   // Après une reconnexion, on revient sur CETTE carte, pas en haut du fil.
   const page = estComptoir(ecran) ? `communaute-${id}` : ecran;
   const lieu = `discussion-${id}`, [texte, setTexte] = useState(() => lireBrouillon(joueur?.id, lieu)?.texte || "");
-  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoiGarde(joueur?.id, lieu), fin = useRef(null), champ = useRef(null), essai = useRef(null);
+  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoiGarde(joueur?.id, lieu), fin = useRef(null), champ = useRef(null), essai = useRef(null), envoyait = useRef(enCours);
   useHauteur(champ, texte, 130);
+  // Parti pendant que la fenêtre était fermée puis rouverte : le brouillon est oublié, la case se vide aussi.
+  useEffect(() => {
+    if (envoyait.current && !enCours && !lireBrouillon(joueur?.id, lieu)?.texte) { setTexte(""); setErreur(""); essai.current = null; }
+    envoyait.current = enCours;
+  }, [enCours]); // eslint-disable-line
   const lire = () => reactions.ouvrirDiscussion(id, joueur?.id).then(() => vivant.current && setLecture("ok")).catch(() => vivant.current && setLecture("panne"));
   useEffect(() => { lire(); }, [id]); // eslint-disable-line
   const ecrire = (t) => { setTexte(t); setErreur(""); garderBrouillon(joueur?.id, lieu, { texte: t }); };
@@ -90,7 +95,7 @@ const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
   });
   const effacer = async (c) => {
     if (!(await confirmer("Supprimer ton commentaire ?", { danger: true, ok: "Supprimer" }))) return;
-    try { await reactions.effacer(id, c.id); } catch (e) { if (estSessionExpiree(e)) verifierSession(joueur, "supprimer ton commentaire", page); else panneReseau("La suppression"); }
+    try { await reactions.effacer(id, c.id); } catch (e) { if (estSessionExpiree(e)) verifierSession(joueur, "supprimer ton commentaire", page); else panneReseau("La suppression n'est pas passée."); }
   };
   return (
     <Fenetre titre={titre} classe="cp-discussion" onFermer={onFermer}>
@@ -131,7 +136,8 @@ const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
 
 // `nom` : quand une carte réunit deux publications, on dit laquelle on aime ou commente.
 export const Reactions = ({ id, quoi = "cette publication", nom = null }) => {
-  const r = useReaction(id), [ouvert, setOuvert] = useState(null), n = r.coms.length;
+  const r = useReaction(id), [ouvert, setOuvert] = useState(null), n = r.coms.length, { discuter } = useFil();
+  useEffect(() => { if (discuter && discuter === id) setOuvert("coms"); }, [discuter, id]);   // la cloche parlait d'un commentaire
   if (!id || estFabriquee(id)) return null;   // une annonce fabriquée n'existe pas en base : rien à rattacher
   return (
     <div className={`cp-reactions${nom ? " nommee" : ""}`} role="group" aria-label={nom ? `Réactions, ${nom}` : "Réactions"}>

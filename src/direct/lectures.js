@@ -78,6 +78,8 @@ export const lireTypes = async (sessions, connus, lire = sb) => {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const lireSession = async (id, lire = sb) => (UUID.test(id) ? (await lire(`live_sessions?id=eq.${id}&select=*`))?.[0] ?? null : null);
 export const lireVolees = (id, lire = sb) => sbToutes(`live_volees?session_id=eq.${id}&order=date.asc,id.asc&select=id,joueur_id,numero_volee,score,reste,date`, { lire });
+// Celles de tous les matchs de la liste, en une demande : à qui le tour, et le vrai score après un « Retour ».
+export const lireVoleesDe = (ids, lire = sb) => parPaquets(ids, (l) => sbToutes(`live_volees?session_id=in.(${l})&order=date.asc,id.asc&select=id,session_id,joueur_id,numero_volee,score,reste,date`, { lire }));
 // ⚠️ Sans joueur_photo : elle est recopiée dans CHAQUE message (~40 Ko), et on relit toutes les 5 secondes.
 export const lireMessages = (id, lire = sb) => {
   const chemin = `live_comments?session_id=eq.${id}&order=date.asc`;
@@ -88,8 +90,10 @@ export const lireReactions = (id, lire = sb) => sbToutes(`live_reactions?session
 // Dans un tournoi entre potes, les joueurs d'une session sont des INSCRIPTIONS.
 // → { [inscription]: identifiant du compte, ou null sans compte } ; vide si ce n'est pas un tournoi.
 export const lireInscrits = async (ids, lire = sb) => {
-  const l = ids.filter(Boolean).length ? await lire(`tournois_potes_joueurs?id=in.(${ids.filter(Boolean).join(",")})&select=id,joueur_id`).catch(colonneAbsente(rien)) : null;
-  return Object.fromEntries((l || []).map((x) => [x.id, x.joueur_id || null]));
+  const vrais = ids.filter(Boolean).join(","), demander = (colonnes) => lire(`tournois_potes_joueurs?id=in.(${vrais})&select=${colonnes}`);
+  const l = vrais ? await demander("id,joueur_id,membres").catch(colonneAbsente(() => demander("id,joueur_id"))).catch(colonneAbsente(rien)) : null;
+  // Une équipe de doublette n'a pas de compte unique : joueur_id n'est que celui qui l'a inscrite.
+  return Object.fromEntries((l || []).map((x) => [x.id, x.membres?.length ? null : x.joueur_id || null]));
 };
 
 // Le résultat officiel : le duel, ou la rencontre du tournoi. Demandé seulement quand ça ne joue

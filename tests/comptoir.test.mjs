@@ -184,6 +184,8 @@ await test("un lien ne montre pas la publication d'un inconnu à qui n'y a pas d
   assert.equal(await peutVoirCible(c("p1", "a1"), moi, b.lire), true); assert.equal(await peutVoirCible(c("p2", "z"), moi, b.lire), false); assert.equal(await peutVoirCible(c("p1", "a1"), null, b.lire), false);
   assert.equal(await peutVoirCible(c("p4", "z"), moi, b.lire), true, "j'y ai commenté"); assert.equal(await peutVoirCible(c("p5", "z", carteDuel("d", "Zoé", "Thomas64")), moi, b.lire), true, "mon match");
   assert.equal(await peutVoirCible({ fil: "general", element: {} }, null, b.lire), true);
+  const partagee = `__PARTIE__|${JSON.stringify({ v: 1, jeu: "x", titre: "Double Down", classement: [{ nom: "Zoé", score: 3 }], faits: [] })}`;
+  assert.equal(await peutVoirCible(c("p6", "z", partagee), moi, b.lire), false, "une partie partagée par un inconnu : refusée, pas en panne"); assert.equal(await peutVoirCible(c("p4", "z", partagee), moi, b.lire), true);
 });
 
 console.log("J'aime et commentaires");
@@ -202,6 +204,10 @@ await test("j'aime refusé : retour en arrière", async () => { const r = reac({
 await test("une relecture pendant un j'aime ne l'efface pas", async () => {
   let finir; const r = reac({ wall_likes: [] }, () => new Promise((o) => { finir = o; }));
   const g = r.aimer("p"); await r.charger(["p"], "moi"); assert.equal(reactionDe(r.magasin.lire(), "p").moi, true); finir({}); await g; assert.equal(reactionDe(r.magasin.lire(), "p").n, 1);
+});
+await test("j'aime illisibles : on le dit jusqu'à ce qu'ils soient relus, et la lecture suivante les reprend", async () => {
+  let panne = true; const b = base({ wall_likes: [{ id: "1", ref_id: "p", joueur_id: "x", date: 1 }] }, { panne: () => panne }), r = creerReactions({ lire: b.lire, appeler: async () => ({}), connus: async () => {} });
+  await assert.rejects(r.charger(["p"], "moi")); assert.equal(r.magasin.lire().erreur, true); panne = false; await r.charger(["q"], "moi"); assert.deepEqual([reactionDe(r.magasin.lire(), "p").n, r.magasin.lire().erreur], [1, false]);
 });
 await test("commentaire : ajouté une fois, jamais de bulle vide", async () => {
   const r = reac({}, async (a, p) => ({ comment: { id: "c1", ref_id: p.refId, contenu: p.contenu } })); await r.commenter("p", "bravo"); await r.commenter("p", "bravo"); assert.equal(reactionDe(r.magasin.lire(), "p").coms.length, 1);

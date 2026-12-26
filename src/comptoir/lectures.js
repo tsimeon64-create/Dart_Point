@@ -182,7 +182,7 @@ export const lireCible = async (id, lire = sb) => {
 export const peutVoirCible = async ({ fil, element }, moi, lire = sb) => {
   if (fil === "general" || element.carte?.genre === "defi") return true;
   if (!moi) return false;
-  const d = element.carte?.d, miens = new Set([moi.id, ...await lireAmis(moi.id, lire)]);
+  const d = element.carte?.genre === "duel" ? element.carte.d : null, miens = new Set([moi.id, ...await lireAmis(moi.id, lire)]);
   if (idsDe([element]).some((x) => miens.has(x))) return true;
   // La carte garde les pseudos du jour du match : on demande au match lui-même qui l'a joué. Les noms
   // ne servent plus que pour les vieilles cartes, qui ne disent pas de quel match elles parlent.

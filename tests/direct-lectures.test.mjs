@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { creerDirects } from "../src/direct/useDirects.js";
 import { creerMatch } from "../src/direct/useMatch.js";
+import { etatDuMatch } from "../src/direct/etat.js";
 import { dernierVu, lienDirect, lireDirects, lireInscrits, lireMessages, lireReactions, lireResultat, lireSuite, lireVolees } from "../src/direct/lectures.js";
 
 let ok = 0;
@@ -135,6 +136,8 @@ await test("inscriptions d'un tournoi : le compte, ou null", async () => {
   const b = base({ tournois_potes_joueurs: [{ id: "i1", joueur_id: "a" }, { id: "i2", joueur_id: null }] });
   assert.deepEqual(await lireInscrits(["i1", "i2"], b.lire), { i1: "a", i2: null });
   assert.deepEqual(await lireInscrits(["a", "b"], b.lire), {}); assert.deepEqual(await lireInscrits([null, ""], b.lire), {});
+  b.tables.tournois_potes_joueurs.push({ id: "i3", joueur_id: "a", membres: [{ pseudo: "A" }, { pseudo: "B" }] }); assert.deepEqual(await lireInscrits(["i1", "i3"], b.lire), { i1: "a", i3: null }, "une équipe n'a pas de compte unique");
+  b.panne = (c) => (c.includes("membres") ? 400 : null); assert.deepEqual(await lireInscrits(["i1"], b.lire), { i1: "a" }, "colonne absente");
   b.panne = () => 400; assert.deepEqual(await lireInscrits(["i1"], b.lire), {});
   b.panne = () => 500; await assert.rejects(lireInscrits(["i1"], b.lire));
 });
@@ -169,6 +172,13 @@ await test("trois écrans, une seule relecture toutes les 10 secondes ; plus rie
   quitter[0](); quitter[1](); await avancer(10 * S); assert.equal(b.compter("live_sessions"), 5);
   quitter[2](); await avancer(5 * MIN); assert.equal(b.compter("live_sessions"), 5); assert.equal(ecoutes.size, 0);
   assert.deepEqual(b.ecritures, []);
+});
+await test("volées lues en une demande pour toute la liste : le tour est connu ; en panne, la liste reste", async () => {
+  const moi = nouveau(), b = base({ amis: [amitie(moi, "ami"), amitie(moi, "ami2")] }), d = creerDirects(b.lire);
+  partie(b, { id: uuid(1), j1: "ami", j2: "x" }).jouer(60); partie(b, { id: uuid(2), j1: "ami2", j2: "y" }).jouer(60, 45); const quitter = d.suivre(moi); await calme();
+  const tour = () => Object.fromEntries(d.lire().matchs.map((s) => [s.id, etatDuMatch({ session: s, volees: s.volees ?? null, maintenant: heure }).auTour]));
+  assert.equal(b.compter("live_volees"), 1); assert.deepEqual(tour(), { [uuid(1)]: 1, [uuid(2)]: 0 });
+  b.panne = (c) => (c.startsWith("live_volees") ? 500 : null); await avancer(10 * S); assert.equal(d.lire().etat, "ok"); assert.deepEqual(tour(), { [uuid(1)]: null, [uuid(2)]: null }); quitter();
 });
 await test("appli cachée : pause ; au retour : lecture immédiate", async () => {
   const moi = nouveau(), b = base(), d = creerDirects(b.lire), quitter = d.suivre(moi); await calme();
@@ -248,6 +258,10 @@ await test("visiteur : un match entre amis reste fermé, ni volées ni tchat dem
   assert.deepEqual([m.lire().etat, m.lire().match, m.lire().session], ["visiteur", null, null]); assert.equal(b.compter("live_volees") + b.compter("live_comments") + b.compter("amis"), 0); await assert.rejects(m.envoyerMessage("coucou")); await assert.rejects(m.reagir("feu")); arreter();
   const t = base({ tournois_potes_joueurs: [{ id: "i1", joueur_id: "ami" }, { id: "i2", joueur_id: null }] }); partie(t, { j1: "i1", j2: "i2" }).jouer(60); const n = creerMatch({ id: uuid(1), joueur: null, lire: t.lire }), fin = n.demarrer(); await calme();
   assert.deepEqual([n.lire().etat, n.lire().tournoi, n.lire().match.joueurs.map((j) => j.id)], ["ok", true, ["ami", null]]); await assert.rejects(n.envoyerMessage("coucou")); await assert.rejects(n.reagir("feu")); fin(); assert.deepEqual(t.ecritures, []);
+});
+await test("ami accepté il y a un instant : la liste d'amis est relue avant de refuser", async () => {
+  const moi = nouveau(), b = base(); partie(b, { j1: "ami", j2: "x" }); let m = await suivre(b, moi); assert.equal(m.lire().etat, "interdit"); m.arreter();
+  b.tables.amis.push(amitie(moi, "ami")); await avancer(20 * S); m = await suivre(b, moi); assert.equal(m.lire().etat, "ok"); m.arreter();
 });
 await test("chargement, puis score, volées, messages et réactions d'un seul coup", async () => {
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")], live_comments: [{ id: 1, session_id: uuid(1), joueur_id: "x", joueur_pseudo: "X", contenu: "Allez", date: 5 }], live_reactions: [{ id: 1, session_id: uuid(1), joueur_id: "x", type: "feu" }] });

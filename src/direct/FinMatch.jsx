@@ -40,7 +40,7 @@ export const FinMatch = ({ match, session, photos, suite, setPage, repere, onMan
 export const Interrompu = ({ suite, setPage, onComptoir }) => (
   <section className="pf-carte dl-coupure" aria-label="Retransmission interrompue">
     <h2 className="pf-h2">Retransmission interrompue</h2>
-    <p>{suite ? "La partie a repris dans une nouvelle retransmission. Au-dessus, le dernier score connu ici." : "Au-dessus, le dernier score connu. On ne sait pas comment la partie s'est finie, donc aucun vainqueur n'est annoncé."}</p>
-    <Boutons suite={suite} texteSuite="Suivre la reprise" setPage={setPage} onComptoir={onComptoir}/>
+    <p>{suite ? "Ces deux joueurs ont lancé une nouvelle retransmission. Au-dessus, le dernier score connu ici." : "Au-dessus, le dernier score connu. On ne sait pas comment la partie s'est finie, donc aucun vainqueur n'est annoncé."}</p>
+    <Boutons suite={suite} texteSuite="Voir leur match en cours" setPage={setPage} onComptoir={onComptoir}/>
   </section>
 );

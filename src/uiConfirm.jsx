@@ -14,6 +14,7 @@
 //  Il faut que <ConfirmHost/> soit monté une seule fois, à la racine de App.
 // ═══════════════════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef, useCallback } from "react";
+import { inscrireFenetre } from "./profil/memoire.js";
 
 // Rempli par <ConfirmHost/> au montage. Tant qu'il est vide, on retombe sur la
 // boîte du navigateur : mieux vaut une boîte moche qu'un bouton qui ne fait rien.
@@ -108,7 +109,8 @@ export function ConfirmHost() {
       e.preventDefault(); l[(i + (e.shiftKey ? l.length - (i < 0 ? 0 : 1) : 1)) % l.length]?.focus();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const sortir = inscrireFenetre(() => repondre(false));   // « Retour » du téléphone = Annuler
+    return () => { sortir(); window.removeEventListener("keydown", onKey); };
   }, [demande, repondre]);
 
   // Le focus part sur « Annuler » : sur une action destructrice, la touche Entrée

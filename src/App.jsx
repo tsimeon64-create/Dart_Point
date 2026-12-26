@@ -52,7 +52,7 @@ import { Comptoir } from "./comptoir/Comptoir";
 import { Fil } from "./comptoir/contexte.js";
 import { Reactions } from "./comptoir/Reactions";
 import { creerReactions } from "./comptoir/avis.js";
-import { PAGES_FIL, estComptoir, idDirect } from "./comptoir/route.js";
+import { PAGES_FIL, estComptoir, idDirect, viserDiscussion } from "./comptoir/route.js";
 import { Spectateur } from "./direct/Spectateur";
 import { CarteDirect } from "./direct/ListeDirect";
 import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
@@ -3676,7 +3676,9 @@ const PageActualite = ({ joueur, setPage, onOuvrirAsso }) => {
                 if (n.type === "reply" && n.cible?.genre === "asso") { if (n.cible.asso_slug && onOuvrirAsso) onOuvrirAsso(n.cible.asso_slug); return; }
                 // Un j'aime sur mon commentaire, lui aussi sous une annonce de club.
                 if (n.type === "like" && n.asso_slug && onOuvrirAsso) { onOuvrirAsso(n.asso_slug); return; }
-                if (n.ref_id) setPage("communaute-"+n.ref_id); else if (n.from_id) setPage("profil-joueur-"+n.from_id);
+                // Un commentaire, une réponse, un j'aime sur mon commentaire : la discussion s'ouvre avec la carte.
+                if (n.ref_id) { if (n.type !== "like" || n.kind === "commentaire") viserDiscussion(n.ref_id); setPage("communaute-"+n.ref_id); }
+                else if (n.from_id) setPage("profil-joueur-"+n.from_id);
               }} style={{ display:"flex", gap:12, alignItems:"flex-start", background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px", cursor:(n.ref_id||n.from_id||n.asso_slug)?"pointer":"default" }}>
               <div style={{ position:"relative", flexShrink:0 }}>
                 <FeedAvatar photo={n.from_photo || photos[n.from_id]} pseudo={n.from_pseudo} size={40}/>

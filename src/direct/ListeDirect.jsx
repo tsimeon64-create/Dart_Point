@@ -57,7 +57,7 @@ const Camp = ({ match, i, id, setPage }) => {
 
 // `tournoi` : session d'un tournoi entre potes (ses joueurs sont des inscriptions, sans vrai DRIX).
 export const CarteDirect = ({ session, setPage, tournoi = false }) => {
-  const maintenant = Date.now(), match = etatDuMatch({ session, rencontre: tournoi ? {} : null, maintenant }), compteDe = useComptes(session, tournoi);
+  const maintenant = Date.now(), match = etatDuMatch({ session, volees: session.volees ?? null, rencontre: tournoi ? {} : null, maintenant }), compteDe = useComptes(session, tournoi);
   const [a, b] = match.joueurs, fini = match.etape === "fini", type = TYPES[session.type_duel];
   const action = fini ? "Voir le résultat" : dernierVu() === session.id ? "Reprendre le direct" : "Regarder";
   return (
@@ -113,7 +113,7 @@ export const ListeDirect = ({ joueur, setPage, page }) => {
 export const BandeDirect = ({ joueur, setPage }) => {
   const { etat, matchs, relu } = useDirects(joueur), n = matchs.length;
   if (!n) return null;
-  const [s] = matchs, match = etatDuMatch({ session: s, maintenant: Date.now() }), [a, b] = match.joueurs, fini = match.etape === "fini", action = fini ? "Voir le résultat" : "Regarder";
+  const [s] = matchs, match = etatDuMatch({ session: s, volees: s.volees ?? null, maintenant: Date.now() }), [a, b] = match.joueurs, fini = match.etape === "fini", action = fini ? "Voir le résultat" : "Regarder";
   return (
     <section className="pf-carte ld-bande" aria-label="Matchs en direct">
       <div className="ld-bande-haut">{etat === "erreur" ? <span className="ld-depuis">Vu à {heure(relu)}</span> : <EnDirect fini={fini}/>}{n > 1 && <button type="button" className="pf-lien" onClick={() => setPage("communaute-direct")}>Voir les {n} matchs</button>}</div>

@@ -90,6 +90,7 @@ const Match = ({ e }) => {
       <Faits faits={[m.sortie && `Meilleure sortie ${m.sortie}`, m.n180 > 0 && `${m.n180} × 180`, m.type === "bot" && m.botNom && `${m.botNom} est joué par l'ordinateur`]}/>
       {(m.manches.length > 0 || detail.length > 0 || xp.some((j) => j.xpLignes.length)) && (
         <Details id={e.id} titre="Détails du match">
+          {m.type === "bot" && m.botNom && <p className="pf-leg">L'ordinateur a joué à la place de {m.botNom}, en imitant son vrai niveau.</p>}
           {!conteste && detail.map((j) => <div key={j.nom} className="cp-detail"><h3>DRIX de {j.nom}</h3><dl className="pf-lignes">{j.detail.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{signe(v)}</dd></div>)}<div><dt>Total</dt><dd>{signe(j.drix)}</dd></div></dl></div>)}
           {xp.filter((j) => j.xpLignes.length).map((j) => <div key={j.nom} className="cp-detail"><h3>XP de {j.nom}</h3><dl className="pf-lignes">{j.xpLignes.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>+{nombre(Number(l.xp))}</dd></div>)}{j.xpLignes.length > 1 && <div><dt>Total</dt><dd>+{nombre(j.xp)}</dd></div>}</dl></div>)}
           {m.manches.length > 0 && <Manches manches={m.manches}/>}

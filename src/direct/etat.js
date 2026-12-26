@@ -208,12 +208,12 @@ const estimer = (vs, st, jouees, gagnees, bot, reprise) => {
     finitions: { reussies: gagnees, tentees: null, meilleure: gagnees > 0 && fins.length >= gagnees ? vues : finMax > (bot ? 0 : vues) ? finMax : null }, complet: false };
 };
 
-// Moyenne d'un joueur sur UNE manche, ou null si ses fléchettes exactes sont inconnues.
-const moyenneManche = (m, i, vs, lancees, exact, detail, enLigne) => {
-  const ici = m.volees.filter((v) => v.joueur === i), points = somme(ici, (v) => v.marque);
+// Fléchettes lancées par un joueur dans UNE manche, ou null si le compte exact est inconnu.
+const flechettesManche = (m, i, vs, lancees, exact, detail, enLigne) => {
+  const ici = m.volees.filter((v) => v.joueur === i);
   if (!ici.length || ici.some((v) => v.trou)) return null;
   const connues = lire(detail?.[m.gagnant === i ? "winner_flech" : "loser_flech"]);
-  if (connues > 0) return dixieme((points / connues) * 3);
+  if (connues > 0) return connues;
   let f = 3 * ici.length - somme(ici, (v) => 3 - (v.flechettes ?? 3));
   // Peut faire moins de 3 fléchettes : une fin, mais aussi un zéro ou un bust au scoreur (il demande combien).
   const courte = (v) => v.flechettes === null && (v.finition || (v.marque === 0 && !enLigne));
@@ -222,7 +222,7 @@ const moyenneManche = (m, i, vs, lancees, exact, detail, enLigne) => {
     if (!exact || (economie > 0 && vs.some((v) => courte(v) && !ici.includes(v)))) return null;   // dans quelle manche ? on ne sait pas
     f -= economie;
   }
-  return dixieme((points / f) * 3);
+  return f;
 };
 
 // ── L'ÉTAT ───────────────────────────────────────────────────────────────────────
@@ -340,9 +340,9 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
   const detail = Array.isArray(md) && noms[0] !== noms[1] && md.length === manches.length && manches.every((m, k) => m.gagnant !== null && md[k]?.winner === noms[m.gagnant]) ? md : [];
 
   const sortie = manches.map((m, k) => {
-    const rang = [0, 0], num = decalage + k + 1;
+    const rang = [0, 0], num = decalage + k + 1, flechettes = deux((i) => flechettesManche(m, i, siennes[i], lancees[i], exact[i], detail[k], enLigne));
     return { numero: num, gagnant: m.gagnant, terminee: m.terminee, finition: m.volees.find((v) => v.finition)?.marque ?? null,
-      moyennes: deux((i) => moyenneManche(m, i, siennes[i], lancees[i], exact[i], detail[k], enLigne)),
+      flechettes, moyennes: deux((i) => (flechettes[i] === null ? null : dixieme((somme(m.volees.filter((v) => v.joueur === i), (v) => v.marque) / flechettes[i]) * 3))),
       volees: m.volees.map((v) => ({ id: v.id, joueur: v.joueur, manche: num, numero: ++rang[v.joueur], score: v.score, marque: v.marque, resteAvant: v.resteAvant, reste: v.reste,
         bust: v.bust, finition: v.finition, flechettes: v.flechettes, detail: null, date: v.date })) };
   });
