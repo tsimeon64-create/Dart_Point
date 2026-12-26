@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { creerDirects } from "../src/direct/useDirects.js";
 import { creerMatch } from "../src/direct/useMatch.js";
 import { etatDuMatch } from "../src/direct/etat.js";
-import { dernierVu, lienDirect, lireDirects, lireInscrits, lireMessages, lireReactions, lireResultat, lireSuite, lireVolees } from "../src/direct/lectures.js";
+import { commeAuScoreur, dernierVu, lienDirect, lireDirects, lireInscrits, lireMessages, lireReactions, lireResultat, lireSuite, lireVolees } from "../src/direct/lectures.js";
 
 let ok = 0;
 const test = async (nom, f) => { try { await f(); ok++; console.log("  ok  " + nom); } catch (e) { console.error("  KO  " + nom + "\n" + (e.stack || e)); process.exitCode = 1; } };
@@ -446,6 +446,19 @@ await test("réactions : une par type toutes les 3 secondes, retirée si l'envoi
   await avancer(5 * S); assert.equal(m.lire().reactions.length, 2); assert.equal(await m.reagir("feu"), true);
   b.panne = (c, methode) => (methode === "POST" ? 503 : null); await assert.rejects(m.reagir("180")); assert.equal(m.lire().reactions.length, 3);
   b.panne = () => null; assert.equal(await m.reagir("180"), true, "un échec ne fait pas attendre"); assert.ok(b.ecritures.every((t) => t === "live_reactions")); m.arreter();
+});
+
+console.log("Places");
+await test("duel : l'adversaire à gauche, comme au scoreur ; score, volées et vainqueur suivent le bon joueur", async () => {
+  const s = { id: "s", duel_id: "d", mode: "501", format: "Bo1", statut: "termine", joueur1_id: "tho", joueur1_pseudo: "Thomas", joueur1_drix: 1146, joueur2_id: "mae", joueur2_pseudo: "Maéva", joueur2_drix: 1130, score1: 0, score2: 1, stats_j1: { volees: 5, reste: 101 }, stats_j2: { volees: 6, reste: 0 } };
+  const v = commeAuScoreur(s); assert.deepEqual([v.joueur1_pseudo, v.joueur1_drix, v.score1, v.stats_j1.volees, v.joueur2_pseudo, v.score2], ["Maéva", 1130, 1, 6, "Thomas", 0]);
+  const volees = []; let n = 0; for (let i = 1; i <= 5; i++) for (const j of ["mae", "tho"]) volees.push({ id: ++n, joueur_id: j, numero_volee: i, score: 80, reste: 501 - 80 * i, date: n }); volees.push({ id: ++n, joueur_id: "mae", numero_volee: 6, score: 101, reste: 0, date: n });
+  const e = etatDuMatch({ session: v, volees, duel: { id: "d", statut: "termine", gagnant_id: "mae", challenger_id: "tho", defie_id: "mae", score_manches_challenger: 0, score_manches_defie: 1 } });
+  assert.deepEqual(e.joueurs.map((j) => [j.pseudo, j.id]), [["Maéva", "mae"], ["Thomas", "tho"]]); assert.deepEqual([e.resultat.gagnant, e.joueurs.map((j) => j.manches)], [0, [1, 0]]);
+});
+await test("bot, partie en ligne, tournoi : l'ordre d'origine", async () => {
+  for (const s of [{ joueur1_id: "a", joueur2_id: "b" }, { joueur1_id: "a", joueur2_id: "b", duel_id: "d", en_ligne: true }, { joueur1_id: "a", joueur2_id: "b", duel_id: "d", bot_side: 2 }]) assert.equal(commeAuScoreur(s), s);
+  assert.equal(commeAuScoreur(null), null);
 });
 
 console.log(`\n${ok} tests réussis`);

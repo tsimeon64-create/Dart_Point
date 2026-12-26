@@ -58,10 +58,18 @@ export const mesAmis = async (moi, lire = sb, frais = false) => {
   return amis;
 };
 
+// Dans un duel, le scoreur montre l'adversaire à gauche (orange) et celui qui a lancé le duel à droite
+// (bleu) : voir src/duel/places.js. La session, elle, range le lanceur en premier. On la retourne à la
+// lecture, une fois pour toutes : celui qui regarde voit chacun à la même place que dans la salle.
+export const commeAuScoreur = (s) => (!s?.duel_id || s.en_ligne || s.bot_side ? s : {
+  ...s, joueur1_id: s.joueur2_id, joueur2_id: s.joueur1_id, joueur1_pseudo: s.joueur2_pseudo, joueur2_pseudo: s.joueur1_pseudo,
+  joueur1_drix: s.joueur2_drix, joueur2_drix: s.joueur1_drix, score1: s.score2, score2: s.score1, stats_j1: s.stats_j2, stats_j2: s.stats_j1,
+});
+
 // ── La liste ───────────────────────────────────────────────────────────────────
 // Par paquets : chaque identifiant est écrit deux fois dans l'adresse, 200 amis ne passeraient pas.
-export const lireDirects = (ids, maintenant, lire = sb) => parPaquets(ids, (l) => lire(
-  `live_sessions?statut=eq.en_cours&debut=gt.${maintenant - SILENCE_MAX}&or=(joueur1_id.in.(${l}),joueur2_id.in.(${l}))&order=debut.desc,id.desc&select=*`));
+export const lireDirects = async (ids, maintenant, lire = sb) => (await parPaquets(ids, (l) => lire(
+  `live_sessions?statut=eq.en_cours&debut=gt.${maintenant - SILENCE_MAX}&or=(joueur1_id.in.(${l}),joueur2_id.in.(${l}))&order=debut.desc,id.desc&select=*`))).map(commeAuScoreur);
 
 // Une partie en ligne n'a pas de duel_id : c'est elle qui porte l'identifiant du duel.
 export const duelDe = (s) => s.duel_id || (s.en_ligne ? s.id : null);
@@ -76,7 +84,7 @@ export const lireTypes = async (sessions, connus, lire = sb) => {
 
 // ── Un match ───────────────────────────────────────────────────────────────────
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const lireSession = async (id, lire = sb) => (UUID.test(id) ? (await lire(`live_sessions?id=eq.${id}&select=*`))?.[0] ?? null : null);
+export const lireSession = async (id, lire = sb) => (UUID.test(id) ? commeAuScoreur((await lire(`live_sessions?id=eq.${id}&select=*`))?.[0] ?? null) : null);
 export const lireVolees = (id, lire = sb) => sbToutes(`live_volees?session_id=eq.${id}&order=date.asc,id.asc&select=id,joueur_id,numero_volee,score,reste,date`, { lire });
 // Celles de tous les matchs de la liste, en une demande : à qui le tour, et le vrai score après un « Retour ».
 export const lireVoleesDe = (ids, lire = sb) => parPaquets(ids, (l) => sbToutes(`live_volees?session_id=in.(${l})&order=date.asc,id.asc&select=id,session_id,joueur_id,numero_volee,score,reste,date`, { lire }));
