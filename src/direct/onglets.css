@@ -1,0 +1,120 @@
+/* ── ONGLETS DU DIRECT : tchat, réactions, stats, manches ──────────────────────
+   Préfixe do-, toujours dans .rf.pf. Joueur 1 : orange, rond. Joueur 2 : bleu, carré.
+   Les textes restent en ivoire : la couleur du joueur n'est que sur son repère et sur ses barres. */
+:root { --do-j1: #FF851B; --do-j2: #5AA9FF; }
+.rf .do-repere { display: inline-block; flex: none; width: .7em; height: .7em; border-radius: 50%; background: var(--do-j1); }
+.rf .do-repere.j2 { border-radius: 2px; background: var(--do-j2); }
+
+/* ── Réactions ── */
+.rf .do-reagir { display: grid; gap: 6px; min-width: 0; }
+.rf .do-reactions { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.3rem, 1fr)); gap: 4px; }
+.rf .do-reaction { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; min-height: 56px; padding: 8px 2px 7px; background: var(--rf-carte); border: 1px solid #5a5a68; border-radius: 12px; font-size: .8125rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; touch-action: manipulation; }
+.rf .do-reaction-haut { display: inline-flex; align-items: center; gap: 5px; font-size: .9375rem; font-weight: 800; }
+.rf .do-reaction.mienne svg { color: var(--rf-action); }
+.rf .do-reaction.envoyee { border-color: var(--rf-action); box-shadow: inset 0 0 0 1px var(--rf-action); cursor: default; }
+@media (hover: hover) { .rf .do-reaction:not(:disabled):hover { border-color: var(--rf-texte); } }
+@media (prefers-reduced-motion: no-preference) { .rf .do-reaction.envoyee svg { animation: do-saut .4s ease-out; } }
+@keyframes do-saut { 40% { transform: scale(1.45) rotate(-8deg); } }
+
+/* ── Tchat ── */
+.rf .do-tchat { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.rf .do-cadre { position: relative; display: flex; flex: 0 1 auto; min-width: 0; min-height: 0; }
+/* 21rem = barre du haut, score compact, onglets, réactions et champ : tout reste visible autour du fil. */
+.rf .do-fil { flex: 1; min-width: 0; min-height: 7rem; max-height: 55vh; max-height: max(11rem, calc(100dvh - 21rem - var(--do-clavier, 0px))); overflow-y: auto; background: var(--rf-carte); border: 1px solid var(--rf-bord); border-radius: var(--rf-rayon); }
+.rf .do-fil:focus-visible { outline: 3px solid var(--rf-texte); outline-offset: 2px; }
+.rf .do-messages { display: grid; gap: 4px; margin: 0; padding: 8px 12px 12px 6px; list-style: none; }
+.rf .do-messages li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; align-items: start; }
+.rf .do-photo { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 50%; }
+.rf button.do-photo { cursor: pointer; touch-action: manipulation; }
+.rf .do-photo .rf-avatar { width: 34px; height: 34px; }
+.rf .do-photo .rf-avatar > span:first-child { border-width: 1px; font-size: 13px; }
+.rf .do-messages li > div { min-width: 0; padding: 5px 0; }
+.rf .do-messages .attente { opacity: .65; }
+.rf .do-auteur { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; line-height: 1.3; }
+.rf .do-auteur b { min-width: 0; font-size: .875rem; font-weight: 800; overflow-wrap: anywhere; }
+.rf .do-messages .moi .do-auteur b { color: var(--rf-action); }
+.rf .do-auteur small { color: var(--rf-second); font-size: .8125rem; }
+.rf .do-texte { font-size: 1rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.rf .do-vide { padding: 28px 20px; font-size: .9375rem; text-align: center; }
+.rf .do-vide b { display: block; margin-bottom: 4px; color: var(--rf-texte); font-size: 1rem; }
+.rf .rf-bouton.do-neufs { position: absolute; left: 50%; bottom: 10px; width: max-content; max-width: calc(100% - 24px); min-height: 44px; padding: 4px 16px; gap: 6px; border-radius: 22px; font-size: .9375rem; box-shadow: 0 4px 16px rgba(0,0,0,.6); transform: translateX(-50%); }
+.rf .do-ecrire { position: sticky; bottom: var(--bas-fixe, 0px); bottom: max(var(--bas-fixe, 0px), var(--do-clavier, 0px)); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) 52px; align-items: end; gap: 6px 8px; padding: 6px 0; background: var(--rf-fond); }
+.rf .do-ecrire textarea { max-height: 7.5rem; resize: none; field-sizing: content; line-height: 1.4; }
+.rf .do-ecrire .rf-bouton { min-height: 48px; padding: 0; }
+.rf .do-ecrire > p, .rf .do-echec { grid-column: 1 / -1; }
+.rf .do-echec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+/* Panneau de droite (ordinateur) : le fil prend toute la hauteur que l'écran lui laisse (le cadre doit en avoir une). */
+.rf .do-tchat.panneau { height: 100%; }
+.rf .do-tchat.panneau .do-cadre { flex: 1 1 auto; }
+.rf .do-tchat.panneau .do-fil { max-height: none; overscroll-behavior: contain; }
+.rf .do-tchat.panneau .do-ecrire { position: static; padding: 0; background: none; }
+
+/* ── Stats : un joueur de chaque côté, le nom du chiffre au milieu ── */
+.rf .do-compare caption { padding-bottom: 6px; text-align: center; }
+.rf .do-compare, .rf .do-volees { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; font-variant-numeric: tabular-nums; }
+.rf .do-compare thead > tr > :nth-child(2) { width: 40%; }
+.rf .do-compare thead th { padding: 6px 2px 12px; font-size: .9375rem; font-weight: 800; line-height: 1.25; vertical-align: top; overflow-wrap: anywhere; }
+.rf .do-compare thead th > span:not(.rf-avatar) { display: block; margin-top: 6px; }
+.rf .do-compare thead small { display: block; color: var(--rf-second); font-size: .8125rem; font-weight: 600; }
+.rf .do-compare .rf-avatar { display: block; width: 48px; height: 48px; margin: 0 auto; }
+.rf .do-compare .rf-avatar > span:first-child { border-color: var(--do-j1); font-size: 18px; }
+.rf .do-compare .d .rf-avatar > span:first-child { border-color: var(--do-j2); }
+.rf .do-compare tbody tr { border-top: 1px solid var(--rf-bord); }
+.rf .do-compare tbody td { padding: 9px 0 10px; vertical-align: middle; }
+.rf .do-compare tbody th { padding: 9px 8px; color: var(--rf-second); font-size: .9375rem; font-weight: 600; line-height: 1.25; }
+.rf .do-compare tbody b { display: block; font-size: 1.125rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+/* Les deux barres partent du milieu, à la même échelle. */
+.rf .do-barre { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #2B2B35; overflow: hidden; }
+.rf .do-barre i { display: block; height: 100%; border-radius: 3px 0 0 3px; background: var(--do-j1); margin-left: auto; }
+.rf .d .do-barre i { margin-left: 0; border-radius: 0 3px 3px 0; background: var(--do-j2); }
+
+.rf .do-cinq { margin-top: 12px; }
+.rf .do-cinq > p:first-child { font-size: .9375rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.rf .do-cinq ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.9rem, 1fr)); gap: 6px; max-width: 26rem; margin: 6px 0 0; padding: 0; list-style: none; }
+.rf .do-cinq li { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 4px 2px; border: 1px solid var(--rf-bord); border-radius: 10px; background: var(--rf-fond); font-weight: 800; line-height: 1.1; }
+.rf .do-cinq li:last-child { border-color: #8F8A84; }
+.rf .do-cinq .bust { color: #FF9A91; }
+.rf .do-cinq .fin { color: var(--rf-dore); }
+
+.rf .do-legende { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 8px; font-size: .9375rem; font-weight: 700; line-height: 1.35; }
+.rf .do-legende span { min-width: 0; overflow-wrap: anywhere; }
+.rf .do-legende small { color: var(--rf-second); font-size: .8125rem; font-weight: 600; }
+.rf .do-courbe { max-width: 540px; margin: 8px auto 0; font-variant-numeric: tabular-nums; }
+.rf .do-courbe text.do-bout { fill: var(--rf-texte); font-size: 14px; font-weight: 800; }
+.rf .do-aide { display: grid; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.4; }
+
+/* ── Manches ── */
+.rf .do-aller { justify-self: end; }
+.rf .do-manche { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; flex: 1; gap: 2px 12px; min-width: 0; padding: 6px 0; }
+.rf .do-manche.pf-carte { padding: 14px; }
+.rf .do-manche b { font-size: 1rem; font-weight: 800; }
+.rf .do-manche > span { min-width: 0; color: var(--rf-second); font-size: .875rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.rf .do-manche > span.gagnee { color: var(--rf-dore); font-weight: 700; }
+.rf .do-manche svg { vertical-align: -3px; }
+.rf .do-direct { display: inline-block; width: 9px; height: 9px; margin-right: 3px; border-radius: 50%; background: #F04438; }
+.rf .do-volees { font-size: 1rem; }
+.rf .do-volees thead tr:first-child th { padding: 6px 4px 4px; font-size: .9375rem; font-weight: 800; line-height: 1.25; vertical-align: bottom; overflow-wrap: anywhere; }
+.rf .do-volees thead tr:last-child th { padding: 2px 0 6px; color: var(--rf-second); font-size: .8125rem; font-weight: 600; }
+.rf .do-volees tbody tr, .rf .do-volees tfoot tr { border-top: 1px solid var(--rf-bord); }
+.rf .do-volees tbody td { height: 2.25rem; padding: 3px 2px; line-height: 1.2; }
+.rf .do-volees tbody tr > td:nth-child(2):not([colspan]) { border-right: 1px solid var(--rf-bord); }
+.rf .do-volees .do-reste, .rf .do-volees .do-depart td { color: var(--rf-second); }
+.rf .do-volees .do-reste.fin { color: var(--rf-dore); font-weight: 800; }
+.rf .do-volees .do-volee { font-weight: 600; }
+.rf .do-volees :is(.v100, .v140, .v180) { font-weight: 800; }
+.rf .do-volees :is(.v140, .v180) { color: var(--rf-dore); }
+.rf .do-volees .bust { color: #FF9A91; font-weight: 800; }
+.rf .do-volees .derniere > span:first-child { display: inline-block; min-width: 2.6em; padding: 3px 4px; border: 1px solid var(--rf-texte); border-radius: 8px; }
+.rf .do-volees .derniere:focus { outline: 3px solid var(--rf-texte); outline-offset: -3px; }
+.rf .do-volees .derniere:focus:not(:focus-visible) { outline: 0; }
+.rf .do-volees tfoot td { padding: 8px 2px; color: var(--rf-second); font-size: .875rem; }
+.rf .do-volees tfoot b { color: var(--rf-texte); font-weight: 800; white-space: nowrap; }
+.rf .do-pied { padding: 4px 0 8px; }
+.rf .do-pied:empty { display: none; }
+.rf .do-histoire { display: grid; margin: 0; padding: 0 0 8px; list-style: none; }
+.rf .do-histoire li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--rf-bord); font-size: .9375rem; line-height: 1.35; }
+.rf .do-histoire li:first-child { border-top: 0; }
+.rf .do-histoire .do-repere { margin-top: .3em; }
+.rf .do-histoire p { overflow-wrap: anywhere; }
+.rf .do-histoire small { display: block; color: var(--rf-second); font-size: .8125rem; }
+@media (max-width: 359px) { .rf .do-compare tbody th { padding: 9px 4px; font-size: .875rem; } .rf .do-compare thead > tr > :nth-child(2) { width: 38%; } }

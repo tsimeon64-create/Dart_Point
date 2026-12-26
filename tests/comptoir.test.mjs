@@ -1,0 +1,247 @@
+// ── LE COMPTOIR : cartes, regroupement, fil paginé, j'aime, brouillons ─────────
+// node tests/comptoir.test.mjs — aucune requête : tout passe par une fausse base en mémoire.
+import assert from "node:assert/strict";
+import { estVisible, lireCarte, modeleDuel, modelePartie, tempsEnMs } from "../src/comptoir/modeles.js";
+import { dateDefi, elementMouvement, elementPresence, estFabriquee, ilYA, jourEcrit, parJour, ranger, regrouper } from "../src/comptoir/fil.js";
+import { creerFilAmis, creerFilGeneral, dejaPublie, lireCible, lireVainqueurs, peutVoirCible } from "../src/comptoir/lectures.js";
+import { creerReactions, reactionDe } from "../src/comptoir/avis.js";
+import { creerControle } from "../src/comptoir/controle.js";
+import { bilanDe, lireJoueurSemaine } from "../src/comptoir/semaine.js";
+import { estComptoir, idDirect, lireComptoir, pageDirect, viseUneCarte } from "../src/comptoir/route.js";
+import { garderBrouillon, lireBrouillon, oublierBrouillon } from "../src/comptoir/brouillons.js";
+
+let ok = 0;
+const test = async (nom, f) => { try { await f(); ok++; console.log("  ok  " + nom); } catch (e) { console.error("  KO  " + nom + "\n" + (e.stack || e)); process.exitCode = 1; } };
+const rangement = new Map();
+globalThis.sessionStorage = { getItem: (k) => rangement.get(k) ?? null, setItem: (k, v) => rangement.set(k, String(v)), removeItem: (k) => rangement.delete(k) };
+
+// Fausse base : les filtres du serveur utilisés par le Comptoir, et rien d'autre (un filtre inconnu fait échouer).
+const T0 = new Date(2026, 11, 25, 20, 0).getTime(), MIN = 60000, H = 60 * MIN, J = 24 * H;
+const scinder = (t) => { const r = []; let p = 0, c = ""; for (const x of t) { if (x === "(") p++; if (x === ")") p--; if (x === "," && !p) { r.push(c); c = ""; } else c += x; } return [...r, c]; };
+const teste = (l, champ, op) => {
+  const v = l[champ] ?? null, i = op.indexOf("."), o = op.slice(0, i), a = op.slice(i + 1);
+  if (o === "is") return v === null;
+  if (v === null) return false;
+  if (o === "in") return scinder(a.slice(1, -1)).map((x) => decodeURIComponent(x).replace(/^"|"$/g, "")).includes(String(v));
+  const n = Number(a), c = Number.isFinite(n) && a !== "" ? Number(v) - n : String(v) < a ? -1 : String(v) > a ? 1 : 0;
+  const r = { eq: c === 0, neq: c !== 0, gt: c > 0, gte: c >= 0, lt: c < 0, lte: c <= 0 }[o];
+  assert.notEqual(r, undefined, `filtre inconnu : ${op}`);
+  return r;
+};
+const base = (tables, { panne = () => false } = {}) => {
+  const demandes = [];
+  const lire = async (chemin) => {
+    demandes.push(chemin);
+    if (panne(chemin, demandes.length)) { const e = new Error("réseau"); e.status = 503; throw e; }
+    const [table, q = ""] = chemin.split("?"), p = q.split("&").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]);
+    let l = tables[table] || [], limite = 1000, saut = 0;
+    for (const [c, v] of p) {
+      if (c === "select") continue;
+      if (c === "limit") { limite = Number(v); continue; }
+      if (c === "offset") { saut = Number(v); continue; }
+      if (c === "order") { const o = v.split(",").map((x) => x.split(".")); l = [...l].sort((a, b) => { for (const [k, s] of o) { const d = a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; if (d) return s === "desc" ? -d : d; } return 0; }); continue; }
+      l = l.filter(c === "or" ? (x) => scinder(v.slice(1, -1)).some((t) => { const i = t.indexOf("."); return teste(x, t.slice(0, i), t.slice(i + 1)); }) : (x) => teste(x, c, decodeURIComponent(v)));
+    }
+    return l.slice(saut, saut + Math.min(limite, 1000));
+  };
+  return { lire, demandes };
+};
+const moi = { id: "moi", pseudo: "Thomas64" }, horloge = () => T0;
+const amis = [{ joueur_id: "moi", ami_id: "a1", statut: "accepte" }, { joueur_id: "a2", ami_id: "moi", statut: "accepte" }, { joueur_id: "moi", ami_id: "a3", statut: "en_attente" }];
+const post = (id, joueur_id, contenu, date, plus = {}) => ({ id, joueur_id, joueur_pseudo: joueur_id, contenu, date, type: null, ...plus });
+const carteDuel = (duel_id, g, p, plus = {}) => `__DUEL__|${JSON.stringify({ duel_id, mode: "501", winner: { nom: g, nbManches: 3, elo: 22, total: 24, bonusManches: 0, bonusVolees: 2 }, loser: { nom: p, nbManches: 1, elo: -18, total: -18 }, manches: [{ winner: g, loser: p, winner_finish: 38, winner_180: 1, loser_180: 1 }], ...plus })}`;
+
+console.log("Cartes");
+await test("les deux vainqueurs du jour, dans leurs deux formats", () => {
+  const f = lireCarte("🏆 Finish Speedrun — Vainqueur du 13/11/2026\n👑 PATOX remporte le défi du jour en 20.9s !\n🥇 +5 DRIX");
+  assert.deepEqual([f.genre, f.jeu, f.ms, f.drix, f.jour], ["defi", "finish", 20900, 5, "13/11/2026"]);
+  assert.equal(lireCarte("🏆 Chrono Finish — Vainqueur du 01/05/2026\n👑 X remporte le défi du jour en 1m 05.3s !\n🥇 +20 DRIX").ms, 65300);
+  const s = lireCarte('__CHRONO_SCOREUR__|{"type":"chrono_scoreur_vainqueur","temps_ms":26700,"drix":5,"date_jour":"2026-12-24"}\n\nPATOX gagne');
+  assert.deepEqual([s.genre, s.jeu, s.ms, s.jour], ["defi", "scoreur", 26700, "24/12/2026"]);
+  assert.equal(lireCarte('__CHRONO__|{"type":"VAINQUEUR","temps_label":"17.4s","date_label":"02/12/2026"}\n\ntexte').ms, 17400);
+});
+await test("un temps individuel reste caché, un message qui en parle reste visible", () => {
+  assert.equal(estVisible(lireCarte("⏱ Finish Speedrun — Défi du 13/11/2026\n🎯 X a complété les 5 finishes en 40.0s !")), false);
+  assert.equal(lireCarte("Mon Finish Speedrun du jour en 30s ! Trop content").genre, "texte");
+});
+await test("une carte abîmée ne casse rien", () => {
+  for (const c of ["__DUEL__|{", "__DUEL__|null", '__DUEL__|{"winner":null}', "__PARTIE__|{}", "__BADGE__|12", "__CHRONO_SCOREUR__|", "__CHRONO__|x"]) assert.equal(estVisible(lireCarte(c)), false, c);
+  assert.equal(lireCarte(null).genre, "texte"); assert.equal(lireCarte("📷").texte, "");
+  assert.doesNotThrow(() => modeleDuel({ winner: {}, loser: {} })); assert.doesNotThrow(() => modelePartie({ classement: [null] }));
+});
+await test("un match DRIX : gains, sortie, 180 des deux joueurs", () => {
+  const m = modeleDuel(lireCarte(carteDuel("d1", "Jules", "Zoé")).d);
+  assert.deepEqual([m.type, m.gagnant.drix, m.perdant.drix, m.sortie, m.n180, m.format], ["drix", 24, -18, 38, 2, "Premier à 3 manches"]);
+  assert.deepEqual(m.gagnant.detail, [["Résultat du match", 22], ["Grosses volées", 2]]);
+});
+await test("un bot : sans enjeu DRIX, XP au joueur, bot reconnu à son nom", () => {
+  const m = modeleDuel({ botNom: "Camille (bot)", winner: { nom: "Tribs", nbManches: 5, xp: 30 }, loser: { nom: "Camille (bot)", nbManches: 0 } });
+  assert.deepEqual([m.type, m.sansEnjeu, m.gagnant.xp, m.gagnant.bot, m.perdant.bot, m.perdant.manches], ["bot", true, 30, false, true, 0]);
+});
+await test("un zéro reste un zéro, une absence reste une absence", () => {
+  const m = modeleDuel({ winner: { nom: "A", nbManches: 1 }, loser: { nom: "B", nbManches: 0, total: 0 } });
+  assert.deepEqual([m.gagnant.drix, m.perdant.drix, m.perdant.manches, m.gagnant.moyenne, m.sortie], [null, 0, 0, null, null]);
+});
+await test("une partie partagée : égalité, solo, textes coupés", () => {
+  const m = modelePartie({ jeu: "capital", titre: "Le Capital", classement: [{ nom: "A".repeat(60), score: 12, gagnant: true }, { nom: "B", score: "12", gagnant: true }], faits: [{ label: "Record", valeur: "180" }, { valeur: "" }] });
+  assert.deepEqual([m.egalite, m.solo, m.joueurs[0].nom.length, m.faits.length], [true, false, 40, 1]);
+});
+await test("temps écrits de toutes les façons", () => assert.deepEqual(["17.4s", "1m 5.0s", "1:02.3", "bof", ""].map(tempsEnMs), [17400, 65000, 62300, null, null]));
+
+console.log("Fil");
+const defi = (id, jeu, jour, date, qui = "p") => ({ id, type: "post", date, data: { id, joueur_id: qui }, carte: { genre: "defi", jeu, jour, ms: 1 } });
+await test("les deux défis du même jour font une carte, avec deux identités", () => {
+  const g = regrouper([defi("s", "scoreur", "24/12/2026", 5), defi("x", "finish", "23/12/2026", 4), defi("f", "finish", "24/12/2026", 3)]);
+  assert.equal(g.length, 2); assert.deepEqual(g[0].parts.map((p) => p.id), ["f", "s"]);
+  assert.equal(regrouper([defi("a", "finish", "24/12/2026", 5, "p"), defi("b", "scoreur", "24/12/2026", 5, "q")]).length, 2, "deux vainqueurs différents");
+  assert.equal(regrouper([defi("a", "finish", null, 5), defi("b", "scoreur", null, 5)]).length, 2, "jour inconnu : on ne devine pas");
+});
+await test("jours du calendrier, autour de minuit", () => {
+  const minuit = new Date(2026, 11, 25, 0, 0).getTime();
+  assert.equal(jourEcrit(minuit - 1000, minuit + 1000), "Hier"); assert.equal(jourEcrit(minuit, minuit + 1000), "Aujourd'hui");
+  assert.equal(jourEcrit(new Date(2026, 11, 22, 9).getTime(), T0), "Mardi 22 décembre"); assert.match(jourEcrit(new Date(2025, 0, 3).getTime(), T0), /2025$/);
+  assert.deepEqual(parJour([{ date: T0 }, { date: T0 - H }, { date: T0 - J }], T0).map((j) => [j.titre, j.elements.length]), [["Aujourd'hui", 2], ["Hier", 1]]);
+});
+await test("« Défi du 24 déc. · publié aujourd'hui »", () => assert.equal(dateDefi({ jour: "24/12/2026" }, T0 - 20 * H + 1000, T0), "24 déc. · publié aujourd'hui"));
+await test("il y a combien de temps", () => assert.deepEqual([10, 12 * MIN, 16 * H, 3 * J].map((d) => ilYA(T0 - d, T0)), ["à l'instant", "12 min", "16 h", "3 j"]));
+await test("ordre : du plus récent au plus ancien, puis par identifiant, sans doublon", () => assert.deepEqual(ranger([{ id: "a", date: 1 }, { id: "c", date: 2 }, { id: "b", date: 2 }, { id: "a", date: 1 }]).map((e) => e.id), ["c", "b", "a"]));
+await test("paliers : ni annulation, ni remise de saison", () => {
+  const m = { id: "m", date: T0, drix_avant: 1090, drix_apres: 1104 };
+  assert.equal(elementMouvement(m).data.palier, 1100); assert.equal(elementMouvement({ ...m, resultat: "annule" }), null); assert.equal(elementMouvement({ ...m, resultat: "saison" }), null);
+  assert.equal(elementMouvement({ ...m, drix_avant: 1104, drix_apres: 1090 }).data.sens, "bas"); assert.equal(elementMouvement({ ...m, drix_avant: 1101 }), null);
+});
+await test("présence : heure en nombre ou en texte", () => { assert.equal(elementPresence({ id: "p", heure: String(T0) }).date, T0); assert.equal(elementPresence({ id: "p", date_jour: "2026-12-25", heure: "20:00" }).date, Date.parse("2026-12-25T20:00")); assert.equal(elementPresence(undefined), null); });
+
+console.log("Lecture du fil Amis");
+await test("mes amis dans les deux sens, jamais une demande en attente ni un message public", async () => {
+  const b = base({ amis, wall_posts: [post("1", "a1", "un", T0 - MIN), post("2", "a2", "deux", T0 - 2 * MIN), post("3", "a3", "trois", T0), post("4", "a1", "public", T0, { type: "public" }), post("5", "x", "inconnu", T0), post("6", "moi", "moi", T0 - 3 * MIN)] });
+  const r = await creerFilAmis({ moi, lire: b.lire, horloge }).suite();
+  assert.deepEqual(r.elements.map((e) => e.id), ["1", "2", "6"]); assert.equal(r.fini, true); assert.equal(r.partiel, false);
+});
+await test("300 publications, dont 200 cachées : tout sort, une fois, dans l'ordre", async () => {
+  const wall_posts = Array.from({ length: 300 }, (_, i) => post(`p${String(i).padStart(3, "0")}`, i % 2 ? "a1" : "a2", i % 3 ? "⏱ Finish Speedrun — Défi du 1" : `message ${i}`, T0 - Math.floor(i / 2) * H));
+  const duels = Array.from({ length: 90 }, (_, i) => ({ id: `d${i}`, challenger_id: "a1", defie_id: "z", challenger_pseudo: "a1", defie_pseudo: "z", gagnant_id: "z", statut: "termine", date: T0 - i * 2 * H, score_manches_challenger: 1, score_manches_defie: 2 }));
+  const f = creerFilAmis({ moi, lire: base({ amis, wall_posts, duels }).lire, horloge }), sortis = [];
+  for (let i = 0; i < 60; i++) { const r = await f.suite(); sortis.push(...r.elements); if (r.fini) break; }
+  assert.equal(sortis.length, 190); assert.equal(new Set(sortis.map((e) => e.id)).size, 190);
+  for (let i = 1; i < sortis.length; i++) assert.ok(sortis[i].date <= sortis[i - 1].date, `ordre cassé à ${i}`);
+});
+await test("un match publié ne paraît qu'une fois ; publié par un inconnu, il paraît quand même", async () => {
+  const d = (id, g, plus = {}) => ({ id, challenger_id: "a1", defie_id: "z", challenger_pseudo: "Jules", defie_pseudo: "Zoé", gagnant_id: g, statut: "termine", date: T0 - H, score_manches_challenger: 3, score_manches_defie: 1, ...plus });
+  const b = base({ amis, duels: [d("d1", "a1"), d("d2", "z"), d("d3", "a1", { date: T0 - 2 * H })], wall_posts: [post("c1", "a1", carteDuel("d1", "Jules", "Zoé"), T0 - H + 2000), post("c3", "a1", carteDuel(undefined, "Jules", "Zoé"), T0 - 2 * H + 3000), post("c2", "z", carteDuel("d2", "Zoé", "Jules"), T0 - H)] });
+  const r = await creerFilAmis({ moi, lire: b.lire, horloge }).suite();
+  assert.deepEqual(r.elements.map((e) => e.id), ["c1", "d2", "c3"]);
+  assert.equal(r.elements[1].data.joueur_pseudo, "Zoé"); assert.equal(r.elements[1].data.joueur_id, "z");
+});
+await test("un match contesté est signalé", async () => {
+  const b = base({ amis, duels: [{ id: "d1", statut: "conteste", date: T0 }], wall_posts: [post("c1", "a1", carteDuel("d1", "Jules", "Zoé"), T0 - H)] });
+  assert.equal((await creerFilAmis({ moi, lire: b.lire, horloge }).suite()).elements[0].conteste, true);
+});
+await test("DRIX d'un match reconstruit, sans les lignes d'annulation", async () => {
+  const b = base({ amis, duels: [{ id: "d1", challenger_id: "a1", defie_id: "z", challenger_pseudo: "J", defie_pseudo: "Z", gagnant_id: "a1", statut: "termine", date: T0 - H, score_manches_challenger: 2, score_manches_defie: 0 }], drix_mouvements: [{ id: "m1", duel_id: "d1", joueur_id: "a1", variation: 15, resultat: "victoire", date: T0 - H, drix_avant: 1010, drix_apres: 1025 }, { id: "m2", duel_id: "d1", joueur_id: "z", variation: 9, resultat: "annule", date: T0 - H }] });
+  const m = modeleDuel((await creerFilAmis({ moi, lire: b.lire, horloge }).suite()).elements[0].carte.d);
+  assert.deepEqual([m.gagnant.drix, m.perdant.drix], [15, null]);
+});
+await test("200 amis : aucune adresse trop longue", async () => {
+  const beaucoup = Array.from({ length: 200 }, (_, i) => ({ joueur_id: "moi", ami_id: `${String(i).padStart(8, "0")}-aaaa-bbbb-cccc-dddddddddddd`, statut: "accepte" }));
+  const b = base({ amis: beaucoup, wall_posts: beaucoup.map((x, i) => post(`p${i}`, x.ami_id, "salut", T0 - i * MIN)) });
+  const f = creerFilAmis({ moi, lire: b.lire, horloge }); let n = 0;
+  for (let i = 0; i < 40; i++) { const r = await f.suite(); n += r.elements.length; if (r.fini) break; }
+  assert.equal(n, 200); assert.ok(Math.max(...b.demandes.map((x) => x.length)) < 7000);
+});
+await test("une table en panne : le reste s'affiche, et on le dit ; tout en panne : erreur", async () => {
+  const t = { amis, wall_posts: [post("1", "a1", "un", T0 - MIN)] };
+  const r = await creerFilAmis({ moi, lire: base(t, { panne: (c) => c.startsWith("duels") }).lire, horloge }).suite();
+  assert.deepEqual([r.elements.length, r.partiel, r.fini], [1, true, false]);
+  await assert.rejects(creerFilAmis({ moi, lire: base(t, { panne: (c) => !c.startsWith("amis") }).lire, horloge }).suite());
+  await assert.rejects(creerFilAmis({ moi, lire: base(t, { panne: () => true }).lire, horloge }).suite());
+});
+await test("vainqueurs du jour : la vraie publication, sinon une carte fabriquée sans réaction", async () => {
+  const hier = new Date(T0 - J).toISOString().slice(0, 10), fr = hier.split("-").reverse().join("/");
+  const s = (id, ms) => ({ id, joueur_id: "px", joueur_pseudo: "PATOX", temps_ms: ms, statut: "termine", date_jour: hier });
+  const b = base({ chrono_finish_scores: [s("1", 20900), s("2", 30000)], chrono_scoreur_scores: [s("3", 26700)], wall_posts: [post("vrai", "px", `🏆 Finish Speedrun — Vainqueur du ${fr}\n👑 PATOX remporte le défi du jour en 20.9s !\n🥇 +5 DRIX`, T0 - 10 * H)] });
+  const l = await lireVainqueurs(T0, b.lire);
+  assert.deepEqual([l[0].id, estFabriquee(l[1].id), l[1].carte.ms, l[1].carte.jour], ["vrai", true, 26700, fr]);
+  assert.equal(regrouper(l).length, 1, "un doublé");
+});
+await test("Général : seulement les messages publics, tout l'historique par pages", async () => {
+  const b = base({ wall_posts: Array.from({ length: 45 }, (_, i) => post(`g${i}`, "x", `m${i}`, T0 - i * H, { type: i % 5 ? "public" : null })) });
+  const f = creerFilGeneral({ moi, lire: b.lire, horloge }); let n = 0; for (let i = 0; i < 9; i++) { const r = await f.suite(); n += r.elements.length; if (r.fini) break; }
+  assert.equal(n, 36); assert.equal(await f.nouveautes(T0 - 3 * H), 2);
+});
+
+console.log("Une carte précise, et les droits");
+await test("publication, match, mouvement ; absente ; en panne", async () => {
+  const b = base({ wall_posts: [post("p1", "a1", "un", T0), post("p2", "x", "deux", T0, { type: "public" })], duels: [{ id: "d1", challenger_id: "a1", defie_id: "z", challenger_pseudo: "J", defie_pseudo: "Z", gagnant_id: "z", statut: "annule_admin", date: T0 }] });
+  assert.equal((await lireCible("p1", b.lire)).fil, "amis"); assert.equal((await lireCible("p2", b.lire)).fil, "general");
+  assert.equal((await lireCible("d1", b.lire)).element.conteste, true); assert.equal(await lireCible("rien", b.lire), null); assert.equal(await lireCible("a,b)&x=1", b.lire), null);
+  await assert.rejects(lireCible("p1", base({}, { panne: () => true }).lire));
+});
+await test("un lien ne montre pas la publication d'un inconnu à qui n'y a pas droit", async () => {
+  const b = base({ amis, wall_comments: [{ id: "c", ref_id: "p4", joueur_id: "moi" }] }), c = (id, qui, texte = "x") => ({ fil: "amis", element: { id, data: { joueur_id: qui }, carte: lireCarte(texte) } });
+  assert.equal(await peutVoirCible(c("p1", "a1"), moi, b.lire), true); assert.equal(await peutVoirCible(c("p2", "z"), moi, b.lire), false); assert.equal(await peutVoirCible(c("p1", "a1"), null, b.lire), false);
+  assert.equal(await peutVoirCible(c("p4", "z"), moi, b.lire), true, "j'y ai commenté"); assert.equal(await peutVoirCible(c("p5", "z", carteDuel("d", "Zoé", "Thomas64")), moi, b.lire), true, "mon match");
+  assert.equal(await peutVoirCible({ fil: "general", element: {} }, null, b.lire), true);
+});
+
+console.log("J'aime et commentaires");
+const reac = (tables, appeler) => creerReactions({ lire: base(tables).lire, appeler, connus: async () => {} });
+await test("compteurs, mon j'aime, commentaires dans l'ordre", async () => {
+  const r = reac({ wall_likes: [{ id: "1", ref_id: "p", joueur_id: "moi", date: 1 }, { id: "2", ref_id: "p", joueur_id: "x", date: 2 }], wall_comments: [{ id: "b", ref_id: "p", date: 2 }, { id: "a", ref_id: "p", date: 1 }] });
+  await r.charger(["p", "q", "__syn_x"], "moi");
+  const p = reactionDe(r.magasin.lire(), "p"); assert.deepEqual([p.n, p.moi, p.coms.map((c) => c.id)], [2, true, ["a", "b"]]); assert.equal(reactionDe(r.magasin.lire(), "q").n, 0);
+});
+await test("deux touchers rapprochés n'envoient qu'un j'aime", async () => {
+  const envois = []; let finir; const r = reac({}, (a) => { envois.push(a); return new Promise((o) => { finir = o; }); });
+  const un = r.aimer("p"); r.aimer("p"); finir({}); await un;
+  assert.deepEqual(envois, ["like"]); assert.deepEqual([reactionDe(r.magasin.lire(), "p").n, reactionDe(r.magasin.lire(), "p").moi], [1, true]);
+});
+await test("j'aime refusé : retour en arrière", async () => { const r = reac({}, async () => { throw new Error("non"); }); await assert.rejects(r.aimer("p")); assert.deepEqual([reactionDe(r.magasin.lire(), "p").n, reactionDe(r.magasin.lire(), "p").moi], [0, false]); });
+await test("une relecture pendant un j'aime ne l'efface pas", async () => {
+  let finir; const r = reac({ wall_likes: [] }, () => new Promise((o) => { finir = o; }));
+  const g = r.aimer("p"); await r.charger(["p"], "moi"); assert.equal(reactionDe(r.magasin.lire(), "p").moi, true); finir({}); await g; assert.equal(reactionDe(r.magasin.lire(), "p").n, 1);
+});
+await test("commentaire : ajouté une fois, jamais de bulle vide", async () => {
+  const r = reac({}, async (a, p) => ({ comment: { id: "c1", ref_id: p.refId, contenu: p.contenu } })); await r.commenter("p", "bravo"); await r.commenter("p", "bravo"); assert.equal(reactionDe(r.magasin.lire(), "p").coms.length, 1);
+  await assert.rejects(reac({}, async () => ({})).commenter("p", "x"));
+});
+
+console.log("Contrôle du fil");
+await test("deux demandes de suite en même temps n'en font qu'une ; une panne garde les cartes", async () => {
+  let casse = false; const b = base({ wall_posts: Array.from({ length: 50 }, (_, i) => post(`g${i}`, "x", `m${i}`, T0 - i * H, { type: "public" })) }, { panne: (c) => casse && c.startsWith("wall_posts") });
+  const c = creerControle({ genre: "general", moi, lire: b.lire, reactions: reac({}), horloge });
+  await Promise.all([c.suite(), c.suite()]); assert.equal(c.magasin.lire().elements.length, 20);
+  casse = true; await c.suite(); assert.deepEqual([c.magasin.lire().elements.length, c.magasin.lire().etat, c.magasin.lire().suivant], [20, "ok", "erreur"]);
+  assert.equal(await c.rafraichir(), false); assert.equal(c.magasin.lire().elements.length, 20);
+  casse = false; await c.suite(); await c.suite(); assert.equal(new Set(c.magasin.lire().elements.map((e) => e.id)).size, 50); assert.equal(c.magasin.lire().fini, true);
+});
+await test("première lecture en panne : une erreur, pas un fil vide", async () => { const c = creerControle({ genre: "amis", moi, lire: base({}, { panne: () => true }).lire, reactions: reac({}), horloge }); await c.suite(); assert.equal(c.magasin.lire().etat, "erreur"); });
+await test("du neuf : on compte, sans bouger les cartes", async () => {
+  const wall_posts = [post("1", "a1", "un", T0 - H)], c = creerControle({ genre: "amis", moi, lire: base({ amis, wall_posts }).lire, reactions: reac({}), horloge });
+  await c.suite(); wall_posts.push(post("2", "a1", "deux", T0 + 1000), post("3", "a2", "⏱ Finish Speedrun — Défi du 1", T0 + 2000)); await c.guetter();
+  assert.deepEqual([c.magasin.lire().neuves, c.magasin.lire().elements.length], [1, 1]);
+  await c.rafraichir(); assert.deepEqual([c.magasin.lire().neuves, c.magasin.lire().elements[0].id], [0, "2"]);
+});
+
+console.log("Le reste");
+await test("une publication déjà partie est retrouvée avant un second envoi", async () => {
+  const b = base({ wall_posts: [post("1", "moi", "salut", T0)] });
+  assert.equal((await dejaPublie("moi", "salut", T0 - 5000, false, b.lire)).id, "1"); assert.equal(await dejaPublie("moi", "salut", T0 - 5000, true, b.lire), null); assert.equal(await dejaPublie("moi", "autre", T0 - 5000, false, b.lire), null);
+});
+await test("brouillons : par compte et par onglet", () => {
+  garderBrouillon("moi", "amis", { texte: "secret", photo: "data:image/x", audience: "amis" });
+  assert.equal(lireBrouillon("moi", "amis").photo, "data:image/x"); assert.equal(lireBrouillon("moi", "general"), null); assert.equal(lireBrouillon("autre", "amis"), null); assert.equal(lireBrouillon(null, "amis"), null);
+  assert.ok(![...rangement.values()].join().includes("data:image"), "la photo n'est pas écrite dans le stockage"); oublierBrouillon("moi", "amis"); assert.equal(lireBrouillon("moi", "amis"), null);
+});
+await test("joueur de la semaine : trois matchs, moyenne et victoires ; sinon la saison", async () => {
+  const d = (id, a, b, g, jours) => ({ id, challenger_id: a, defie_id: b, gagnant_id: g, score_challenger: "50", score_defie: "40", statut: "termine", date: T0 - jours * J });
+  const t = { joueurs: [{ id: "a", pseudo: "A", asso_slug: "club" }, { id: "b", pseudo: "B", asso_slug: "club" }, { id: "t", pseudo: "Toto", asso_slug: "club" }], associations: [{ slug: "club", nom: "Le Club" }], duels: [d("1", "a", "b", "a", 1), d("2", "a", "b", "a", 2), d("3", "a", "b", "b", 3)] };
+  const m = await lireJoueurSemaine("club", { maintenant: T0, lire: base(t).lire }); assert.deepEqual([m.pseudo, m.periode, m.victoires, m.defaites, m.moyenne, m.club], ["A", "semaine", 2, 1, 50, "Le Club"]);
+  t.duels = t.duels.map((x) => ({ ...x, date: x.date - 20 * J })); assert.equal((await lireJoueurSemaine("club", { maintenant: T0, lire: base(t).lire })).periode, "saison");
+  await assert.rejects(lireJoueurSemaine("club", { maintenant: T0, lire: base(t, { panne: (c) => c.startsWith("duels") }).lire })); assert.equal(await lireJoueurSemaine(null), null); assert.equal(bilanDe([], "a").moyenne, null);
+});
+await test("adresses", () => {
+  assert.deepEqual(lireComptoir("communaute"), { fil: "amis", refId: null }); assert.equal(lireComptoir("communaute-tournee").fil, "general"); assert.equal(lireComptoir("communaute-direct").fil, "direct"); assert.deepEqual(lireComptoir("communaute-ab-12"), { fil: "amis", refId: "ab-12" });
+  assert.equal(lireComptoir("communautes"), null); assert.equal(estComptoir("home"), false); assert.equal(viseUneCarte("communaute-direct"), false); assert.equal(viseUneCarte("communaute-x"), true); assert.equal(idDirect(pageDirect("z-1")), "z-1"); assert.equal(idDirect("direct-"), null);
+});
+console.log(`\n${ok} tests réussis`);

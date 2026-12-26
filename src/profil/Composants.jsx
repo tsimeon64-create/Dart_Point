@@ -71,7 +71,7 @@ export const Deplier = ({ titre, ouvert = false, onBascule, children }) => (
   </details>
 );
 
-// Onglets accessibles : flèches, Début, Fin. liste : [{ cle, nom, n, neuf }]
+// Onglets accessibles : flèches, Début, Fin. liste : [{ cle, nom, n, neuf, sens }]
 export const Onglets = ({ nom, liste, actif, onChange, panneau }) => {
   const refs = useRef({});
   const clavier = (e) => {
@@ -82,11 +82,11 @@ export const Onglets = ({ nom, liste, actif, onChange, panneau }) => {
   };
   return (
     <div className="pf-onglets" role="tablist" aria-label={nom} onKeyDown={clavier}>
-      {liste.map(({ cle, nom: titre, n, neuf }) => (
+      {liste.map(({ cle, nom: titre, n, neuf, sens = " à voir" }) => (
         <button key={cle} ref={(el) => { refs.current[cle] = el; }} type="button" role="tab" id={`${panneau}-${cle}`} aria-controls={panneau}
           aria-selected={cle === actif} tabIndex={cle === actif ? 0 : -1} onClick={() => onChange(cle)}>
           {titre}{n != null && <span className="pf-nb">{nombre(n)}</span>}
-          {neuf > 0 && <span className="pf-neuf">{neuf > 9 ? "9+" : neuf}<span className="rf-cache"> à voir</span></span>}
+          {neuf > 0 && <span className="pf-neuf">{neuf > 9 ? "9+" : neuf}<span className="rf-cache">{sens}</span></span>}
         </button>
       ))}
     </div>
@@ -101,7 +101,7 @@ export const VoirPlus = ({ reste, onClick }) => (reste > 0
   ? <button type="button" className="rf-bouton contour plein" onClick={onClick}>Voir plus ({nombre(reste)})</button> : null);
 
 // Fenêtre modale : le focus y entre, y reste, puis revient au bouton d'origine.
-export const Fenetre = ({ titre, onFermer, children }) => {
+export const Fenetre = ({ titre, onFermer, classe = "", children }) => {
   const ref = useRef(null), id = useId(), fermer = useRef(onFermer);
   useEffect(() => { fermer.current = onFermer; });
   useEffect(() => {
@@ -111,7 +111,7 @@ export const Fenetre = ({ titre, onFermer, children }) => {
     const touche = (e) => {
       if (e.key === "Escape") { e.preventDefault(); fermer.current(); return; }
       if (e.key !== "Tab" || !ref.current) return;
-      const l = [...ref.current.querySelectorAll("button:not(:disabled), input, select, a[href], summary")];
+      const l = [...ref.current.querySelectorAll("button:not(:disabled), input, select, textarea, a[href], summary")];
       const bord = e.shiftKey ? l[0] : l[l.length - 1];
       if (document.activeElement === bord || !ref.current.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? l[l.length - 1] : l[0])?.focus(); }
     };
@@ -121,7 +121,7 @@ export const Fenetre = ({ titre, onFermer, children }) => {
   }, []);
   return createPortal(
     <div className="pf-voile" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div ref={ref} className="rf pf-fenetre" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div ref={ref} className={`rf pf-fenetre ${classe}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="pf-fenetre-haut"><h2 className="pf-h2" id={id}>{titre}</h2>
           <button type="button" className="rf-icone" aria-label="Fermer" onClick={onFermer}><X size={24} aria-hidden="true"/></button></div>
         {children}

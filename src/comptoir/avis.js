@@ -1,0 +1,80 @@
+// ── J'AIME ET COMMENTAIRES ─────────────────────────────────────────────────────
+// Un magasin par fil. Les compteurs ne sont plus figés à l'ouverture d'une carte : relire le
+// fil ou une discussion met à jour toutes les cartes affichées.
+// `wall_likes` sert aux publications ET aux commentaires : ref_id porte l'un ou l'autre.
+import { callWall, parPaquets, sb, sbToutes } from "../base.js";
+import { creerMagasin } from "./magasin.js";
+import { connaitre } from "./annuaire.js";
+import { estFabriquee } from "./fil.js";
+
+const VIDE = Object.freeze({ n: 0, moi: false, coms: Object.freeze([]) });
+export const reactionDe = (etat, id) => etat.ref[id] || VIDE;
+const COMS = "select=id,ref_id,joueur_id,joueur_pseudo,contenu,date";
+
+export const creerReactions = ({ lire = sb, appeler = callWall, connus = connaitre } = {}) => {
+  const m = creerMagasin({ ref: {}, erreur: false }), enVol = new Set(), gestes = new Map();
+  const poser = (id, f) => m.poser((e) => ({ ...e, ref: { ...e.ref, [id]: { ...reactionDe(e, id), ...f(reactionDe(e, id)) } } }));
+  const tout = (chemin) => sbToutes(chemin, { lire });
+
+  const lireAimes = async (ids, moiId) => {
+    const avant = new Map(gestes), lignes = await parPaquets(ids, (l) => tout(`wall_likes?ref_id=in.(${l})&order=date.asc,id.asc&select=id,ref_id,joueur_id`));
+    const r = Object.fromEntries(ids.map((id) => [id, { n: 0, moi: false }]));
+    lignes.forEach((l) => { const e = r[l.ref_id]; if (e) { e.n++; if (moiId && l.joueur_id === moiId) e.moi = true; } });
+    // Un pouce touché pendant la lecture : c'est le geste du joueur qui compte, pas la photo d'avant.
+    ids.forEach((id) => { if (enVol.has(id) || gestes.get(id) !== avant.get(id)) delete r[id]; });
+    return r;
+  };
+  const charger = async (tous, moiId) => {
+    const ids = [...new Set(tous)].filter((id) => id && !estFabriquee(id));
+    if (!ids.length) return;
+    try {
+      const [aimes, coms] = await Promise.all([lireAimes(ids, moiId), parPaquets(ids, (l) => tout(`wall_comments?ref_id=in.(${l})&order=date.asc,id.asc&${COMS}`))]);
+      const parRef = Object.fromEntries(ids.map((id) => [id, []]));
+      coms.forEach((c) => parRef[c.ref_id]?.push(c));
+      m.poser((e) => {
+        const ref = { ...e.ref };
+        ids.forEach((id) => { ref[id] = { ...reactionDe(e, id), ...aimes[id], coms: parRef[id] }; });
+        return { ref, erreur: false };
+      });
+      connus({ ids: coms.map((c) => c.joueur_id) }, lire);
+    } catch { m.poser((e) => ({ ...e, erreur: true })); throw new Error("reactions"); }
+  };
+
+  return {
+    magasin: m, charger,
+    // Les j'aime posés sur les commentaires d'une discussion : lus à son ouverture.
+    ouvrirDiscussion: async (id, moiId) => {
+      await charger([id], moiId);
+      const coms = reactionDe(m.lire(), id).coms.map((c) => c.id);
+      if (!coms.length) return;
+      const r = await lireAimes(coms, moiId);
+      m.poser((e) => { const ref = { ...e.ref }; Object.entries(r).forEach(([k, v]) => { ref[k] = { ...reactionDe(e, k), ...v }; }); return { ...e, ref }; });
+    },
+    // Le pouce répond tout de suite, et revient en arrière si le serveur refuse. Deux touchers
+    // rapprochés n'envoient qu'une demande : sinon l'écran et la base pourraient se contredire.
+    aimer: async (id) => {
+      if (enVol.has(id)) return;
+      enVol.add(id); gestes.set(id, (gestes.get(id) || 0) + 1);
+      const { n, moi } = reactionDe(m.lire(), id);
+      poser(id, () => ({ n: Math.max(0, n + (moi ? -1 : 1)), moi: !moi }));
+      try { await appeler(moi ? "unlike" : "like", { refId: id }); }
+      catch (e) { poser(id, () => ({ n, moi })); throw e; }
+      finally { enVol.delete(id); }
+    },
+    commenter: async (id, contenu) => {
+      const c = (await appeler("addComment", { refId: id, contenu }))?.comment;
+      if (!c?.id) throw new Error("commentaire non enregistré");   // sans ligne rendue, pas de bulle vide
+      poser(id, (r) => ({ coms: [...r.coms.filter((x) => x.id !== c.id), c] }));
+      return c;
+    },
+    effacer: async (id, comId) => {
+      await appeler("deleteComment", { commentId: comId });
+      poser(id, (r) => ({ coms: r.coms.filter((x) => x.id !== comId) }));
+    },
+    quiAime: async (id) => {
+      const l = await tout(`wall_likes?ref_id=eq.${id}&order=date.desc,id.desc&select=id,joueur_id,joueur_pseudo`);
+      await connus({ ids: l.map((x) => x.joueur_id) }, lire);
+      return l;
+    },
+  };
+};

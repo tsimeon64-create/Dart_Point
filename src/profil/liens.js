@@ -18,10 +18,13 @@ export const idDeLien = (texte) => {
   return m && UUID.test(m[1]) ? m[1].toLowerCase() : null;
 };
 
-// Page demandée par la fin d'une adresse partagée : profil (#j=) ou tournoi entre potes (#t=).
+// Page demandée par la fin d'une adresse partagée : profil (#j=), tournoi entre potes (#t=) ou
+// match en direct (#d=). Le lien ne donne aucun droit de plus : l'écran vérifie qui peut regarder.
 export const pageDeLien = (fragment) => {
   const f = String(fragment || "");
   if (f.startsWith("#t=")) return f.length > 3 ? `tournoi-potes-${f.slice(3)}` : null;
+  const match = f.match(/^#d=([0-9a-f-]{36})$/i);
+  if (match && UUID.test(match[1])) return `direct-${match[1].toLowerCase()}`;
   const id = idDeLien(f);
   return id ? pageJoueur(id) : null;
 };

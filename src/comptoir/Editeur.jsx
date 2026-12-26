@@ -1,0 +1,93 @@
+// ── ÉCRIRE AU COMPTOIR ─────────────────────────────────────────────────────────
+// Une ligne au repos. L'audience est toujours écrite, et ne change que si le joueur la change :
+// un message commencé pour ses amis ne devient jamais public tout seul.
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Image as Paysage, X } from "lucide-react";
+import { callWall, estSessionExpiree } from "../base.js";
+import { useEnvoi, useVivant } from "../profil/Composants";
+import { garderBrouillon, lireBrouillon, oublierBrouillon } from "./brouillons.js";
+import { useFil } from "./contexte.js";
+import { elementPost } from "./fil.js";
+import { Portrait } from "./Joueur";
+import { dejaPublie, elementPublic, publierAmis } from "./lectures.js";
+import { lirePhoto } from "./lirePhoto.js";
+import { usePeutEcrire, verifierSession } from "./session.js";
+
+export const MAX_TEXTE = 500;
+const AUDIENCES = { amis: { nom: "Mes amis", bouton: "Publier à mes amis", fait: "Publié pour tes amis." }, general: { nom: "Toute la communauté", court: "Général", bouton: "Publier dans Général", fait: "Publié dans Général." } };
+
+export const Editeur = ({ fil, onPublie }) => {
+  const { joueur, page } = useFil(), peut = usePeutEcrire(), vivant = useVivant(), id = useId();
+  const [depart] = useState(() => lireBrouillon(joueur.id, fil));
+  const [texte, setTexte] = useState(depart?.texte || ""), [photo, setPhoto] = useState(depart?.photo || null), [audience, setAudience] = useState(AUDIENCES[depart?.audience] ? depart.audience : fil);
+  const [ouvert, setOuvert] = useState(false), [lecture, setLecture] = useState(false), [enCours, envoyer] = useEnvoi();
+  const [erreur, setErreur] = useState(depart?.avecPhoto && !depart.photo ? "Ton texte est retrouvé. La photo, elle, est à choisir de nouveau." : "");
+  const champ = useRef(null), fichier = useRef(null), essai = useRef(null);
+  const rempli = !!texte.trim() || !!photo, deplie = ouvert || rempli || !!erreur, a = AUDIENCES[audience];
+
+  useEffect(() => { garderBrouillon(joueur.id, fil, { texte, photo, audience }); }, [texte, photo, audience, joueur.id, fil]);
+  // Le champ grandit avec le texte.
+  useEffect(() => { const c = champ.current; if (!c) return; c.style.height = "auto"; if (deplie) c.style.height = `${Math.min(220, c.scrollHeight + 2)}px`; }, [texte, deplie]);
+
+  const choisir = async (e) => {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    setErreur(""); setLecture(true); setOuvert(true);
+    try { const p = await lirePhoto(f); if (vivant.current) setPhoto(p); }
+    catch (x) { if (vivant.current) setErreur(x.message); }
+    finally { if (vivant.current) setLecture(false); }
+  };
+  const vider = () => { setTexte(""); setPhoto(null); setErreur(""); setOuvert(false); setAudience(fil); essai.current = null; oublierBrouillon(joueur.id, fil); };
+
+  const publier = () => envoyer(async () => {
+    if (!rempli || lecture || !(await verifierSession(joueur, "publier", page))) return;
+    const contenu = texte.trim() || "📷", publique = audience === "general";
+    setErreur("");
+    try {
+      // Un premier envoi a peut-être abouti malgré la coupure : on regarde avant de recommencer.
+      const avant = essai.current?.contenu === contenu && essai.current.publique === publique ? await dejaPublie(joueur.id, contenu, essai.current.depuis, publique) : null;
+      essai.current ??= { contenu, publique, depuis: Date.now() - 5000 };
+      const p = avant || (publique ? (await callWall("addPost", { contenu: texte.trim(), imageUrl: photo }))?.post : await publierAmis(joueur, contenu, photo));
+      if (!p?.id) throw new Error("publication non enregistrée");
+      oublierBrouillon(joueur.id, fil);
+      onPublie(audience, publique ? elementPublic(p) : elementPost(p));
+      window.dpToast?.(a.fait, "success");
+      if (vivant.current) { vider(); champ.current?.blur(); }
+    } catch (e) {
+      if (!vivant.current) return;
+      if (estSessionExpiree(e)) { setErreur("Ta session a expiré. Reconnecte-toi : ton message est gardé."); verifierSession(joueur, "publier", page); }
+      else setErreur(navigator.onLine === false ? "Tu es hors connexion. Ton message est gardé : réessaie dès que le réseau revient." : "Ton message n'est pas parti. Il est gardé ici : réessaie.");
+    }
+  });
+
+  return (
+    <form className={`pf-carte cp-editeur${deplie ? " deplie" : ""}`} onSubmit={(e) => { e.preventDefault(); publier(); }}
+      onBlur={(e) => { if (!rempli && !e.currentTarget.contains(e.relatedTarget)) setOuvert(false); }}>
+      <Portrait id={joueur.id} nom={joueur.pseudo} photo={joueur.photo} muet/>
+      <textarea ref={champ} id={`${id}-t`} rows={1} maxLength={MAX_TEXTE} value={texte} placeholder="Quoi de neuf ?" aria-label="Écrire une publication" aria-describedby={`${id}-n`}
+        onFocus={() => setOuvert(true)} onChange={(e) => { setTexte(e.target.value); setErreur(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); publier(); } }}/>
+      <span className="cp-audience">
+        <span aria-hidden="true">{a.court || a.nom}</span><ChevronDown size={18} aria-hidden="true"/>
+        <select value={audience} aria-label="Qui verra ce message ?" onChange={(e) => { setAudience(e.target.value); essai.current = null; }}>
+          {Object.entries(AUDIENCES).map(([cle, { nom }]) => <option key={cle} value={cle}>{nom}</option>)}
+        </select>
+      </span>
+      <button type="button" className="rf-icone cp-ajout" aria-label={photo ? "Changer la photo" : "Ajouter une photo"} onClick={() => fichier.current?.click()}><Paysage size={28} strokeWidth={1.8} aria-hidden="true"/></button>
+      <input ref={fichier} type="file" accept="image/*" hidden onChange={choisir}/>
+      {deplie && (
+        <div className="cp-editeur-suite">
+          {photo && <div className="cp-apercu"><img src={photo} alt="Photo à publier"/><button type="button" className="rf-icone" aria-label="Retirer la photo" onClick={() => { setPhoto(null); champ.current?.focus(); }}><X size={22} aria-hidden="true"/></button></div>}
+          {lecture && <p className="pf-leg" role="status">Préparation de la photo…</p>}
+          <p className="pf-erreur" role="alert">{erreur}</p>
+          {!peut && !erreur && <p className="pf-leg">Ta session a expiré : ton mot de passe te sera demandé au moment de publier.</p>}
+          <div className="cp-editeur-bas">
+            <span id={`${id}-n`} className="pf-mini">{texte.length} / {MAX_TEXTE}</span>
+            {rempli && !enCours && <button type="button" className="cp-lien" onClick={vider}>Effacer</button>}
+            <button type="submit" className="rf-bouton" disabled={!rempli || enCours || lecture}>{enCours ? "Envoi…" : a.bouton}</button>
+          </div>
+        </div>
+      )}
+    </form>
+  );
+};

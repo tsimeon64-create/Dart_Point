@@ -1,0 +1,172 @@
+/* ── REGARDER UN MATCH EN DIRECT ────────────────────────────────────────────────
+   Préfixe dl-, toujours dans .rf.pf.dl. Joueur 1 à gauche, orange et rond ; joueur 2 à droite,
+   bleu et carré. `cqi` = largeur du tableau : les grands chiffres tiennent partout, même zoomés.
+   En colonne (flex) et non en grille : sinon un bloc collant ne colle que dans sa propre case. */
+.rf.pf.dl { --dl-ecart: 12px; --pf-haut: calc(var(--dl-barre) + var(--dl-compact) + var(--dl-vue, 0px)); display: flex; flex-direction: column; gap: var(--dl-ecart); min-height: 100vh; min-height: 100dvh; font-size: 1rem;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(24px + var(--bas-fixe, 0px)) max(16px, env(safe-area-inset-left)); }
+.rf .j1 { --dl-j: #FF851B; }
+.rf .j2 { --dl-j: #5AA9FF; }
+.rf .dl-corps, .rf .dl-panneau { min-width: 0; }
+.rf .dl-centre { display: flex; flex-direction: column; gap: var(--dl-ecart); min-width: 0; }
+
+/* ── Barre du haut, collante. --dl-vue : la vue a glissé sous le clavier du téléphone. ── */
+.rf .dl-barre { position: sticky; top: var(--dl-vue, 0px); z-index: 30; display: flex; align-items: center; gap: 6px; min-height: 52px; margin: 0 -16px; padding: env(safe-area-inset-top) 6px 0 16px; background: var(--rf-fond); border-bottom: 1px solid var(--rf-bord); }
+.rf .dl-barre > .pf-lien { flex: none; }
+.rf .dl-barre-droite { display: flex; flex: none; min-width: 46px; justify-content: flex-end; }
+.rf .dl-lien { flex: 1; min-width: 0; font-size: .9375rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.rf .dl-lien small { display: block; color: var(--rf-second); font-size: .8125rem; font-weight: 500; }
+.rf .dl-lien.coupe { color: var(--rf-dore); }
+.rf .dl-lien i { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #F04438; }
+@media (prefers-reduced-motion: no-preference) { .rf .dl-lien i { animation: dl-pouls 1.8s ease-in-out infinite; } }
+@keyframes dl-pouls { 50% { opacity: .35; } }
+
+/* ── Le score en une ligne : il recouvre le haut du contenu, sans jamais décaler la page ── */
+.rf .dl-colle { position: sticky; top: calc(var(--dl-barre) + var(--dl-vue, 0px)); z-index: 25; height: 0; margin-bottom: calc(-1 * var(--dl-ecart)); }
+.rf .dl-compact { position: absolute; top: 0; left: -16px; right: -16px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 3px 16px; background: var(--rf-carte); visibility: hidden; opacity: 0; transition: opacity .15s, visibility 0s linear .15s; }
+.rf .dl-compact[data-visible] { visibility: visible; opacity: 1; transition: opacity .15s; }
+.rf .dl-compact-joueur { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; min-height: 2.375rem; border-bottom: 3px solid transparent; }
+.rf .dl-compact-joueur.j2 { flex-direction: row-reverse; text-align: right; }
+.rf .dl-compact-joueur.actif { border-bottom-color: var(--dl-j); }
+.rf .dl-compact-joueur > span { flex: 1 1 3.5rem; min-width: 0; overflow: hidden; font-size: .875rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.rf .dl-compact-joueur > strong { flex: none; font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.rf .dl-compact-joueur > svg { flex: none; color: var(--rf-dore); }
+.rf .dl-compact-manches { padding: 3px 10px; background: var(--rf-fond); border: 1px solid #5a5a68; border-radius: 9px; font-size: 1.0625rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+.rf .dl-compact-manches i, .rf .dl-manches i { margin: 0 .2em; color: var(--rf-second); font-style: normal; font-weight: 600; }
+
+/* ── Manche, format, durée ── */
+.rf .dl-contexte { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; color: var(--rf-second); font-size: .875rem; line-height: 1.4; }
+.rf .dl-contexte > p:first-child { color: var(--rf-texte); font-size: 1.1875rem; font-weight: 800; line-height: 1.25; }
+.rf .dl-contexte > p.decisive { color: var(--rf-dore); }
+.rf .dl-contexte > p:last-child { flex-basis: 100%; }
+
+/* ── Tableau ── */
+.rf .dl-tableau, .rf .dl-fin { container-type: inline-size; padding: 12px 12px 4px; }
+.rf .dl-visages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.rf .dl-visage { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; min-width: 0; padding: 0; background: none; border: 0; border-radius: 10px; text-align: left; }
+.rf .dl-visage.j2 { align-items: flex-end; text-align: right; }
+.rf button.dl-visage { cursor: pointer; touch-action: manipulation; }
+.rf .dl-visage .rf-avatar { width: 52px; height: 52px; }
+.rf .dl-visage .rf-avatar > span:first-child { border: 3px solid var(--dl-j); font-size: 19px; }
+.rf .dl-nom { display: block; max-width: 100%; min-width: 0; }
+.rf .dl-nom b { display: block; overflow: hidden; font-size: 1.0625rem; font-weight: 800; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.rf .dl-nom small { display: block; color: var(--rf-second); font-size: .8125rem; font-weight: 600; line-height: 1.2; }
+.rf .dl-manches { display: flex; flex-direction: column; align-items: center; }
+.rf .dl-manches strong { font-size: 40px; font-size: min(12.5cqi, 3rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.rf .dl-manches span:last-child { margin-top: 5px; color: var(--rf-second); font-size: .8125rem; font-weight: 600; line-height: 1.2; }
+
+.rf .dl-restes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.rf .dl-reste { position: relative; min-width: 0; padding: 9px 6px 8px; background: var(--rf-fond); border: 2px solid var(--rf-bord); border-top: 4px solid var(--dl-j); border-radius: 12px; text-align: center; }
+.rf .dl-reste.actif { border-color: var(--dl-j); background: #1C1713; }
+.rf .dl-reste.j2.actif { background: #131A24; }
+.rf .dl-reste strong { display: block; font-size: 62px; font-size: min(20cqi, 6rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+.rf .dl-reste > span:last-child { display: block; margin-top: 4px; color: var(--rf-second); font-size: .8125rem; font-weight: 600; line-height: 1.2; }
+@media (prefers-reduced-motion: no-preference) { .rf .dl-reste strong { animation: dl-arrive .35s ease-out; } }
+@keyframes dl-arrive { from { opacity: .25; transform: translateY(5px); } }
+
+/* La languette pointe la colonne de celui qui lance : la forme dit la même chose que la couleur. */
+.rf .dl-tour { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-top: 9px; padding: 6px 12px; border-radius: 10px; background: #24242D; color: var(--rf-second); font-size: .9375rem; line-height: 1.25; text-align: center; }
+.rf .dl-tour svg { flex: none; }
+.rf .dl-tour span { min-width: 0; overflow-wrap: anywhere; }
+.rf .dl-tour b { font-weight: 800; }
+.rf .dl-tour.actif { background: var(--dl-j); color: #0B0B0F; font-weight: 600; }
+.rf .dl-tour.actif::before { content: ""; position: absolute; top: -7px; left: 25%; margin-left: -8px; border: solid transparent; border-width: 0 8px 7px; border-bottom-color: var(--dl-j); }
+.rf .dl-tour.actif.j2::before { left: 75%; }
+
+/* ── Une valeur de chaque côté, son nom au milieu ── */
+.rf .dl-face { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.rf .dl-face tr + tr { border-top: 1px solid var(--rf-bord); }
+.rf .dl-face td { width: 28%; padding: 6px 2px; font-size: 1.125rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.rf .dl-face th { padding: 6px 4px; color: var(--rf-second); font-size: .875rem; font-weight: 600; line-height: 1.25; }
+.rf .dl-face th small { display: block; font-size: .8125rem; font-weight: 500; }
+.rf .dl-face td small, .rf .dl-face td em { display: block; color: var(--rf-second); font-size: .8125rem; font-style: normal; font-weight: 600; }
+.rf .dl-face td.recent::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .4em; border-radius: 50%; background: var(--dl-j); vertical-align: .12em; }
+.rf .dl-face td.recent.j2::before { border-radius: 2px; }
+
+/* ── Enjeu ── */
+.rf .dl-enjeu { padding: 12px 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.rf .dl-enjeu.chance { padding-left: 11px; border-left: 4px solid var(--dl-j); }
+.rf .dl-enjeu.chance > p:first-child { font-size: 1.125rem; line-height: 1.3; }
+.rf .dl-enjeu.chance > p:first-child b { font-weight: 800; }
+.rf .dl-sortie { margin-top: 4px; color: var(--rf-second); }
+.rf .dl-sortie b { color: var(--rf-texte); font-size: 1.125rem; font-weight: 800; white-space: nowrap; }
+.rf .dl-note { padding: 0 2px; }
+
+/* ── Match fini ou coupé ── */
+.rf .dl-fin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 14px 16px; }
+.rf .dl-fin.gagne { border-color: #8a6a26; }
+.rf .dl-fin h1 { margin-top: -8px; font-size: 1.4375rem; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.rf .dl-fin .dl-face { margin-top: 0; border-top: 1px solid var(--rf-bord); }
+.rf .dl-fin .dl-nom small { color: var(--rf-dore); }
+.rf .dl-coupe { position: absolute; right: -6px; bottom: -4px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 2px solid var(--rf-carte); border-radius: 50%; background: var(--rf-dore); color: #0B0B0F; }
+.rf .dl-visage.j2 .dl-coupe { right: auto; left: -6px; }
+.rf .dl-boutons { display: grid; gap: 8px; }
+.rf .dl-coupure { display: grid; gap: 10px; }
+
+/* ── Onglet Direct ── */
+.rf .dl-panneau { scroll-margin-top: calc(var(--pf-haut) + 60px); }
+/* Onglets collés : un onglet court ne fait pas remonter la page d'un coup. */
+.rf.dl[data-defile] .dl-panneau { min-height: calc(100vh - var(--pf-haut) - 60px); min-height: calc(100dvh - var(--pf-haut) - 60px); }
+.rf .dl-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--dl-ecart); align-items: start; }
+.rf .dl-moments, .rf .dl-volees, .rf .dl-serie { margin: 0; padding: 0; list-style: none; }
+.rf .dl-moments { margin-top: 4px; }
+.rf .dl-moments li + li, .rf .dl-volees li + li { border-top: 1px solid var(--rf-bord); }
+.rf .dl-moments .dl-serie li { border: 0; }
+.rf .dl-moment { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; padding: 8px 0; }
+.rf .dl-badge { display: flex; flex: none; align-items: center; justify-content: center; min-width: 3.125rem; min-height: 2.25rem; padding: 2px 4px; background: var(--rf-fond); border: 1px solid #5a5a68; border-radius: 10px; font-size: 1rem; font-weight: 800; }
+.rf .dl-badge:is(.manche, .finition) { border-color: #8a6a26; color: var(--rf-dore); }
+.rf .dl-badge[class~="180"] { background: var(--rf-dore); border-color: var(--rf-dore); color: #0B0B0F; }
+.rf .dl-badge.bust { color: #FF9A91; }
+.rf .dl-moment-texte { min-width: 0; padding-left: 10px; border-left: 3px solid var(--dl-j); }
+.rf .dl-moment-texte.j2 { border-left-style: double; border-left-width: 5px; padding-left: 8px; }
+.rf .dl-moment-texte b { display: block; font-size: 1rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.rf .dl-moment-texte small { display: block; color: var(--rf-second); font-size: .8125rem; font-weight: 500; line-height: 1.35; }
+.rf .dl-serie { padding: 0 0 10px calc(3.125rem + 25px); color: var(--rf-second); font-size: .875rem; line-height: 1.6; }
+.rf .dl-volees { margin-top: 6px; }
+.rf .dl-volees li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 6.75rem; align-items: baseline; gap: 10px; padding: 9px 0; }
+.rf .dl-volee-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf .dl-volees b { font-size: 1.125rem; font-weight: 800; }
+.rf .dl-volee-reste { color: var(--rf-second); font-size: .875rem; text-align: right; }
+
+/* ── Cible : cerné = conseillé, plein = touché ── */
+.rf .dl-cible { display: grid; gap: 8px; margin: 0; padding-bottom: 10px; }
+.rf .dl-cible svg { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 auto; }
+.rf .dl-cible .fond { fill: #08080E; }
+.rf .dl-cible :is(path, .anneau) { stroke: #0B0B0F; stroke-width: .8; }
+.rf .dl-cible .simple.a { fill: #1C1C25; } .rf .dl-cible .simple.b { fill: #2A2A36; }
+.rf .dl-cible .anneau.a { fill: #5A2626; } .rf .dl-cible .anneau.b { fill: #244A34; }
+.rf .dl-cible :is(path, circle).conseil { fill: #6B5A3C; stroke: #FFF3D9; stroke-width: 2.4; }
+.rf .dl-cible :is(path, circle).touche { fill: #FF851B; stroke: #FF851B; stroke-width: 1.6; }
+.rf .dl-cible text { fill: var(--rf-texte); font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; -webkit-text-fill-color: initial; }
+.rf .dl-cible figcaption { display: grid; gap: 4px; justify-content: center; font-size: .9375rem; }
+.rf .dl-cible figcaption p { display: flex; align-items: baseline; gap: 8px; }
+.rf .dl-puce { flex: none; width: 13px; height: 13px; border-radius: 4px; vertical-align: -1px; }
+.rf .dl-puce.conseil { background: #6B5A3C; border: 2px solid #FFF3D9; }
+.rf .dl-puce.touche { background: #FF851B; }
+
+.rf .dl-porte { margin-top: 12px; }
+.rf .dl-porte .rf-bouton:last-child { margin-bottom: 0; }
+
+/* ── Largeurs et hauteurs ── */
+@container (min-width: 460px) {
+  .rf .dl-visage { flex-direction: row; align-items: center; gap: 12px; }
+  .rf .dl-visage.j2 { flex-direction: row-reverse; align-items: center; }
+}
+/* Petit téléphone : le score, le tour, les restes et l'enjeu d'abord. */
+@media (max-height: 700px) and (max-width: 767px) { .rf.pf.dl { --dl-ecart: 10px; } .rf .dl-visage .rf-avatar { width: 44px; height: 44px; } .rf .dl-reste { padding: 6px 6px 6px; } }
+@media (min-width: 768px) {
+  .rf.pf.dl { --dl-ecart: 16px; }
+  .rf .dl-tableau { padding: 18px 18px 8px; }
+  .rf .dl-fin { padding: 20px; }
+  .rf .dl-visage .rf-avatar { width: 64px; height: 64px; }
+  .rf .dl-nom b { font-size: 1.25rem; }
+  .rf .dl-boutons { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .rf.pf.dl { max-width: 1200px; }
+  .rf .dl-corps { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+  .rf .dl-cote { position: sticky; top: calc(var(--dl-barre) + 16px); height: calc(100vh - var(--dl-barre) - 32px); height: calc(100dvh - var(--dl-barre) - 32px); min-width: 0; }
+  .rf .dl-compact { left: 0; right: 0; }
+  .rf.dl .pf-onglets { margin: 0; padding: 0; }
+}
+/* Téléphone couché : en dernier, il est souvent plus large que 768 px. */
+@media (max-height: 480px) { .rf.pf.dl { --dl-ecart: 10px; } .rf .dl-tableau { padding: 10px 14px 4px; } .rf .dl-reste strong { font-size: 3.25rem; } .rf .dl-visage .rf-avatar { width: 40px; height: 40px; } .rf .dl-manches strong { font-size: 2rem; } }

@@ -8,6 +8,7 @@ import { Logo } from "./Illustration";
 import { Avatar } from "./Avatar";
 import { JEU } from "../AppArcade";
 import { estPageProfil, idDePage } from "../profil/liens.js";
+import { estComptoir } from "../comptoir/route.js";
 
 const Pastille = ({ n, enLigne = false }) => (n > 0
   ? <span className={`rf-pastille${enLigne ? " en-ligne" : ""}`} aria-hidden="true">{n > 9 ? "9+" : n}</span> : null);
@@ -63,7 +64,7 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
   }, [tournois]);
 
   const Item = ({ icone: I, nom, vers, action, n = 0, info, danger = false }) => (
-    <button type="button" className={`rf-menu-item${danger ? " danger" : ""}`} aria-current={vers && page === vers ? "page" : undefined}
+    <button type="button" className={`rf-menu-item${danger ? " danger" : ""}`} aria-current={vers && (page === vers || (vers === "communaute" && estComptoir(page))) ? "page" : undefined}
       onClick={() => { onFermer(); if (action) action(); else aller(vers); }}>
       <I size={20} aria-hidden="true"/>
       <span>{nom}{n > 0 && <span className="rf-cache">, {n} nouveau{n > 1 ? "x" : ""}</span>}</span>
@@ -147,7 +148,7 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
           <div className="rf-carte rf-direct">
             <span><b>{barsActifs.length}</b> bar{barsActifs.length > 1 ? "s" : ""} actif{barsActifs.length > 1 ? "s" : ""}</span>
             <span><b>{direct.joueurs}</b> joueur{direct.joueurs > 1 ? "s" : ""} aujourd'hui</span>
-            <span><b>{direct.matchs}</b> match{direct.matchs > 1 ? "s" : ""} en cours</span>
+            <span><b>{direct.matchs}</b> défi{direct.matchs > 1 ? "s" : ""} accepté{direct.matchs > 1 ? "s" : ""}</span>
             <span><b>{tournoisDuJour}</b> tournoi{tournoisDuJour > 1 ? "s" : ""} aujourd'hui</span>
           </div>
         </>)}

@@ -1,0 +1,71 @@
+/* ── MATCHS EN DIRECT : liste, carte et bande du fil ── préfixe ld-. Toujours dans un parent .rf.pf */
+.rf .ld-liste { display: grid; gap: var(--pf-ecart); min-width: 0; }
+.rf .ld-liste > * { min-width: 0; }
+.rf .ld-liste .pf-h2:focus { outline: 0; }
+.rf .ld-tri { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--rf-second); font-size: .9375rem; }
+.rf .ld-tri .pf-saisie { width: auto; max-width: 100%; min-height: 44px; padding: 6px 10px; }
+
+.rf .ld-direct { display: inline-flex; align-items: center; gap: 8px; font-size: .9375rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+.rf .ld-point { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #FF3B30; }
+@media (prefers-reduced-motion: no-preference) { .rf .ld-point { animation: ld-bat 1.6s ease-in-out infinite; } }
+@keyframes ld-bat { 50% { opacity: .35; } }
+
+.rf .ld-visage { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; border: 2px solid var(--ld-camp, #8A6A2E); border-radius: 50%; background: #26262F; font-size: 16px; font-weight: 800; }
+.rf .ld-visage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Une carte ── Toute la carte ouvre le match (le bouton la recouvre), sauf les avatars, posés au-dessus. */
+.rf .ld-carte { position: relative; display: grid; gap: 4px; }
+.rf .ld-haut { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.rf .ld-depuis { margin-right: auto; color: var(--rf-second); font-size: .875rem; }
+.rf .ld-etiquette { display: inline-block; padding: 1px 8px; border: 1px solid #5a5a68; border-radius: 7px; font-size: .8125rem; font-weight: 700; }
+.rf .ld-titre { margin: 4px 0 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
+.rf .ld-format { color: var(--rf-second); font-size: .9375rem; }
+.rf .ld-camps { margin: 6px 0 10px; padding: 0; list-style: none; }
+.rf .ld-camp { --ld-camp: var(--rf-action); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--rf-bord); }
+.rf .ld-camp.c2 { --ld-camp: #5AA9FF; }
+.rf .ld-avatar { flex: none; width: 48px; height: 48px; padding: 0; background: none; border: 0; border-radius: 50%; }
+.rf button.ld-avatar { position: relative; z-index: 1; cursor: pointer; touch-action: manipulation; }
+/* Sous 68 px environ pour le nom (petit écran, texte agrandi), les chiffres passent à la ligne. */
+.rf .ld-qui { flex: 1 1 4.25rem; min-width: 0; line-height: 1.25; }
+.rf .ld-qui b { font-size: 1.0625rem; font-weight: 800; overflow-wrap: anywhere; }
+.rf .ld-qui small { display: block; margin-top: 2px; color: var(--rf-second); font-size: .8125rem; }
+.rf .ld-cible { display: block; margin-top: 2px; color: var(--ld-camp); font-size: .875rem; font-weight: 700; }
+.rf .ld-chiffres { flex: none; display: flex; gap: 10px; margin: 0 0 0 auto; text-align: center; }
+.rf .ld-chiffres > div { display: flex; flex-direction: column-reverse; min-width: 3.25rem; }
+.rf .ld-chiffres dt { color: var(--rf-second); font-size: .8125rem; line-height: 1.3; }
+.rf .ld-chiffres dd { margin: 0; font-size: 1.625rem; font-weight: 800; line-height: 1.2; }
+.rf .ld-chiffres .ld-manches dd { align-self: center; min-width: 2.25rem; padding: 0 8px; background: #202029; border: 1px solid #4a4a56; border-radius: 9px; }
+.rf .ld-regarder::after { content: ""; position: absolute; inset: 0; border-radius: var(--rf-rayon); }
+.rf .ld-carte .ld-regarder:active { transform: none; }   /* sinon la zone rétrécit sous le doigt et l'appui se perd */
+
+/* ── La bande du fil ── */
+.rf .pf-carte.ld-bande { padding: 10px; }
+.rf .ld-bande-haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-bottom: 4px; }
+.rf .ld-bande-haut .pf-lien { margin: -9px -4px -7px; }
+/* Le bouton reste à droite tant que l'affiche tient en entier ; sinon il passe dessous, sur toute la
+   largeur. Son trait de séparation tombe alors dans les 11 px de gauche, qui ne sont pas dessinés. */
+.rf .ld-bande-corps { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; margin-left: -11px; clip-path: inset(-6px -6px -6px 4px); }
+.rf .ld-bande-match { flex: 999 1 auto; min-width: 0; max-width: 100%; padding: 0 5px 0 11px; text-align: center; }
+.rf .ld-bande-action { flex: 1 0 auto; display: flex; max-width: 100%; padding-left: 10px; border-left: 1px solid var(--rf-bord); }
+.rf .ld-bande-action .rf-bouton.petit { flex: 1; min-height: 46px; padding: 0 9px; font-size: .875rem; }
+.rf .ld-affiche { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.rf .ld-affiche .ld-visage { flex: none; width: 32px; height: 32px; font-size: 13px; }
+.rf .ld-affiche .ld-visage svg { width: 20px; height: 20px; }
+.rf .ld-affiche b { flex: 0 1 auto; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .875rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.rf .ld-score { flex: none; padding: 2px 6px; background: #202029; border: 1px solid #4a4a56; border-radius: 9px; font-size: 1rem; font-weight: 800; word-spacing: -.08em; white-space: nowrap; }
+.rf .ld-bande-manche { margin-top: 2px; font-size: .875rem; }
+@media (min-width: 420px) {
+  .rf .pf-carte.ld-bande { padding: 12px 14px; }
+  .rf .ld-bande-match { padding-right: 12px; }
+  .rf .ld-affiche { gap: 8px; }
+  .rf .ld-affiche .ld-visage { width: 38px; height: 38px; }
+  .rf .ld-affiche b, .rf .ld-bande-manche { font-size: .9375rem; }
+  .rf .ld-bande-action { padding-left: 13px; }
+  .rf .ld-bande-action .rf-bouton.petit { padding: 0 14px; font-size: .9375rem; }
+}
+@media (min-width: 600px) {
+  .rf .ld-affiche { gap: 14px; }
+  .rf .ld-affiche b { font-size: 1.0625rem; }
+  .rf .ld-score { padding: 3px 12px; font-size: 1.1875rem; }
+  .rf .ld-bande-action .rf-bouton.petit { padding: 0 20px; font-size: 1rem; }
+}
