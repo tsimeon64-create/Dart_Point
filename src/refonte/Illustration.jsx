@@ -7,14 +7,21 @@ const TAILLES = {
   "scoreur-speedrun": [1086, 1059], tournoi: [1040, 1061],
 };
 const LARGEURS = [256, 512, 768];
+// Illustrations du duel et des statistiques (V6.3) : plus petites à l'origine, donc jamais agrandies.
+const PETITES = {
+  activite: [310, 402], "blason-victoire": [626, 627], bulle: [613, 606], choc: [627, 604], coach: [387, 361],
+  coupe: [627, 627], duels: [350, 367], finitions: [369, 373], medaille: [271, 391], progression: [369, 380],
+  records: [403, 371], scoring: [364, 378],
+};
 
 // Toujours décorative (alt vide) : le nom est porté par le bouton qui la contient.
 export const Illustration = ({ nom, sizes = "(min-width: 768px) 190px, 120px", className = "", prioritaire = false }) => {
-  const [w, h] = TAILLES[nom];
+  const petite = PETITES[nom], [w, h] = petite || TAILLES[nom];
+  const largeurs = petite ? [128, 256, 512] : LARGEURS, reelle = (l) => (petite ? Math.min(l, w) : l);
   return (
     <img className={`rf-illu ${className}`} alt="" width={w} height={h} decoding={prioritaire ? "sync" : "async"}
       loading={prioritaire ? "eager" : "lazy"} sizes={sizes}
-      srcSet={LARGEURS.map((l) => `/refonte/${nom}-${l}.webp ${l}w`).join(", ")}
+      srcSet={largeurs.map((l) => `/refonte/${nom}-${l}.webp ${reelle(l)}w`).join(", ")}
       src={`/refonte/${nom}-512.webp`}/>
   );
 };

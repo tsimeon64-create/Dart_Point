@@ -1,0 +1,40 @@
+/* ── DUEL ET STATISTIQUES V6.3 : pièces communes. Préfixe du-, toujours dans un conteneur .rf ──
+   Le bois et le laiton servent à préparer et à récompenser ; pendant le jeu, presque pas de reflets. */
+:root { --du-laiton: #B98A3E; --du-laiton-doux: #6E5630; --du-bois: linear-gradient(100deg, #2B1A12, #1E120D 45%, #2A1911); }
+
+.rf .du-titre { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; text-align: center; text-wrap: balance; }
+.rf .du-titre::before, .rf .du-titre::after { content: ""; flex: 1 1 24px; min-width: 14px; max-width: 72px; height: 1px; background: linear-gradient(90deg, transparent, var(--du-laiton)); }
+.rf .du-titre::after { transform: scaleX(-1); }
+
+.rf .du-cadre { background: var(--rf-carte); border: 1px solid var(--du-laiton-doux); border-radius: var(--rf-rayon); }
+.rf .du-cadre.bois { background: var(--du-bois); border-color: var(--du-laiton); }
+
+/* Boutons : 48 px au moins, contour visible au clavier (règle commune de refonte.css). */
+.rf .du-action { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; border: 1px solid #FFB067; border-radius: 16px; background: linear-gradient(#FF8A24, #F26A0B); color: #1A0B00; font-size: 1.25rem; font-weight: 800; line-height: 1.15; cursor: pointer; touch-action: manipulation; }
+.rf .du-action:disabled { border-color: var(--rf-bord); background: #2A2A33; color: var(--rf-second); cursor: default; }
+.rf .du-contour { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 1px solid var(--du-laiton-doux); border-radius: 14px; background: #111116; color: var(--rf-texte); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+.rf .du-contour.violet { border-color: var(--rf-violet); }
+.rf .du-contour:disabled { color: #8C8A90; border-color: var(--rf-bord); cursor: default; }
+.rf :is(.du-action, .du-contour):active:not(:disabled) { transform: scale(.985); }
+
+.du-rond { display: inline-block; flex: none; }
+.du-rond .rf-avatar { width: var(--du-t); height: var(--du-t); }
+.du-rond .rf-avatar > span:first-child { border: 3px solid var(--du-j); font-size: calc(var(--du-t) * .34); }
+.du-plaque { display: inline-flex; max-width: 100%; min-width: 0; padding: 4px 12px; border: 2px solid var(--du-j); border-radius: 10px; background: color-mix(in srgb, var(--du-j) 16%, #0B0B0F); color: var(--rf-texte); font-weight: 800; }
+.du-plaque > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Cible ── */
+.du-cible { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.du-cible .fond { fill: #0B0B0F; stroke: var(--du-laiton); stroke-width: 2; }
+.du-cible :is(path, circle).simple, .du-cible .anneau { stroke: #8d8676; stroke-width: .7; }
+.du-cible .simple.a { fill: #14141A; } .du-cible .simple.b { fill: #E9DAB6; }
+.du-cible .anneau.a { fill: #C8281E; } .du-cible .anneau.b { fill: #14853F; }
+.du-cible .zone { fill: transparent; stroke: transparent; stroke-width: 2; }
+.du-cible text { fill: var(--rf-texte); -webkit-text-fill-color: initial; font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.du-cible .quartier { cursor: pointer; outline: none; }
+.du-cible .quartier.choisi .zone { fill: rgba(255, 133, 27, .22); stroke: #FF851B; stroke-width: 3; }
+.du-cible .quartier.choisi text { fill: #FF851B; font-size: 17px; font-weight: 800; }
+.du-cible .quartier:focus-visible .zone { stroke: #FFF3D9; stroke-width: 3.5; }
+.du-cible .quartier.eteint { cursor: default; } .du-cible .quartier.eteint text { fill: #77757C; } .du-cible .quartier.eteint .anneau { opacity: .35; }
+
+@media (prefers-reduced-motion: reduce) { .rf :is(.du-action, .du-contour):active:not(:disabled) { transform: none; } }
