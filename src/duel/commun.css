@@ -38,3 +38,7 @@
 .du-cible .quartier.eteint { cursor: default; } .du-cible .quartier.eteint text { fill: #77757C; } .du-cible .quartier.eteint .anneau { opacity: .35; }
 
 @media (prefers-reduced-motion: reduce) { .rf :is(.du-action, .du-contour):active:not(:disabled) { transform: none; } }
+
+/* ── Un écran posé par-dessus un autre (revanche), et un message seul au milieu ── */
+.rf.du-plein { position: fixed; inset: 0; z-index: 900; overflow-y: auto; overscroll-behavior: contain; background: var(--rf-fond); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.rf.du-seul { display: grid; gap: 16px; max-width: 480px; margin: 0 auto; padding: 48px 16px; text-align: center; }

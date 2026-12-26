@@ -63,6 +63,7 @@ import { CarteDirect } from "./direct/ListeDirect";
 import { lireVoleesDe } from "./direct/lectures.js";
 import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
 import "./profil/profil.css";
+import { MatchDuel } from "./duel/MatchDuel";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
 // 159, 162, 163, 165, 166, 168, 169 → le score restant s'affiche alors en rouge.
 const isFinishableScore = (s) => s >= 2 && s <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(s);
@@ -9294,49 +9295,12 @@ const ScoreurOnline = ({ mode, adversaireId, duelId, joueur, setPage }) =>
     ? <ScoreurOnlinePlay duelId={duelId} joueur={joueur} setPage={setPage}/>
     : <ScoreurOnlineCreate adversaireId={adversaireId} joueur={joueur} setPage={setPage}/>;
 
+// Le match lui-même (chargement, réglages, scoreur, revanche) est dans src/duel/MatchDuel.jsx.
+// Ici : les badges gagnés, à la fin.
 const ScoreurDuel = ({ duelId, joueur, setPage }) => {
-  const [duel, setDuel] = useState(null);
-  const [drixData, setDrixData] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [newBadges, setNewBadges] = useState([]);
-  const [replayOpen, setReplayOpen] = useState(false);
-  const [replayForm, setReplayForm] = useState({ mode:"501", manches:1, type:"drix" });
-  const [replayLoading, setReplayLoading] = useState(false);
 
-  useEffect(() => {
-    sb(`duels?id=eq.${duelId}&select=*`)
-      .then(async r => {
-        const d = r?.[0];
-        if (d) {
-          // Calcul DRIX — fallback 1000 si fetch échoue
-          let drix1 = 1000, drix2 = 1000;
-          try {
-            const players = await sb(`joueurs?id=in.(${d.challenger_id},${d.defie_id})&select=id,drix`);
-            if (players?.length) {
-              const p1 = players.find(p => p.id === d.challenger_id);
-              const p2 = players.find(p => p.id === d.defie_id);
-              drix1 = p1?.drix || 1000;
-              drix2 = p2?.drix || 1000;
-            }
-          } catch {}
-          setDuel({ ...d, challenger_drix: drix1, defie_drix: drix2 });
-          // Partie amicale → pas de DRIX affiché
-          if (d.type !== "amical") {
-            const K   = 32 * Math.max(1, d.manches || 1);
-            const EA1 = 1 / (1 + Math.pow(10, (drix2 - drix1) / 400)); // P(challenger gagne)
-            const EA2 = 1 - EA1;                                         // P(défié gagne)
-            setDrixData({
-              challenger: { gain: Math.round(K * EA2), perte: Math.round(K * EA1) },
-              defie:      { gain: Math.round(K * EA1), perte: Math.round(K * EA2) },
-            });
-          }
-        }
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [duelId]);
-
-  const handleDuelTermine = async ({ gagnantId } = {}) => {
+  const handleDuelTermine = async () => {
     if (!joueur) return;
     try {
       const [stats, duels, drixMvts, amis, trn, wtrn, extremes] = await Promise.all([
@@ -9398,31 +9362,9 @@ const ScoreurDuel = ({ duelId, joueur, setPage }) => {
     }
   };
 
-  const handleRejouer = async () => {
-    if (!duel || replayLoading) return;
-    setReplayLoading(true);
-    try {
-      const res = await sb("duels", { method:"POST", body:JSON.stringify({
-        challenger_id: duel.challenger_id, challenger_pseudo: duel.challenger_pseudo,
-        defie_id: duel.defie_id, defie_pseudo: duel.defie_pseudo,
-        statut:"accepte", type: duel.type,
-        mode: duel.mode, manches: duel.manches,
-        date: Date.now(), valide_challenger:false, valide_defie:false,
-        score_manches_challenger:0, score_manches_defie:0,
-      }) });
-      const newDuel = Array.isArray(res) ? res[0] : res;
-      if (newDuel?.id) setPage("scoreur-duel-"+newDuel.id);
-    } catch(e) { console.error("Replay duel:", e); }
-    setReplayLoading(false);
-  };
-
-  if (loading) return <Spinner/>;
-  if (!duel) return <div style={{ textAlign:"center",padding:60,color:C.muted }}>Duel introuvable</div>;
-
   return (
     <>
-      {/* key={duel.id} force le remount complet du Scoreur quand on rejoue un nouveau duel */}
-      <Scoreur key={duel.id} duel={duel} drixData={drixData} onDuelTermine={handleDuelTermine} onRejouer={handleRejouer} setPage={setPage}/>
+      <MatchDuel duelId={duelId} joueur={joueur} setPage={setPage} onDuelTermine={handleDuelTermine}/>
       {newBadges.length > 0 && (
         <BadgesRecapModal badges={newBadges} onClose={()=>setNewBadges([])} setPage={setPage}/>
       )}

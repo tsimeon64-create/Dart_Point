@@ -11,7 +11,7 @@ const HORS_SAISON = "or=(resultat.is.null,resultat.neq.saison)";   // la remise 
 const RECOUVREMENT = 86400000;   // une ligne porte l'heure du téléphone qui l'écrit : on relit toujours la dernière journée
 
 // Début de la saison en cours = la dernière remise à 1 000 (ligne « saison », écrite par la clôture).
-const lireDebut = () => sb("drix_mouvements?resultat=eq.saison&order=date.desc&limit=1&select=date").then((r) => Number(r?.[0]?.date) || 0);
+export const lireDebut = () => sb("drix_mouvements?resultat=eq.saison&order=date.desc&limit=1&select=date").then((r) => Number(r?.[0]?.date) || 0);
 
 // Les mouvements de la saison pèsent ~350 Ko : lus une fois, puis seulement les nouveaux.
 let garde = null;   // { debut, par: Map(id → mouvement), jusqua }
