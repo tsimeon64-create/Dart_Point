@@ -130,10 +130,11 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
   };
   const actualiser = async () => { const ok = await controle.rafraichir(); if (!vivant.current) return; if (ok) { try { window.scrollTo({ top: 0 }); } catch { /* rien */ } } else window.dpToast?.("Impossible d'actualiser pour l'instant.", "error"); };
   useEffect(() => { outils.current = actualiser; return () => { outils.current = null; }; });   // bouton de la bannière
-  // Publié ailleurs que dans ce fil : l'autre onglet le reçoit s'il est déjà lu, sinon il repartira d'une lecture neuve.
+  // Le fil visé reçoit le message, même rouvert pendant l'envoi ; jamais lu, il repartira d'une lecture neuve.
   const publie = (audience, x) => {
-    const autre = etatGarde(PAGES_FIL[audience], "controle");
-    if (audience === fil) controle.ajouter(x); else if (autre?.cle === `${audience}|${joueur.id}`) autre.controle.ajouter(x); else ouvrirEcran(PAGES_FIL[audience]);
+    const garde = etatGarde(PAGES_FIL[audience], "controle"), autre = garde?.cle === `${audience}|${joueur.id}` ? garde.controle : null;
+    if (audience === fil) controle.ajouter(x);
+    if (autre) { if (autre !== controle) autre.ajouter(x); } else if (audience !== fil) ouvrirEcran(PAGES_FIL[audience]);
   };
   const carte = (x) => <Isoler key={x.id}><Carte e={x} onSupprimer={supprimer}/></Isoler>;
 
@@ -157,7 +158,7 @@ const Panneau = ({ fil, joueur, page, setPage, bars, ouvrirBar, cible, relireCib
 
       {!general && e.etat === "ok" && e.amis === 0 && <SansAmis setPage={setPage} allerA={allerA}/>}
       {e.neuves > 0 && <div className="cp-neuves-bande"><button type="button" className="cp-neuves" onClick={actualiser}><ArrowUp size={18} aria-hidden="true"/>{e.neuves >= 30 ? "Plus de 30" : e.neuves} {e.neuves > 1 ? "nouvelles publications" : "nouvelle publication"}</button></div>}
-      {e.etat === "ok" && e.elements.length > 0 && maintenant - e.elements[0].date > SEMAINE && <p className="pf-mini" role="status">Rien de neuf depuis une semaine. {joueur && <button type="button" className="cp-lien" onClick={ecrire}>Lancer une discussion</button>} <button type="button" className="cp-lien" onClick={() => allerA("direct")}>Voir les matchs</button></p>}
+      {e.etat === "ok" && e.elements.length > 0 && !e.partiel && e.neuves === 0 && maintenant - e.elements[0].date > SEMAINE && <p className="pf-mini" role="status">Rien de neuf depuis une semaine. {joueur && <button type="button" className="cp-lien" onClick={ecrire}>Lancer une discussion</button>} <button type="button" className="cp-lien" onClick={() => allerA("direct")}>Voir les matchs</button></p>}
       <div className="cp-liste" aria-busy={occupe}>
         {jours.map((j) => <section key={j.titre} aria-label={j.titre}><h2 className="cp-jour">{j.titre}</h2>{j.elements.map((x) => (++rang === apres ? <Fragment key={x.id}>{carte(x)}{semaine}</Fragment> : carte(x)))}</section>)}
         {!apres && e.etat === "ok" && semaine}

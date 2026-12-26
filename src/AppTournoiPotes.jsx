@@ -8,6 +8,7 @@ import { TournoiSetupWizard } from "./TournoiSetupWizard";
 import { confirmer, alerter } from "./uiConfirm.jsx";
 import { demanderConnexion } from "./refonte/destination";
 import { lireQrProfil } from "./profil/liens.js";
+import { aggStatsSessions } from "./statsTournoi.js";
 
 // ── SUPABASE ──────────────────────────────────────────────────────────────────
 const SB_URL = "https://secuyejzngzhnnuweuwm.supabase.co";
@@ -1181,27 +1182,6 @@ const TeamAvatar = ({ equipe, photo, size = 34, col = "#f97316", win = false, an
   );
 };
 
-// ── MOYENNE DE JEU DU TOURNOI par équipe, sur TOUS les matchs joués au scoreur ───────────────
-// La moyenne d'un match = 3 × points / fléchettes (moyenne aux 3 fléchettes). La moyenne du tournoi
-// est donc pondérée : 3 × Σpoints / Σfléchettes. Pour les vieux matchs sans "flech" enregistré,
-// on approxime 3 fléchettes par volée. Renvoie { [equipeId]: { moy, best, finish, nb180, pts, flech } }.
-const aggStatsSessions=(rows,ids)=>{
-  const idset=new Set((ids||[]).map(String)); const agg={};
-  (rows||[]).forEach(s=>{
-    [[s.joueur1_id,s.stats_j1],[s.joueur2_id,s.stats_j2]].forEach(([pid,st])=>{
-      if(!pid||!st||!idset.has(String(pid)))return;
-      const pts=parseFloat(st.total_pts)||0, vol=parseInt(st.volees)||0;
-      const fl=(parseInt(st.flech)||0)||vol*3; // fléchettes exactes si dispo, sinon ≈ 3/volée
-      if(!agg[pid])agg[pid]={pts:0,flech:0,best:0,finish:0,nb180:0};
-      agg[pid].pts+=pts; agg[pid].flech+=fl;
-      agg[pid].best=Math.max(agg[pid].best,parseFloat(st.moy)||0);
-      agg[pid].finish=Math.max(agg[pid].finish,parseFloat(st.max_finish)||0);
-      agg[pid].nb180+=parseInt(st.nb180)||0;
-    });
-  });
-  Object.values(agg).forEach(a=>{ a.moy=a.flech>0?(3*a.pts/a.flech):0; }); // moyenne pondérée du tournoi
-  return agg;
-};
 // Hook : récupère et agrège les stats live du tournoi. refreshKey change (ex. nb de matchs finis) → re-fetch.
 const useStatsTournoi=(joueurs,refreshKey=0)=>{
   const [stats,setStats]=useState(null);
@@ -1210,7 +1190,7 @@ const useStatsTournoi=(joueurs,refreshKey=0)=>{
     const ids=joueurs.map(j=>j.id).filter(Boolean);
     if(!ids.length){ setStats(null); return; }
     let annule=false;
-    sbTP(`live_sessions?or=(joueur1_id.in.(${ids.join(",")}),joueur2_id.in.(${ids.join(",")}))&select=joueur1_id,joueur2_id,stats_j1,stats_j2`)
+    sbTP(`live_sessions?or=(joueur1_id.in.(${ids.join(",")}),joueur2_id.in.(${ids.join(",")}))&select=joueur1_id,joueur2_id,stats_j1,stats_j2&order=debut.asc`)
       .then(rows=>{ if(!annule)setStats(aggStatsSessions(rows,ids)); })
       .catch(()=>{ if(!annule)setStats(null); });
     return()=>{ annule=true; };

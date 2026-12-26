@@ -62,16 +62,16 @@ const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
   // Après une reconnexion, on revient sur CETTE carte, pas en haut du fil.
   const page = estComptoir(ecran) ? `communaute-${id}` : ecran;
   const lieu = `discussion-${id}`, [texte, setTexte] = useState(() => lireBrouillon(joueur?.id, lieu)?.texte || "");
-  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoiGarde(joueur?.id, lieu), fin = useRef(null), champ = useRef(null), essai = useRef(null), envoyait = useRef(enCours);
+  const [lecture, setLecture] = useState("charge"), [erreur, setErreur] = useState(""), [enCours, envoyer] = useEnvoiGarde(joueur?.id, lieu), fin = useRef(null), champ = useRef(null), essai = useRef(lireBrouillon(joueur?.id, lieu)?.essai || null), envoyait = useRef(enCours);
   useHauteur(champ, texte, 130);
   // Parti pendant que la fenêtre était fermée puis rouverte : le brouillon est oublié, la case se vide aussi.
   useEffect(() => {
-    if (envoyait.current && !enCours && !lireBrouillon(joueur?.id, lieu)?.texte) { setTexte(""); setErreur(""); essai.current = null; }
+    if (envoyait.current && !enCours && !lireBrouillon(joueur?.id, lieu)?.texte) { setTexte(""); setErreur(""); essai.current = null; if (texte) lire(); }   // `texte` encore là : parti d'une autre fenêtre, sa liste ne l'a pas
     envoyait.current = enCours;
   }, [enCours]); // eslint-disable-line
   const lire = () => reactions.ouvrirDiscussion(id, joueur?.id).then(() => vivant.current && setLecture("ok")).catch(() => vivant.current && setLecture("panne"));
   useEffect(() => { lire(); }, [id]); // eslint-disable-line
-  const ecrire = (t) => { setTexte(t); setErreur(""); garderBrouillon(joueur?.id, lieu, { texte: t }); };
+  const ecrire = (t) => { setTexte(t); setErreur(""); garderBrouillon(joueur?.id, lieu, { texte: t, essai: essai.current }); };
   const publier = () => envoyer(async () => {
     const contenu = texte.trim();
     if (!contenu || !(await verifierSession(joueur, "commenter", page))) return;
@@ -80,7 +80,7 @@ const Discussion = ({ id, titre, onFermer, onQuiAime }) => {
       const miens = () => reactionDe(reactions.magasin.lire(), id).coms.filter((c) => c.joueur_id === joueur.id && c.contenu === contenu).map((c) => c.id);
       let parti = false;
       if (essai.current?.contenu === contenu) { await reactions.charger([id], joueur.id); parti = miens().some((c) => !essai.current.connus.includes(c)); }
-      else essai.current = { contenu, connus: miens() };
+      else { essai.current = { contenu, connus: miens() }; garderBrouillon(joueur.id, lieu, { texte, essai: essai.current }); }
       if (!parti) await reactions.commenter(id, contenu);
       essai.current = null;
       oublierBrouillon(joueur.id, lieu);

@@ -41,7 +41,7 @@ const useComptes = ({ joueur1_id: a, joueur2_id: b }, tournoi) => {
 
 const Camp = ({ match, i, id, setPage }) => {
   const j = match.joueurs[i], bot = match.bot === i, { moyenne, s180 } = j.stats, visage = <Visage nom={j.pseudo} id={id} bot={bot}/>;
-  const plus = [!bot && j.drix !== null && `${nombre(j.drix)} DRIX`, moyenne !== null && `moy. ${nombre(moyenne, 1)}`, s180 > 0 && `${s180} × 180`].filter(Boolean);
+  const plus = [!bot && j.drix !== null && `${nombre(j.drix)} DRIX`, moyenne !== null && `moy.\u00a0${nombre(moyenne, 1)}`, s180 > 0 && `${s180} × 180`].filter(Boolean);
   return (
     <li className={`ld-camp c${i + 1}`}>
       {id && !bot ? <button type="button" className="ld-avatar" aria-label={`Profil de ${j.pseudo}`} onClick={() => setPage(pageJoueur(id))}>{visage}</button> : <span className="ld-avatar">{visage}</span>}

@@ -203,7 +203,7 @@ const estimer = (vs, st, jouees, gagnees, bot, reprise) => {
   const vues = Math.max(0, ...fins), finMax = lire(st.max_finish) ?? 0, points = somme(vs, (v) => v.marque);
   const moyenne = lire(st.moy) !== null ? lire(st.moy) : vs.length ? dixieme(points / vs.length) : null, volees = plus(jouees, vs.length);
   return { volees, points: plus(lire(st.total_pts), points), moyenne: volees > 0 ? moyenne : null, first9: null,
-    busts: reprise && !bot ? null : plus(lire(st.busts), vs.filter((v) => v.bust).length),   // compteur reparti de zéro à la reprise
+    busts: reprise && !st.reprise && !bot ? null : plus(lire(st.busts), vs.filter((v) => v.bust).length),   // anciennes reprises : compteur reparti de zéro
     s180: plus(lire(st.nb180), vs.filter((v) => v.marque === 180).length), s140: null, s100: null, s60: null, meilleure: null,
     finitions: { reussies: gagnees, tentees: null, meilleure: gagnees > 0 && fins.length >= gagnees ? vues : finMax > (bot ? 0 : vues) ? finMax : null }, complet: false };
 };
@@ -260,13 +260,14 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
   });
   // « Complet » = aucune de ses volées ne manque. Un compteur en avance alors qu'ils sont en phase :
   // partie reprise après une coupure (nouvelle session, le début du match n'y est pas).
-  const vierge = !lignes.length && !illisibles[0] && !illisibles[1] && !ecrit[0] && !ecrit[1] && somme([0, 1], (i) => (i === bot ? 0 : jouees[i] ?? 0)) <= (volees ? 2 : 0);   // les deux premières ont pu être annulées
+  const coupee = st.some((x) => x.reprise === true);   // le scoreur le dit lui-même
+  const vierge = !coupee && !lignes.length && !illisibles[0] && !illisibles[1] && !ecrit[0] && !ecrit[1] && somme([0, 1], (i) => (i === bot ? 0 : jouees[i] ?? 0)) <= (volees ? 2 : 0);   // les deux premières ont pu être annulées
   const complet = deux((i) => i !== bot && depart !== null && !jeu.trous[i] && !illisibles[i] && (lignes.length > 0 || vierge)
     && !orphelines.some((m) => m.gagnant === null || m.gagnant === i)
     && (lire(st[i].volees) ?? 0) - siennes[i].filter((v) => enLigne || !v.bust).length < (enPhase[i] ? 2 : 5));
   // Partie reprise (1re ligne d'un joueur en pleine manche, ou compteur loin devant ses volées) : il
   // manque le début du match des DEUX, même si l'autre n'a encore rien qui le trahisse.
-  const reprise = [0, 1].some((i) => i !== bot && (siennes[i][0]?.trou || (enPhase[i] && (lire(st[i].volees) ?? 0) - siennes[i].filter((v) => enLigne || !v.bust).length > 1)));
+  const reprise = coupee || [0, 1].some((i) => i !== bot && (siennes[i][0]?.trou || (enPhase[i] && (lire(st[i].volees) ?? 0) - siennes[i].filter((v) => enLigne || !v.bust).length > 1)));
   if (reprise) complet.fill(false);
   let partiel = complet.some((c, i) => !c && i !== bot);
 
@@ -313,7 +314,7 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
       // Ses dernières volées manquent (l'autre a joué deux fois de suite, ou la manche était déjà
       // commencée quand la session s'est ouverte) : le reste de la session, sinon on ne sait pas.
       const vu = jeu.restes()[i], vs = ouverte?.volees || [], miennes = vs.filter((v) => v.joueur === i), apres = vs.slice(vs.lastIndexOf(miennes[miennes.length - 1]) + 1);
-      if (apres.length > 1 || (apres.length === 1 && !miennes.length && (apres[0].trou || ouverte.absent === i))) return jouees[i] > 0 && lu > 0 && lu <= vu && (ouverte.absent !== i || lu >= depart - 180) ? lu : null;
+      if (apres.length > 1 || (apres.length === 1 && !miennes.length && (apres[0].trou || ouverte.absent === i || (coupee && manches.length === 1)))) return jouees[i] > 0 && lu > 0 && lu <= vu && (ouverte.absent !== i || lu >= depart - 180) ? lu : null;
       return vu;
     }
     if (!joue || lu === null) return lu;

@@ -80,7 +80,7 @@ const Match = ({ e }) => {
   // identifiant le retrouve même s'il a changé de pseudo depuis.
   const m = modeleDuel(e.carte.d), auteur = e.data.joueur_id, [idG, idP] = e.carte.ids || [auteur, m.type === "bot" ? auteur : null], { gagnant: g, perdant: p } = m, I = ICONES[m.type], conteste = !!e.conteste;
   const camp = (j, id, gagne) => ({ ...j, id: j.bot ? null : id, gagne: gagne && !conteste });
-  const moy = (j) => (j.moyenne ? `moy. ${nombre(j.moyenne, Number.isInteger(j.moyenne) ? 0 : 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), detail = [g, p].filter((j) => !m.sansEnjeu && j.detail.length > 1);
+  const moy = (j) => (j.moyenne ? `moy.\u00a0${nombre(j.moyenne, Number.isInteger(j.moyenne) ? 0 : 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), detail = [g, p].filter((j) => !m.sansEnjeu && j.detail.length > 1);
   return (
     <article className={`pf-carte cp-carte cp-match ${m.type}`} aria-label={`Match : ${g.nom} contre ${p.nom}`}>
       <p className="cp-genre"><I size={18} aria-hidden="true"/><b>{NOM_MATCH[m.type]}</b><span>{[m.mode, m.enLigne && "en ligne", m.format].filter(Boolean).map((x) => ` · ${x}`).join("")}</span><Quand date={e.date}/></p>

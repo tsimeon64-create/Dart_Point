@@ -46,9 +46,9 @@
    largeur. Son trait de séparation tombe alors dans les 11 px de gauche, qui ne sont pas dessinés. */
 .rf .ld-bande-corps { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; margin-left: -11px; clip-path: inset(-6px -6px -6px 4px); }
 .rf .ld-bande-match { flex: 999 1 auto; min-width: 0; max-width: 100%; padding: 0 5px 0 11px; text-align: center; }
-.rf .ld-bande-action { flex: 1 0 auto; display: flex; max-width: 100%; padding-left: 10px; border-left: 1px solid var(--rf-bord); }
-.rf .ld-bande-action .rf-bouton.petit { flex: 1; min-height: 46px; padding: 0 9px; font-size: .875rem; }
-.rf .ld-affiche { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.rf .ld-bande-action { flex: 1 0 auto; display: flex; max-width: 100%; padding-left: 9px; border-left: 1px solid var(--rf-bord); }
+.rf .ld-bande-action .rf-bouton.petit { flex: 1; min-height: 46px; padding: 0 7px; font-size: .875rem; }
+.rf .ld-affiche { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .rf .ld-affiche .ld-visage { flex: none; width: 32px; height: 32px; font-size: 13px; }
 .rf .ld-affiche .ld-visage svg { width: 20px; height: 20px; }
 .rf .ld-affiche b { flex: 0 1 auto; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .875rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }

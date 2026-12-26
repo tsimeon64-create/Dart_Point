@@ -556,4 +556,17 @@ test("filtres et tris, sans toucher à la liste reçue", () => {
   assert.equal(JSON.stringify(l), copie);
 });
 
+console.log("Partie coupée puis reprise au scoreur");
+await test("le vrai score tout de suite, jamais « en attente » ; busts et volées d'avant comptés", () => {
+  const st = (volees, pts, reste, busts = 0) => ({ moy: volees + busts ? Math.round((pts / (volees + busts)) * 10) / 10 : 0, volees, flech: (volees + busts) * 3, total_pts: pts, nb180: 0, reste, max_finish: 0, busts, reprise: true });
+  const voir = (a, b, volees, scores = [0, 0]) => { const e = sain(etatDuMatch({ session: { id: "S1", mode: "501", format: "Bo3", joueur1_id: G, joueur2_id: L, joueur1_pseudo: "Gimli64", joueur2_pseudo: "Lukanini", debut: T, statut: "en_cours", score1: scores[0], score2: scores[1], stats_j1: a, stats_j2: b },
+    volees: volees.map(([joueur_id, score, reste], i) => ({ id: i + 1, session_id: "S1", joueur_id, numero_volee: volees.slice(0, i + 1).filter((v) => v[0] === joueur_id).length, score, reste, date: T + i + 1 })), maintenant: T + 60000 })); return e; };
+  const restes = (e) => [e.etape, ...e.joueurs.map((j) => j.reste)];
+  assert.deepEqual(restes(voir(st(1, 100, 401), st(0, 0, 501), [])), ["en_cours", 401, 501], "une seule volée avant la coupure");
+  assert.deepEqual(restes(voir(st(1, 180, 321), st(1, 60, 441), [])), ["en_cours", 321, 441]);
+  assert.deepEqual(restes(voir(st(1, 100, 401), st(1, 60, 441), [[L, 60, 441]])), ["en_cours", 401, 441], "l'adversaire relance le premier");
+  assert.deepEqual(restes(voir(st(4, 601, 401), st(4, 225, 456), [[L, 45, 456]], [1, 0])), ["en_cours", 401, 456], "à la deuxième manche");
+  const b = voir(st(2, 360, 141, 1), st(3, 180, 321), []); assert.deepEqual([b.joueurs[0].stats.busts, b.joueurs[0].stats.volees, b.joueurs[0].stats.complet], [1, 3, false]);
+});
+
 console.log(`\n${n} tests réussis`);

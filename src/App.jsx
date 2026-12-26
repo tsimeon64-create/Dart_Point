@@ -55,6 +55,7 @@ import { creerReactions } from "./comptoir/avis.js";
 import { PAGES_FIL, estComptoir, idDirect, viserDiscussion } from "./comptoir/route.js";
 import { Spectateur } from "./direct/Spectateur";
 import { CarteDirect } from "./direct/ListeDirect";
+import { lireVoleesDe } from "./direct/lectures.js";
 import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
 import "./profil/profil.css";
 // Checkout possible (finish) : tous les scores de 2 à 170 SAUF les « bogey numbers »
@@ -3311,7 +3312,8 @@ const TournoiLiveView = ({ tournoiId, joueur, setPage }) => {
         const data = await sb(`live_sessions?statut=eq.en_cours&or=(joueur1_id.in.(${inList}),joueur2_id.in.(${inList}))&order=debut.desc`).catch(()=>[]);
         const now = Date.now();
         const fresh = (data||[]).filter(s => (now-(s.debut||now)) < 2*60*60*1000);
-        if (!cancelled) { setSessions(fresh); setLoading(false); }
+        const volees = fresh.length ? await lireVoleesDe(fresh.map(s => s.id)).catch(() => null) : null;   // ratées : la carte reste, sans dire qui joue
+        if (!cancelled) { setSessions(fresh.map(s => ({ ...s, volees: volees && volees.filter(v => v.session_id === s.id) }))); setLoading(false); }
       } catch(e) { if (!cancelled) setLoading(false); }
     };
     load();
@@ -3677,7 +3679,7 @@ const PageActualite = ({ joueur, setPage, onOuvrirAsso }) => {
                 // Un j'aime sur mon commentaire, lui aussi sous une annonce de club.
                 if (n.type === "like" && n.asso_slug && onOuvrirAsso) { onOuvrirAsso(n.asso_slug); return; }
                 // Un commentaire, une réponse, un j'aime sur mon commentaire : la discussion s'ouvre avec la carte.
-                if (n.ref_id) { if (n.type !== "like" || n.kind === "commentaire") viserDiscussion(n.ref_id); setPage("communaute-"+n.ref_id); }
+                if (n.ref_id) { viserDiscussion(n.type !== "like" || n.kind === "commentaire" ? n.ref_id : null); setPage("communaute-"+n.ref_id); }
                 else if (n.from_id) setPage("profil-joueur-"+n.from_id);
               }} style={{ display:"flex", gap:12, alignItems:"flex-start", background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:"12px 14px", cursor:(n.ref_id||n.from_id||n.asso_slug)?"pointer":"default" }}>
               <div style={{ position:"relative", flexShrink:0 }}>

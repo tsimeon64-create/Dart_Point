@@ -1257,7 +1257,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const dernierEnvoiRef = useRef(null);   // TOUS les envois de volées en route (« Retour » les attend avant d'effacer)
   const suivreEnvoi = (p) => { dernierEnvoiRef.current = Promise.allSettled([dernierEnvoiRef.current, p]); return p; };
   const liveMaxFinishRef = useRef([0, 0]);
-  const liveBustsRef = useRef([0, 0]);
+  const liveRepriseRef = useRef(false);   // session ouverte en cours de partie : ses chiffres reprennent ceux de la précédente
 
   // ── Anti double-déclenchement (double-tap / multitouch) d'une volée ou d'une validation ──
   //   Verrou posé au début de l'action, relâché dès que l'état a réellement avancé (via les effets ci-dessous).
@@ -1968,9 +1968,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       const format = manches === 1 ? "Bo1" : `Bo${manches * 2 - 1}`;
       const sv = parseInt(mode) || 501;
       // Partie reprise après une coupure : la nouvelle session part du vrai score, pas de 0–0.
+      const reprise = (joueurs || []).some((j) => (j?.flechettes || 0) > 0);
       const etatInitial = (j) => {
         const flech = j?.flechettes || 0, tours = j?.tours || [];
-        return { moy: flech > 0 ? Math.round(j.totalPoints / flech * 3 * 10) / 10 : 0, volees: tours.length, flech, total_pts: j?.totalPoints || 0, nb180: tours.filter(v => v === 180).length, reste: j?.score ?? sv, max_finish:0, busts:0 };
+        return { moy: flech > 0 ? Math.round(j.totalPoints / flech * 3 * 10) / 10 : 0, volees: tours.length, flech, total_pts: j?.totalPoints || 0, nb180: tours.filter(v => v === 180).length, reste: j?.score ?? sv, max_finish:0, busts: j?.busts || 0, ...(reprise ? { reprise:true } : {}) };
       };
       const body = {
         mode, format,
@@ -2011,7 +2012,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
         liveIdsRef.current = [p1.id, p2.id];
         liveVoleeNumRef.current = [0,0];
         liveMaxFinishRef.current = [0,0];
-        liveBustsRef.current = [0,0];
+        liveRepriseRef.current = reprise;
         console.log("✅ Live session créée:", row.id);
       } else {
         console.error("createLiveSession: pas d'id dans la réponse", d);
@@ -2030,7 +2031,6 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     const estLeBot = !!botPseudo && updatedJoueurs?.[joueurIdx]?.nom === botPseudo;
     liveVoleeNumRef.current[joueurIdx]++;
     if (isFinish && score > 0) liveMaxFinishRef.current[joueurIdx] = Math.max(liveMaxFinishRef.current[joueurIdx], score);
-    if (isBust) liveBustsRef.current[joueurIdx]++;
     const j = updatedJoueurs[joueurIdx];
     const flech = j.flechettes;
     const moy = flech > 0 ? Math.round(j.totalPoints / flech * 3 * 10) / 10 : 0;
@@ -2043,7 +2043,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
         fetch(`${SB_URL}/rest/v1/live_sessions?id=eq.${liveIdRef.current}`, {
           method:"PATCH",
           headers:{ apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, "Content-Type":"application/json", Prefer:"return=minimal" },
-          body: JSON.stringify({ [statsKey]:{ moy, volees:j.tours.length, flech, total_pts:j.totalPoints, nb180, reste, max_finish:liveMaxFinishRef.current[joueurIdx], busts:liveBustsRef.current[joueurIdx] }, [scoreKey]:j.manchesGagnees }),
+          body: JSON.stringify({ [statsKey]:{ moy, volees:j.tours.length, flech, total_pts:j.totalPoints, nb180, reste, max_finish:liveMaxFinishRef.current[joueurIdx], busts:j.busts || 0, ...(liveRepriseRef.current ? { reprise:true } : {}) }, [scoreKey]:j.manchesGagnees }),
         }),
         estLeBot ? Promise.resolve() : suivreEnvoi(fetch(`${SB_URL}/rest/v1/live_volees`, {
           method:"POST",
@@ -2071,7 +2071,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     joueurs: joueurs.map(j => ({
       nom: j.nom, score: j.score, manchesGagnees: j.manchesGagnees,
       flechettes: j.flechettes, totalPoints: j.totalPoints,
-      scorePrecedent: j.scorePrecedent, tours: [...j.tours],
+      scorePrecedent: j.scorePrecedent, tours: [...j.tours], busts: j.busts || 0,
     })),
     actifIdx,
     // Pour « Retour » : la session live et le dernier n° de volée envoyé par joueur à cet instant.
@@ -2108,7 +2108,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // Bust → 3 fléchettes assumées, ou le nombre réel si on le connaît
     if (bustForce || nouveau < 0 || nouveau === 1) {
       pushHistorique();
-      const updated = joueurs.map((j, i) => i === actifIdx ? { ...j, scorePrecedent: val, flechettes: j.flechettes + (nbReel ?? 3) } : j);
+      const updated = joueurs.map((j, i) => i === actifIdx ? { ...j, scorePrecedent: val, flechettes: j.flechettes + (nbReel ?? 3), busts: (j.busts || 0) + 1 } : j);
       setJoueurs(updated); setActifIdx((actifIdx + 1) % joueurs.length); setInput(""); setVolee([]); setMult(1);
       pushLiveVolee(actifIdx, val, true, false, updated);
       return;
