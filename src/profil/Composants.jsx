@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, ChevronDown, X } from "lucide-react";
-import { getDrixProgression, getDrixTitre } from "../AppJoueurs";
+import { Blason } from "../classement/Blason";
+import { gradeDe, progressionDe } from "../classement/grades.js";
 import { initiales } from "../refonte/Avatar";
 import { Decor, Illustration } from "../refonte/Illustration";
 import { borne, texteProgression, texteRang } from "./statsJoueur.js";
@@ -134,7 +135,7 @@ export const Fenetre = ({ titre, onFermer, classe = "", children }) => {
 export const AvatarRang = ({ joueur, grand = false, onPhoto = null }) => {
   const C = onPhoto ? "button" : "span";
   return (
-    <C className={`pf-avatar${grand ? " grand" : ""}`} style={{ "--pf-rang": getDrixTitre(joueur?.drix ?? 1000).color }}
+    <C className={`pf-avatar${grand ? " grand" : ""}`} style={{ "--pf-rang": gradeDe(joueur?.drix).color }}
       {...(onPhoto ? { type: "button", onClick: onPhoto, "aria-label": "Changer ma photo" } : {})}>
       <span aria-hidden="true">{joueur?.photo ? <img src={joueur.photo} alt=""/> : initiales(joueur?.pseudo)}</span>
       {onPhoto && <span className="pf-avatar-photo" aria-hidden="true"><Camera size={14}/></span>}
@@ -146,34 +147,35 @@ export const AvatarRang = ({ joueur, grand = false, onPhoto = null }) => {
 export const lieuEcrit = (joueur, carto, club) => [club, joueur?.ville ? `${joueur.ville.trim()}${carto?.departement ? ` (${carto.departement})` : ""}` : ""].filter(Boolean).join(" · ");
 
 // Barre épaisse : le pourcentage s'écrit dans la partie remplie, ou juste après quand elle est trop courte.
-const Jauge = ({ p }) => {
-  const pct = Math.round(borne(p.pct)), dedans = pct >= 16;
+// `children` remplace la phrase du dessous ; `dedansDes` : à partir de quel remplissage le texte tient.
+export const Jauge = ({ p, dedansDes = 16, children }) => {
+  const pct = Math.floor(borne(p.pct)), dedans = pct >= dedansDes;
   return (<>
-    <div className="pf-jauge" role="progressbar" aria-label="Progression dans la catégorie" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={texteProgression(p)}>
+    <div className="pf-jauge" role="progressbar" aria-label="Progression vers le grade suivant" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={texteProgression(p)}>
       <span style={{ width: `${pct}%` }}>{dedans && pourcent(pct)}</span>{!dedans && <i>{pourcent(pct)}</i>}</div>
-    <p className="pf-leg pf-encore">{p?.prochain ? <>Encore {nombre(p.restant)} DRIX pour passer <b>{p.prochain.titre}</b></> : texteProgression(p)}</p>
+    {children || <p className="pf-leg pf-encore">{p?.prochain ? <>Encore {nombre(p.restant)} DRIX pour passer <b>{p.prochain.titre}</b></> : texteProgression(p)}</p>}
   </>);
 };
 
 // La carte d'identité, la même pour moi et pour un autre joueur : qui, son niveau, ses quatre chiffres.
 // `coin` : bouton en haut à droite. `sousNom` : ligne sous le club. `sousDrix` : écart avec moi.
-export const Identite = ({ joueur, carto, club, rang, matchs, progression = false, onPhoto = null, coin = null, sousNom = null, sousDrix = null, children }) => {
-  const drix = joueur.drix ?? 1000, { titre } = getDrixTitre(drix), lieu = lieuEcrit(joueur, carto, club);
-  const place = rang === undefined ? "Classement…" : rang === null ? null : matchs === 0 && rang.provisoire ? "Non classé" : texteRang(rang);
+export const Identite = ({ joueur, carto, club, rang, progression = false, onPhoto = null, coin = null, sousNom = null, sousDrix = null, children }) => {
+  const drix = joueur.drix ?? 1000, grade = gradeDe(drix), lieu = lieuEcrit(joueur, carto, club);
+  const place = rang === undefined ? "Classement…" : rang === null ? null : texteRang(rang);
   return (
     <div className="pf-carte pf-identite">
       <Decor className="pf-decor"/>
       {coin && <div className="pf-coin">{coin}</div>}
       <div className="pf-qui">
         <AvatarRang joueur={joueur} grand onPhoto={onPhoto}/>
-        <div className="pf-qui-texte"><h1 className="pf-pseudo">{joueur.pseudo}</h1><p className="pf-grade">{titre}</p>{lieu && <p className="pf-club">{lieu}</p>}{sousNom}</div>
+        <div className="pf-qui-texte"><h1 className="pf-pseudo">{joueur.pseudo}</h1><p className="pf-grade"><Blason grade={grade} size={26}/>{grade.titre}</p>{lieu && <p className="pf-club">{lieu}</p>}{sousNom}</div>
       </div>
       <div className="pf-niveau">
         <p className="pf-drix"><strong>{nombre(drix)}</strong> DRIX</p>
         {place && <p className="pf-rang"><Illustration nom="tournoi" sizes="34px"/><span>{place}</span></p>}
         {sousDrix && <p className="pf-ecart">{sousDrix}</p>}
       </div>
-      {progression && <Jauge p={getDrixProgression(drix)}/>}
+      {progression && <Jauge p={progressionDe(drix)}/>}
       {children}
     </div>
   );

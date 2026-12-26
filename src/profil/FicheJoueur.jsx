@@ -82,7 +82,7 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, ouvrirBar, o
   return (
     <div className="rf pf deux">
       <div className="pf-col pf-gauche">
-        <Identite joueur={j} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={s.matchs} sousDrix={ecart}
+        <Identite joueur={j} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} sousDrix={ecart}
           sousNom={<div className="pf-amitie"><Amitie moi={moi} joueur={j} relation={relation} onVisiteur={connexion}/></div>}>
           <Indicateurs s={s}/>
         </Identite>

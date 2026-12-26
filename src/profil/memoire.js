@@ -15,6 +15,9 @@ const fiche = (page) => {
   return ecrans.get(page);
 };
 
+// Écrit tout de suite, même si l'écran se ferme dans la foulée (« j'ouvre ce joueur »).
+export const garderEtat = (page, cle, valeur) => { fiche(page).etats[cle] = valeur; };
+
 export const quitterEcran = (page, y) => { fiche(page).y = Math.max(0, Math.round(y) || 0); };
 export const ouvrirEcran = (page) => { ecrans.delete(page); };   // ouverture neuve
 export const positionDe = (page) => ecrans.get(page)?.y || 0;

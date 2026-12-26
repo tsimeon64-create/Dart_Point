@@ -1,7 +1,9 @@
 // ── MES AMIS : DEMANDES, RECHERCHE, TRI ET LISTE ───────────────────────────────
 import { useEffect, useMemo, useState } from "react";
 import { Check, Search, Star, X } from "lucide-react";
-import { dbAmis, getDrixTitre, sbJ } from "../AppJoueurs";
+import { dbAmis, sbJ } from "../AppJoueurs";
+import { Blason } from "../classement/Blason";
+import { gradeDe } from "../classement/grades.js";
 import { Attente, AvatarRang, Panne, Perime, Vide, VoirPlus } from "./Composants";
 import { cleDe, useLecture } from "./donnees.js";
 import { compte, nombre } from "./formats.js";
@@ -121,7 +123,7 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
       <ul className="pf-col" style={{ margin: 0, padding: 0, listStyle: "none" }}>
         {vus.slice(0, n).map((a) => (
           <Ligne key={a.cle} p={a} setPage={setPage} etiquette={a === rival ? "Rival" : null}
-            texte={<>{getDrixTitre(a.drix).titre}{a.c.matchs > 0 && <> · {compte(a.c.matchs, "match")} : {nombre(a.c.victoires)} V, {nombre(a.c.defaites)} D</>}</>}
+            texte={<><Blason drix={a.drix} size={18} style={{ verticalAlign: "-4px", marginRight: 5 }}/>{gradeDe(a.drix).titre}{a.c.matchs > 0 && <> · {compte(a.c.matchs, "match")} : {nombre(a.c.victoires)} V, {nombre(a.c.defaites)} D</>}</>}
             droite={<span className="pf-joueur-drix">{nombre(a.drix)}<span className="rf-cache"> DRIX</span><small>{ecart(a.drix)}</small></span>}>
             <button type="button" className="rf-icone" aria-pressed={a.fav} aria-label={`${a.fav ? "Retirer" : "Mettre"} ${a.pseudo} ${a.fav ? "des" : "en"} favoris`} onClick={() => favori(a.id)}><Star size={22} aria-hidden="true" style={{ color: a.fav ? "var(--rf-dore)" : "var(--rf-second)" }} fill={a.fav ? "currentColor" : "none"}/></button>
           </Ligne>
@@ -133,7 +135,7 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
         {!resultat ? <p className="pf-leg" role="status">Recherche…</p> : resultat.erreur ? <p className="pf-leg" role="alert">La recherche n'a pas abouti. Vérifie ta connexion.</p>
           : !inconnus.length ? <p className="pf-leg">Aucun autre joueur pour « {cherche} ».</p> : (
             <ul className="pf-col" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-              {inconnus.map((p) => <Ligne key={p.id} p={p} setPage={setPage} texte={getDrixTitre(p.drix ?? 1000).titre} droite={<span className="pf-joueur-drix">{nombre(p.drix ?? 1000)}<small>DRIX</small></span>}/>)}
+              {inconnus.map((p) => <Ligne key={p.id} p={p} setPage={setPage} texte={<><Blason drix={p.drix} size={18} style={{ verticalAlign: "-4px", marginRight: 5 }}/>{gradeDe(p.drix).titre}</>} droite={<span className="pf-joueur-drix">{nombre(p.drix ?? 1000)}<small>DRIX</small></span>}/>)}
             </ul>
           )}
       </>)}

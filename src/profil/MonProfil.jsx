@@ -46,7 +46,7 @@ export const MonProfil = ({ joueur, setJoueur, bars, associations, setPage, ouvr
   return (
     <div className="rf pf deux">
       <div className="pf-col pf-gauche">
-        <Identite joueur={joueur} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} matchs={prep?.stats.matchs} progression onPhoto={photo.choisir}
+        <Identite joueur={joueur} carto={carto.valeur} club={asso?.nom} rang={rang.etat === "charge" ? undefined : rang.valeur || null} progression onPhoto={photo.choisir}
           coin={<button type="button" className="pf-carre" aria-label="Modifier mon profil" title="Modifier mon profil" onClick={() => setPage("modifier-profil")}><Pencil size={20} aria-hidden="true"/></button>}>
           {base.etat === "charge" ? <Attente hauteurs={[70, 44]} texte="Chargement de tes chiffres…"/> : prep && <><Indicateurs s={prep.stats}/><DerniersResultats s={prep.stats}/></>}
         </Identite>

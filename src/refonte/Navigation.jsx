@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Logo } from "./Illustration";
 import { Avatar } from "./Avatar";
+import { Blason } from "../classement/Blason";
 import { JEU } from "../AppArcade";
 import { estPageProfil, idDePage } from "../profil/liens.js";
 import { estComptoir } from "../comptoir/route.js";
@@ -87,7 +88,7 @@ const MenuLateral = ({ ouvert, onFermer, retourFocus, page, aller, joueur, isAdm
             <Avatar joueur={joueur}/>
             <span className="rf-profil-corps">
               <span className="rf-pseudo">{joueur.pseudo}</span>
-              <span className="rf-sous rf-petit">{titreRang} · {(joueur.drix ?? 1000).toLocaleString("fr-FR")} DRIX</span>
+              <span className="rf-sous rf-petit rf-grade"><Blason drix={joueur.drix} size={20}/>{titreRang} · {(joueur.drix ?? 1000).toLocaleString("fr-FR")} DRIX</span>
             </span>
           </button>
         ) : (

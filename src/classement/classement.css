@@ -1,0 +1,168 @@
+/* ── CLASSEMENT DRIX (V5.1, décembre 2026) ──────────────────────────────────────
+   Préfixe cl-, toujours dans .rf (couleurs : refonte/refonte.css, cartes : profil/profil.css). */
+.rf.cl { --cl-laiton: #A87A2E; --cl-filet: #6B5A3C; }
+.rf .cl-laurier { flex: none; color: var(--rf-dore); }
+.rf .plus { color: #6FD79A; } .rf .moins { color: #FF9A91; }
+
+/* ── Titre ── */
+.rf .cl-titre { position: relative; padding: 2px 36px 0; text-align: center; }
+.rf .cl-titre-ligne { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.rf .cl-branche { flex: none; width: 20px; height: 37px; color: var(--rf-dore); }
+.rf .cl-titre h1 { margin: 0; font-size: clamp(23px, 6.9vw, 34px); font-weight: 800; letter-spacing: -.02em; line-height: 1.25; white-space: nowrap; }
+.rf .cl-titre h1:focus { outline: none; }
+.rf .cl-titre p { min-height: 21px; margin: 2px -32px 0; color: var(--rf-second); font-size: 15px; line-height: 1.4; }
+.rf .cl-aide { position: absolute; top: 0; right: -10px; }
+
+/* ── Ma carte ── */
+.rf .cl-carte { padding: 12px 14px 4px; border-color: var(--cl-laiton); }
+.rf .cl-carte.pf-col { padding-bottom: 14px; }
+.rf .cl-carte-haut { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.rf .cl-carte-qui { min-width: 0; padding-left: 12px; border-left: 1px solid var(--cl-filet); }
+.rf .cl-carte-nom { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.rf .cl-grade { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; color: var(--rf-second); font-size: 15px; line-height: 1.3; }
+.rf .cl-grade > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rf .cl-place { margin-top: 1px; font-size: 17px; line-height: 1.25; }
+.rf .cl-place strong { font-size: 19px; font-weight: 800; }
+.rf .cl-carte-drix { padding-left: 12px; border-left: 1px solid var(--cl-filet); font-size: 16px; font-weight: 800; line-height: 1.1; text-align: center; }
+.rf .cl-carte-drix strong { display: block; font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; white-space: nowrap; }
+.rf .cl-progres { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: 14px; }
+.rf .cl-progres .pf-jauge { margin: 0; }
+.rf .cl-semaine { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--rf-second); font-size: 14px; }
+.rf .cl-semaine b { font-weight: 800; }
+.rf .cl-carte details { margin-top: 6px; border-top: 1px solid var(--rf-bord); }
+.rf .cl-objectif { margin: 6px 0 12px; padding: 12px; border-radius: 12px; background: var(--rf-fond); font-size: 15px; }
+.rf .cl-entrer { padding: 12px 0 10px; font-size: 15px; } .rf .cl-entrer .rf-bouton { justify-self: start; }
+
+/* ── Podium ──
+   Le socle fait 355 × 206. Chaque marche est posée dessus en pourcentages : tout grandit ensemble. */
+.rf .cl-podium-zone { position: relative; width: min(100%, 400px); margin: 0 auto; padding-top: min(28%, 112px); background: radial-gradient(60% 46% at 50% 42%, rgba(245,187,67,.16), transparent 100%); }
+.rf .cl-socle { display: block; width: 100%; height: auto; }
+.rf .cl-podium { margin: 0; padding: 0; list-style: none; }
+.rf .cl-podium button { position: absolute; inset: 0; display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation; }
+.rf .cl-podium.n3 { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; aspect-ratio: 355 / 206; }
+.rf .cl-podium.n3 li { position: absolute; bottom: 15%; }
+.rf .cl-podium.n3 .p1 { left: 29.3%; width: 43%; top: -47%; }
+.rf .cl-podium.n3 .p2 { left: 1.6%; width: 31%; top: 2%; }
+.rf .cl-podium.n3 .p3 { left: 66.6%; width: 32%; top: 3%; }
+.rf .cl-couronne-feuilles { position: absolute; inset: -4%; width: 108%; height: 108%; overflow: visible; color: #E3AE3C; }
+.rf .p2 .cl-couronne-feuilles { color: #AEB4BE; } .rf .p3 .cl-couronne-feuilles { color: #BE7C4A; }
+.rf .cl-podium-visage { position: absolute; left: 50%; transform: translateX(-50%); aspect-ratio: 1; }
+.rf .cl-podium.n3 .p1 .cl-podium-visage { width: 60%; bottom: 57%; }
+.rf .cl-podium.n3 .p2 .cl-podium-visage { width: 66%; bottom: 48%; }
+.rf .cl-podium.n3 .p3 .cl-podium-visage { width: 64%; bottom: 46%; }
+.rf .cl-podium .cl-visage { position: relative; width: 100%; height: 100%; border-width: 3px; font-size: 24px; }
+.rf .p1 .cl-visage { border-color: #F2C14E; box-shadow: 0 0 22px rgba(245,187,67,.42); font-size: 30px; }
+.rf .p2 .cl-visage { border-color: #C9CDD4; } .rf .p3 .cl-visage { border-color: #C98A57; }
+.rf .cl-couronne { position: absolute; left: 50%; bottom: calc(100% - 3px); transform: translateX(-50%); color: #F2C14E; fill: #A87A2E; }
+.rf .cl-medaille { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px; border: 2px solid #17171F; background: #F2C14E; color: #17120A; font-size: 15px; font-weight: 800; line-height: 1; }
+.rf .p2 .cl-medaille { background: #C9CDD4; } .rf .p3 .cl-medaille { background: #D79A67; }
+.rf .cl-podium .cl-etiquette { position: absolute; top: 2%; right: -8%; box-shadow: 0 0 0 2px var(--rf-fond); }
+.rf .cl-podium .moi .cl-visage { border-color: var(--rf-action); }
+.rf .cl-face { position: absolute; left: 3%; right: 3%; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.rf .cl-podium.n3 .p1 .cl-face { height: 47%; }
+.rf .cl-podium.n3 .p2 .cl-face, .rf .cl-podium.n3 .p3 .cl-face { height: 42%; }
+.rf .cl-podium-nom { font-size: 15px; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.8); }
+.rf .p1 .cl-podium-nom { font-size: 17px; }
+.rf .cl-podium-nom.long, .rf .p1 .cl-podium-nom.long { font-size: 13px; }
+.rf .cl-plaque { padding: 2px 10px; border-radius: 6px; background: linear-gradient(180deg, #F0CB72, #C08B2C 60%, #A5721C); box-shadow: inset 0 0 0 1px rgba(255,236,180,.6), 0 1px 3px rgba(0,0,0,.6); color: #17120A; font-size: 16px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+.rf .p1 .cl-plaque { font-size: 19px; }
+/* Un ou deux joueurs : pas de marche vide, ils se tiennent côte à côte. */
+.rf .cl-podium-zone:has(.n1, .n2) { padding-top: 0; }
+.rf .cl-podium.n1, .rf .cl-podium.n2 { display: flex; justify-content: center; gap: 12px; }
+.rf .cl-podium:not(.n3) li { flex: 1 1 0; max-width: 190px; }
+.rf .cl-podium:not(.n3) button { position: relative; display: grid; justify-items: center; gap: 14px; padding: 34px 8px 14px; }
+.rf .cl-podium:not(.n3) .cl-podium-visage { position: relative; left: auto; transform: none; width: 88px; }
+.rf .cl-podium:not(.n3) .cl-face { position: static; }
+
+/* ── Onglets et filtre ── */
+.rf .cl-barre { display: flex; align-items: center; gap: 10px; }
+.rf .cl-bascule { flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border: 1px solid #5a5a68; border-radius: 14px; background: var(--rf-carte); }
+.rf .cl-bascule button { min-height: 44px; padding: 0 6px; background: none; border: 0; border-radius: 11px; font-size: 16px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.rf .cl-bascule button[aria-selected="true"] { background: var(--rf-action); color: #0B0B0F; font-weight: 800; }
+.rf .cl-filtre { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--rf-carte); border: 1px solid var(--cl-laiton); border-radius: 14px; cursor: pointer; touch-action: manipulation; }
+.rf .cl-filtre-point { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--rf-action); border: 2px solid var(--rf-carte); box-sizing: content-box; }
+.rf .cl-actif { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: -6px 0; font-size: 15px; }
+.rf .cl-actif-texte { flex: 1; min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+
+/* ── Lignes ── */
+.rf .cl-liste { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rf .cl-ligne { display: grid; grid-template-columns: minmax(28px, auto) 44px minmax(0, 1fr) 32px auto 16px; align-items: center; gap: 8px; width: 100%; min-height: 66px; padding: 8px 4px 8px 8px; text-align: left; cursor: pointer; touch-action: manipulation; }
+@media (hover: hover) { .rf .cl-ligne:not(.moi):hover { border-color: #5a5a68; } }
+.rf .cl-ligne.moi { border-color: var(--rf-action); box-shadow: inset 0 0 0 1px var(--rf-action); background: linear-gradient(100deg, #2B1A12, #1B1518); }
+.rf .cl-rang { font-size: 18px; font-weight: 800; text-align: center; }
+.rf .cl-visage { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; border: 2px solid var(--cl-laiton, #A87A2E); background: #26262F; font-size: 16px; font-weight: 800; }
+.rf .cl-visage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rf .cl-qui { min-width: 0; }
+.rf .cl-pseudo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 17px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.rf .cl-pseudo.long { font-size: 15px; }
+.rf .cl-ligne .cl-grade { margin-top: 2px; font-size: 14px; }
+.rf .cl-etiquette { display: inline-block; padding: 0 6px; border-radius: 9px; background: var(--rf-action); color: #0B0B0F; font-size: 13px; font-weight: 800; line-height: 1.45; text-shadow: none; vertical-align: 2px; }
+.rf .cl-score { text-align: right; white-space: nowrap; }
+.rf .cl-score strong { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.rf .cl-score small { display: block; font-size: 13px; font-weight: 700; line-height: 1.25; }
+.rf .cl-fin { padding: 8px 0; text-align: center; }
+.rf .cl-noms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 14px; margin: 6px 0 10px; padding: 0; list-style: none; }
+.rf .cl-noms button { width: 100%; min-height: 44px; padding: 4px 0; background: none; border: 0; border-bottom: 1px solid var(--rf-bord); font-size: 15px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+
+/* ── Les autres vues ── */
+.rf .cl-vues { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 4px; border: 1px solid var(--rf-bord); border-radius: 14px; background: var(--rf-carte); }
+.rf .cl-vues button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 58px; padding: 4px 2px; background: none; border: 0; border-radius: 10px; color: var(--rf-second); font-size: 13px; font-weight: 700; line-height: 1.15; cursor: pointer; touch-action: manipulation; }
+.rf .cl-vues button[aria-current] { background: #2B1A12; color: var(--rf-action); }
+.rf .cl-vues button[aria-current]::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 3px; border-radius: 2px; background: var(--rf-action); }
+.rf .cl-tete { display: flex; align-items: center; gap: 16px; border-color: var(--cl-laiton); }
+.rf .cl-tete img { flex: none; width: 84px; height: 84px; object-fit: contain; }
+.rf .cl-palmares { margin: 0; padding: 0; list-style: none; }
+.rf .cl-palmares li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 0 2px; border-top: 1px solid var(--rf-bord); }
+.rf .cl-palmares li:first-child { border-top: 0; }
+.rf .cl-palmares li > span { grid-column: 1 / -1; color: var(--rf-second); font-size: 14px; }
+.rf .cl-palmares .pf-lien { font-size: 17px; overflow-wrap: anywhere; }
+
+/* ── Fenêtres : filtre et aide ── */
+.rf.cl-fenetre { --cl-laiton: #A87A2E; }
+.rf.cl-fenetre section.pf-col { gap: 10px; }
+.rf .cl-choix { display: grid; }
+.rf .cl-choix button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; padding: 8px 10px; background: none; border: 0; border-top: 1px solid var(--rf-bord); text-align: left; cursor: pointer; }
+.rf .cl-choix button:first-child { border-top: 0; }
+.rf .cl-choix button[aria-pressed="true"] { background: #2B1A12; border-radius: 12px; border-color: transparent; color: var(--rf-action); }
+.rf .cl-choix button[aria-pressed="true"] + button { border-color: transparent; }
+.rf .cl-choix b { display: block; font-size: 17px; } .rf .cl-choix small { display: block; color: var(--rf-second); font-size: 14px; line-height: 1.35; }
+.rf .cl-choix i { flex: none; font-style: normal; font-weight: 700; } .rf .cl-choix svg { flex: none; }
+.rf.cl-fenetre p, .rf.cl-fenetre li, .rf.cl-fenetre dd { font-size: 15px; line-height: 1.45; }
+.rf .cl-trois { display: grid; gap: 10px; margin: 0; } .rf .cl-trois dt { font-weight: 800; } .rf .cl-trois dd { margin: 0; color: var(--rf-second); }
+.rf .cl-grades { display: grid; margin: 0; padding: 0; list-style: none; }
+.rf .cl-grades li { display: grid; grid-template-columns: 40px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 5px 0; border-top: 1px solid var(--rf-bord); }
+.rf .cl-grades li:first-child { border-top: 0; } .rf .cl-grades span { color: var(--rf-second); text-align: right; }
+.rf .cl-exemple { padding: 12px; border-radius: 12px; background: var(--rf-fond); }
+.rf .cl-exemple table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 15px; }
+.rf .cl-exemple :is(th, td) { padding: 6px 4px; text-align: right; font-weight: 700; } .rf .cl-exemple :is(th:first-child) { text-align: left; }
+.rf .cl-exemple thead th { color: var(--rf-second); font-size: 14px; } .rf .cl-exemple tbody tr { border-top: 1px solid var(--rf-bord); } .rf .cl-exemple td { font-weight: 800; }
+.rf .cl-points { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+
+/* ── Attente ── */
+.rf .cl-attente-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: min(100%, 400px); height: 260px; margin: 0 auto; } .rf .cl-attente-podium span { flex: 1; }
+
+/* ── Largeurs ── */
+.rf .cl-saison { display: grid; gap: var(--pf-ecart); min-width: 0; }
+.rf .cl-saison > * { min-width: 0; }
+@media (max-width: 379px) {
+  .rf .cl-branche { display: none; }
+  .rf .cl-titre p { font-size: 14px; }
+  .rf .cl-ligne { grid-template-columns: minmax(26px, auto) 40px minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 10px 6px 8px; }
+  .rf .cl-ligne > svg:last-child { display: none; }
+  .rf .cl-ligne .cl-visage { width: 40px; height: 40px; }
+  .rf .cl-ligne > :is(.cl-rang, .cl-visage, .cl-qui) { grid-row: 1 / 3; }
+  .rf .cl-ligne > img { grid-column: 4; justify-self: end; }
+  .rf .cl-score { grid-column: 4; }
+  .rf .cl-carte-haut { grid-template-columns: 60px minmax(0, 1fr); }
+  .rf .cl-carte-drix { grid-column: 1 / -1; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--cl-filet); }
+  .rf .cl-carte-drix strong { display: inline; }
+  .rf .cl-progres { grid-template-columns: 1fr; }
+  .rf .cl-bascule { grid-template-columns: 1fr 1.9fr; } .rf .cl-bascule button { font-size: 15px; white-space: nowrap; }
+  .rf .cl-vues { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 700px) and (max-width: 999px) { .rf .cl-vues button { flex-direction: row; gap: 8px; font-size: 15px; } }
+@media (min-width: 1000px) {
+  .rf .cl-saison { grid-template-columns: 420px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 24px; }
+  .rf .cl-zone-carte { grid-column: 1; grid-row: 1; } .rf .cl-zone-podium { grid-column: 1; grid-row: 2; align-self: start; } .rf .cl-zone-liste { grid-column: 2; grid-row: 1 / span 2; }
+  .rf .cl-vues button { flex-direction: row; gap: 8px; font-size: 15px; }
+}

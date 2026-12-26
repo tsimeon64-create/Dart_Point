@@ -12,6 +12,7 @@
 //  - RÉUSSITE EN FERMETURE = manches gagnées ÷ volées commencées à un score finissable. Ce ne
 //    sont pas des fléchettes au double : on ne sait pas combien ont été lancées.
 import { mancheGagneePar, pseudoDansDuel, trierDuelsRecents } from "../moyenneRecente.js";
+import { GRADE_MAX } from "../classement/grades.js";
 import { JOUR, compte, nombre, rangEcrit } from "./formats.js";
 
 const num = (v) => Number(v) || 0;
@@ -250,16 +251,16 @@ export const premierePeriode = (points, { des = "7j", maintenant = Date.now(), a
 // ── Rang, écart et progression ─────────────────────────────────────────────────
 export const texteRang = (rang) => {
   if (!rang?.position) return "Non classé";
-  return `${rangEcrit(rang.position)} sur ${nombre(rang.total)}${rang.provisoire ? " (provisoire)" : ""}`;
+  return `${rangEcrit(rang.position)} sur ${nombre(rang.total)}`;
 };
 export const texteEcart = (leSien, leMien) => {
   if (leSien == null || leMien == null || !Number.isFinite(Number(leSien)) || !Number.isFinite(Number(leMien))) return null;
   const e = Number(leSien) - Number(leMien);
   return e === 0 ? "Même DRIX" : e > 0 ? `Il te devance de ${nombre(e)} DRIX` : `Tu le devances de ${nombre(-e)} DRIX`;
 };
-// `p` = getDrixProgression(drix) : { pct, restant, prochain }
+// `p` = progressionDe(drix) : { pct, restant, prochain }
 export const texteProgression = (p) => (p?.prochain
-  ? `Encore ${nombre(p.restant)} DRIX pour passer ${p.prochain.titre}` : "Catégorie la plus haute atteinte");
+  ? `Encore ${nombre(p.restant)} DRIX pour passer ${p.prochain.titre}` : GRADE_MAX);
 export const borne = (pct) => Math.max(0, Math.min(100, Number(pct) || 0));
 
 // ── Face-à-face : les matchs entre deux joueurs, sur tout l'historique ─────────

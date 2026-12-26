@@ -7,8 +7,7 @@ import { ConfirmHost, confirmer, alerter } from "./uiConfirm.jsx";
 import {
   Connexion, PageJoueurs, RankIcon,
   PresenceSection, MembresBarSection,
-  PageDrix,
-  appliquerDrixDuel, getDrixTitre, calculerDrix, finaliserDuel,
+  appliquerDrixDuel, calculerDrix, finaliserDuel,
   dbJoueurs, todayStr, hashPwd, callAuth,
   ALL_BADGES, computeBadgeValues, getBadgesStored, storeBadgesSet,
   tournoisGagnes, extremesDrix,
@@ -48,6 +47,9 @@ import { Reglages } from "./profil/Reglages";
 import { ModifierProfil } from "./profil/ModifierProfil";
 import { estPageProfil, idDePage, pageDeLien, pageJoueur, versMoi } from "./profil/liens";
 import { oublierProfils } from "./profil/donnees";
+import { Classement } from "./classement/Classement";
+import { AideClassement } from "./classement/Aide";
+import { gradeDe } from "./classement/grades.js";
 import { Comptoir } from "./comptoir/Comptoir";
 import { Fil } from "./comptoir/contexte.js";
 import { Reactions } from "./comptoir/Reactions";
@@ -1231,7 +1233,7 @@ const couleurPseudo = (pseudo) => {
 };
 
 const JoueurSelectCard = ({ j, selected, onSelect, disabled }) => {
-  const col=couleurPseudo(j.pseudo); const {emoji,color}=getDrixTitre(j.drix||1000);
+  const col=couleurPseudo(j.pseudo); const {color}=gradeDe(j.drix||1000);
   return (
     <div onClick={disabled?undefined:onSelect}
       style={{ background:selected?C.accent+"22":C.card,border:`2px solid ${selected?C.accent:C.border}`,borderRadius:12,padding:"11px 14px",cursor:disabled?"not-allowed":"pointer",display:"flex",alignItems:"center",gap:12,opacity:disabled&&!selected?.35:1,transition:"all .12s" }}>
@@ -1240,7 +1242,7 @@ const JoueurSelectCard = ({ j, selected, onSelect, disabled }) => {
       </div>
       <div style={{ flex:1 }}>
         <div style={{ fontWeight:700,fontSize:14 }}>{j.pseudo}</div>
-        <div style={{ fontSize:11,color,marginTop:1,display:"flex",alignItems:"center",gap:4 }}><RankIcon drix={j.drix||1000} size={11}/>{j.drix||1000} DRIX</div>
+        <div style={{ fontSize:11,color,marginTop:1,display:"flex",alignItems:"center",gap:4 }}><RankIcon drix={j.drix||1000} size={16} nomme/>{j.drix||1000} DRIX</div>
       </div>
       {selected&&<Check size={18} color={C.accent}/>}
     </div>
@@ -1408,7 +1410,7 @@ const seededShuffle = (arr, seed) => {
 };
 
 // ── FACE À FACE CARD avec animation shake + compteur DRIX ─────────────────────
-const FaceAFaceCard = ({ joueur, rival, myColor, rColor, myEmoji, rEmoji, myTitre, rTitre, myDrix, rvDrix, probMoi, probRival, analyse }) => {
+const FaceAFaceCard = ({ joueur, rival, myColor, rColor, myTitre, rTitre, myDrix, rvDrix, probMoi, probRival, analyse }) => {
   const [animMy, setAnimMy] = useState(0);
   const [animRv, setAnimRv] = useState(0);
   const [shaking, setShaking] = useState(true);
@@ -2287,8 +2289,8 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
             return renderDefiAccompli(rival, result, isSecond);
           }
 
-          const { emoji:rEmoji, color:rColor } = getDrixTitre(rival.drix || 1000);
-          const { emoji:myEmoji, color:myColor } = getDrixTitre(joueur.drix || 1000);
+          const { color:rColor } = gradeDe(rival.drix || 1000);
+          const { color:myColor } = gradeDe(joueur.drix || 1000);
           const probMoi = Math.round(100 / (1 + Math.pow(10, ((rival.drix||1000) - (joueur.drix||1000)) / 400)));
           const timerIsUrgent = rivaliteTimerStr.includes("min") && !rivaliteTimerStr.includes("h");
           const timerIsSoon   = rivaliteTimerStr.includes("h")   && !rivaliteTimerStr.includes("j");
@@ -2459,7 +2461,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
           const profil = amisData[id] || {};
           const drix = profil.drix || 1000;
           const mu = matchups[id] || { m:0, w:0, l:0 };
-          const { titre, color } = getDrixTitre(drix);
+          const { titre, color } = gradeDe(drix);
           return { key:a.id, raw:a, id, pseudo:pseudo||"Joueur", photo:profil.photo||null, drix, mu, fav:favoris.has(id), rang:{ titre, color }, diff:drix-monDrix };
         });
         // Rival principal = ami le plus affronté (au moins 3 matchs)
@@ -2590,7 +2592,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                 <div style={{ display:"flex",flexDirection:"column",gap:10,marginBottom:16 }}>
                   <div style={{ fontSize:11,color:C.muted,fontWeight:700,letterSpacing:.6,marginBottom:2 }}>AUTRES JOUEURS</div>
                   {nonAmis.map(p => {
-                    const { emoji:pEmoji, color:pColor } = getDrixTitre(p.drix||1000);
+                    const { color:pColor } = gradeDe(p.drix||1000);
                     return (
                       <div key={p.id} onClick={()=>setPage("profil-joueur-"+p.id)}
                         style={{ background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:"14px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:14,transition:"all .12s" }}
@@ -2600,7 +2602,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                         </div>
                         <div style={{ flex:1 }}>
                           <div style={{ fontWeight:800,fontSize:15,marginBottom:3 }}>{p.pseudo}</div>
-                          <div style={{ fontSize:11,color:pColor,fontWeight:700,display:"flex",alignItems:"center",gap:4 }}><RankIcon drix={p.drix||1000} size={11}/>{p.drix||1000} DRIX</div>
+                          <div style={{ fontSize:11,color:pColor,fontWeight:700,display:"flex",alignItems:"center",gap:4 }}><RankIcon drix={p.drix||1000} size={16} nomme/>{p.drix||1000} DRIX</div>
                         </div>
                         <div style={{ textAlign:"right",flexShrink:0,display:"flex",flexDirection:"column",alignItems:"flex-end",gap:2 }}>
                           <ChevronRight size={16} color={C.blue}/>
@@ -2621,8 +2623,8 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
       {/* ── POP-UP RIVALITÉ HEBDO PREMIUM ── */}
       {showRivaliteHebdo && rivaliteHebdo && (() => {
         const rival = rivaliteHebdo.rival;
-        const { color:rColor, emoji:rEmoji, titre:rTitre } = getDrixTitre(rival.drix || 1000);
-        const { color:myColor, emoji:myEmoji, titre:myTitre } = getDrixTitre(joueur.drix || 1000);
+        const { color:rColor, titre:rTitre } = gradeDe(rival.drix || 1000);
+        const { color:myColor, titre:myTitre } = gradeDe(joueur.drix || 1000);
         const myDrix = joueur.drix || 1000;
         const rvDrix = rival.drix || 1000;
 
@@ -2760,7 +2762,6 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                   joueur={joueur}
                   rival={rival}
                   myColor={myColor} rColor={rColor}
-                  myEmoji={myEmoji} rEmoji={rEmoji}
                   myTitre={myTitre} rTitre={rTitre}
                   myDrix={myDrix} rvDrix={rvDrix}
                   probMoi={probMoi} probRival={probRival}
@@ -2885,7 +2886,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
 
             {/* BLOC IDENTITÉ */}
             {(() => {
-              const { emoji:advEmoji, color:advColor, titre:advTitre } = getDrixTitre(modalAmi.profil?.drix||1000);
+              const { color:advColor, titre:advTitre } = gradeDe(modalAmi.profil?.drix||1000);
               return (
                 <div style={{ margin:"16px 16px 0",background:"linear-gradient(135deg,#111 0%,#1a1a2e 100%)",border:`1px solid ${advColor}44`,borderRadius:16,padding:20 }}>
                   <div style={{ display:"flex",alignItems:"center",gap:16 }}>
@@ -2894,7 +2895,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                     </div>
                     <div style={{ flex:1 }}>
                       <div onClick={()=>{ setModalAmi(null); setPage("profil-joueur-"+modalAmi.amiId); }} style={{ fontWeight:900,fontSize:20,cursor:"pointer" }}>{modalAmi.amiPseudo}</div>
-                      <div style={{ color:advColor,fontWeight:700,fontSize:13,marginTop:2 }}>{advEmoji} {advTitre} · {modalAmi.profil?.drix||1000} DRIX</div>
+                      <div style={{ color:advColor,fontWeight:700,fontSize:13,marginTop:2,display:"flex",alignItems:"center",gap:5 }}><RankIcon drix={modalAmi.profil?.drix||1000} size={20}/>{advTitre} · {modalAmi.profil?.drix||1000} DRIX</div>
                       {ms.classAdv && <div style={{ color:C.muted,fontSize:12,marginTop:2 }}>#{ms.classAdv} mondial</div>}
                     </div>
                     {/* Cercle dangerosité */}
@@ -2982,7 +2983,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                     </div>
                     <div style={{ flex:1,textAlign:"center",background:"#111",borderRadius:12,padding:"12px 8px" }}>
                       <div style={{ fontSize:10,color:C.muted,marginBottom:4 }}>{modalAmi.amiPseudo.toUpperCase().slice(0,10)}</div>
-                      <div style={{ fontWeight:900,fontSize:24,color:getDrixTitre(ms.hisDrix||1000).color }}>{ms.hisDrix}</div>
+                      <div style={{ fontWeight:900,fontSize:24,color:gradeDe(ms.hisDrix||1000).color }}>{ms.hisDrix}</div>
                       <div style={{ fontSize:10,color:C.muted }}>DRIX</div>
                     </div>
                   </div>
@@ -9497,7 +9498,7 @@ const ONBOARDING_SECTIONS = [
     emoji: "💎",
     title: "Le système DRIX",
     body: "Un classement ELO propre aux fléchettes. Chaque duel physique te fait gagner ou perdre des points DRIX selon le niveau de ton adversaire.",
-    sub: "Monte dans les rangs : Débutant → Amateur → Confirmé → Expert → Élite",
+    sub: "Monte en grade : neuf blasons, de Débutant à Mythique",
     accent: "#a78bfa",
   },
   {
@@ -9535,7 +9536,7 @@ const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
     { key:"profil", emoji:"🪪", accent:"#60a5fa", title:"Regarde le profil de tes amis",
       body:"Niveau DRIX, rang, forme du moment, stats détaillées… ouvre le profil de chaque joueur, et suis le tien.", visual:"profil", benefit:"Connais tes adversaires avant de jouer" },
     { key:"drix", emoji:"💎", accent:"#a78bfa", title:"Découvre ton VRAI niveau",
-      body:"Le DRIX, c'est ton classement fléchettes (comme aux échecs). Chaque duel réel te fait monter ou descendre. Grimpe les rangs : Débutant → Élite.", visual:"drix", benefit:"Un vrai niveau, rien qu'à toi" },
+      body:"Le DRIX, c'est ton classement fléchettes (comme aux échecs). Chaque duel classé te fait monter ou descendre. Neuf grades à gravir, de Débutant à Mythique.", visual:"drix", benefit:"Un vrai niveau, rien qu'à toi" },
     { key:"stats", emoji:"📊", accent:"#22c55e", title:"Tes stats et celles des autres",
       body:"Ta moyenne, ton pourcentage de finish, ton historique de matchs… et compare-toi aux autres joueurs.", visual:"stats", benefit:"Suis tes progrès match après match" },
     { key:"jeux", emoji:"🎮", accent:"#34d399", title:"Joue et progresse",
@@ -9752,80 +9753,11 @@ const HELP_CONTENT = {
     {icon:"✍️",label:"Publier",text:"Écris un message, ajoute une photo, et vérifie qui le verra : « Mes amis » ou « Toute la communauté ». Un message commencé est gardé, même si tu changes d'onglet."},
     {icon:"❤️",label:"Aimer et commenter",text:"Le cœur pour aimer, le nombre à côté pour voir qui aime, la bulle pour lire et écrire les commentaires."},
   ]},
-  drix: {
-    emoji:"💎", title:"Classement DRIX",
-    visual: (
-      <div style={{ borderRadius:16, background:"linear-gradient(135deg,#0e0e1e,#0a0a14)", border:"1px solid #1e1e35", padding:"14px 12px" }}>
-        {/* Explication ELO — duel visuel */}
-        <p style={{ color:"#94a3b8", fontSize:11, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:10 }}>Comment les points évoluent ?</p>
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-around", marginBottom:14 }}>
-          {/* Joueur A */}
-          <div style={{ textAlign:"center" }}>
-            <div style={{ marginBottom:4,display:"flex",justifyContent:"center" }}><EmoIcon e="🎯" size={28} color={C.accent}/></div>
-            <div style={{ fontWeight:800, fontSize:13, color:"#f1f5f9" }}>Toi</div>
-            <div style={{ fontSize:12, color:"#a78bfa", fontWeight:700 }}>1 200 pts</div>
-            <div style={{ fontSize:10, color:"#94a3b8" }}>Confirmé</div>
-          </div>
-          {/* Flèches duel */}
-          <div style={{ textAlign:"center" }}>
-            <div style={{ display:"flex",justifyContent:"center" }}><EmoIcon e="⚔️" size={18} color="#94a3b8"/></div>
-            <div style={{ fontSize:9, color:"#4b5572", marginTop:2 }}>DUEL CLASSÉ</div>
-          </div>
-          {/* Joueur B */}
-          <div style={{ textAlign:"center" }}>
-            <div style={{ marginBottom:4,display:"flex",justifyContent:"center" }}><EmoIcon e="🎯" size={28} color={C.accent}/></div>
-            <div style={{ fontWeight:800, fontSize:13, color:"#f1f5f9" }}>Adversaire</div>
-            <div style={{ fontSize:12, color:"#60a5fa", fontWeight:700 }}>1 450 pts</div>
-            <div style={{ fontSize:10, color:"#94a3b8" }}>Expert</div>
-          </div>
-        </div>
-        {/* Résultats possibles */}
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:14 }}>
-          <div style={{ borderRadius:10, background:"#0d1f0d", border:"1px solid #166534", padding:"10px 12px" }}>
-            <div style={{ fontSize:11, fontWeight:700, color:"#22c55e", marginBottom:4 }}><EmoText s="✅ Tu gagnes" size={11}/></div>
-            <div style={{ fontSize:13, color:"#f1f5f9", fontWeight:800 }}>+32 pts DRIX</div>
-            <div style={{ fontSize:10, color:"#4b7c4b", marginTop:2 }}>Adversaire fort → gros gain</div>
-          </div>
-          <div style={{ borderRadius:10, background:"#1f0d0d", border:"1px solid #7f1d1d", padding:"10px 12px" }}>
-            <div style={{ fontSize:11, fontWeight:700, color:"#ef4444", marginBottom:4 }}><EmoText s="❌ Tu perds" size={11}/></div>
-            <div style={{ fontSize:13, color:"#f1f5f9", fontWeight:800 }}>−12 pts DRIX</div>
-            <div style={{ fontSize:10, color:"#7c4b4b", marginTop:2 }}>Adversaire fort → petite perte</div>
-          </div>
-        </div>
-        {/* Échelle des rangs */}
-        <p style={{ color:"#94a3b8", fontSize:11, fontWeight:700, letterSpacing:1, textTransform:"uppercase", marginBottom:8 }}>Échelle des rangs</p>
-        <svg width="100%" height="36" viewBox="0 0 300 36" style={{ display:"block" }}>
-          <defs>
-            <linearGradient id="hc-ranks" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#60a5fa"/>
-              <stop offset="25%" stopColor="#22c55e"/>
-              <stop offset="50%" stopColor="#f59e0b"/>
-              <stop offset="75%" stopColor="#f97316"/>
-              <stop offset="100%" stopColor="#a78bfa"/>
-            </linearGradient>
-          </defs>
-          <rect x="2" y="14" width="296" height="8" rx="4" fill="url(#hc-ranks)" opacity="0.7"/>
-          {[["Déb.",0],["Ama.",75],["Conf.",150],["Exp.",225],["Élite",285]].map(([lbl,x],i)=>(
-            <g key={i}>
-              <circle cx={x===285?295:x+10} cy="18" r="5" fill={["#60a5fa","#22c55e","#f59e0b","#f97316","#a78bfa"][i]}/>
-              <text x={x===285?295:x+10} y="34" textAnchor="middle" fontSize="7" fill="#94a3b8">{lbl}</text>
-            </g>
-          ))}
-        </svg>
-      </div>
-    ),
-    items:[
-      {icon:"💎",label:"Qu'est-ce que le DRIX ?",text:"Le DRIX est un classement ELO adapté aux fléchettes physiques. Chaque joueur commence à 1 000 points et évolue selon ses duels."},
-      {icon:"⚖️",label:"Calcul des points",text:"Battre un joueur plus fort que toi rapporte beaucoup de points. Perdre contre un joueur plus faible en coûte beaucoup. L'écart entre vos DRIX détermine les gains/pertes."},
-      {icon:"🏅",label:"Les 9 catégories",text:"Débutant (moins de 900), Amateur (900), Confirmé (1 100), Expert (1 300), Élite (1 500), Légende (1 700), Master Bull (2 500), Titan (3 200) et Mythique (4 000)."},
-      {icon:"📊",label:"Historique DRIX",text:"La page Stats affiche l'évolution de ton DRIX, match après match. La variation de chaque match est aussi dans l'historique de ton profil."},
-      {icon:"⚔️",label:"Duel classé vs amical",text:"Seuls les duels 'Classés' affectent le DRIX. Un duel 'Amical' te permet de jouer sans pression, sans modifier ton classement."},
-    ],
-  },
+  drix: {},   // sa propre fenêtre : classement/Aide.jsx
   "mon-profil": {
     emoji:"👤", title:"Mon profil",
     items:[
-      {icon:"📊",label:"En haut",text:"Ton DRIX, ta catégorie, ton rang et ce qu'il te manque pour la catégorie suivante. Juste dessous : tes matchs, ton taux de victoire, ta moyenne par volée et ton meilleur finish."},
+      {icon:"📊",label:"En haut",text:"Ton DRIX, ton grade, ta place et ce qu'il te manque pour le grade suivant. Juste dessous : tes matchs, ton taux de victoire, ta moyenne par volée et ton meilleur finish."},
       {icon:"🎯",label:"Mon jeu",text:"Ton point fort, ta priorité du moment et un entraînement qui va avec. « Voir mes statistiques » ouvre toutes tes courbes."},
       {icon:"📜",label:"Historique",text:"Tous tes matchs, du plus récent au plus ancien, avec le score, l'adversaire et la variation de DRIX. Tes tournois entre potes y sont aussi."},
       {icon:"🏅",label:"Badges",text:"Ton niveau d'expérience et tous les badges, acquis ou à débloquer. Chaque nouveau badge rapporte 100 XP."},
@@ -10427,7 +10359,7 @@ export default function App() {
   // gardent l'en-tête complet, avec leur flèche de retour dans la page.
   const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
   const direct = idDirect(page);   // match regardé : plein cadre, sans en-tête ni barre du bas
-  const sansPied = ecranRefonte || estPageProfil(page) || estComptoir(page) || !!direct;
+  const sansPied = ecranRefonte || estPageProfil(page) || estComptoir(page) || page === "drix" || !!direct;
   useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
   const profil = { bars, associations, setPage:nav, ouvrirBar:(s)=>{ setBarSlug(s); nav("bar"); }, ouvrirAsso:(s)=>{ setAssoSlug(s); nav("asso"); } };
@@ -10622,7 +10554,7 @@ export default function App() {
       `}</style>
       {/* ── Help modal ── */}
       {helpOpen && (aideDe(page) || page === "jeux-flechettes") && (
-        <HelpModal {...(aideDe(page) || HELP_CONTENT.jeux)} onClose={()=>setHelpOpen(false)}/>
+        page === "drix" ? <AideClassement onClose={()=>setHelpOpen(false)}/> : <HelpModal {...(aideDe(page) || HELP_CONTENT.jeux)} onClose={()=>setHelpOpen(false)}/>
       )}
       {/* Bannière installation PWA */}
       {installPrompt && !isInstalled && !direct && (
@@ -10667,7 +10599,7 @@ export default function App() {
         </div>
       )}
       {!direct && <EnTete onRetour={(ecranRefonte && page !== "home") || ficheJoueur ? retour : null} onQr={page === "mon-profil" && joueur ? ()=>setQrOuvert(true) : null} page={page} aller={navSafe} joueur={joueur} isAdmin={isAdmin} lire={sb}
-        compteurs={compteurs} titreRang={joueur ? getDrixTitre(joueur.drix ?? 1000).titre : ""}
+        compteurs={compteurs} titreRang={joueur ? gradeDe(joueur.drix).titre : ""}
         bars={bars} barsActifs={barsActifs} associations={associations} tournois={tournois}
         ouvrirBar={(slug)=>{ setBarSlug(slug); navSafe("bar"); }} ouvrirAsso={(slug)=>{ setAssoSlug(slug); navSafe("asso"); }}
         onAide={aideDe(page) ? ()=>setHelpOpen(true) : null}
@@ -10768,7 +10700,7 @@ export default function App() {
         {page==="tournois"         && <Tournois tournois={tournois} setPage={nav} setTournoiSlug={setTournoiSlug}/>}
         {page==="tournoi-detail"   && <TournoiDetail slug={tournoiSlug} tournois={tournois} setTournois={setTournois} bars={bars} setPage={nav} setBarSlug={setBarSlug} joueur={joueur}/>}
         {page==="joueurs"          && <PageJoueurs joueur={joueur} setPage={nav} setJoueurId={setJoueurId}/>}
-        {page==="drix"             && <PageDrix setPage={nav} setJoueurId={setJoueurId} bars={bars} associations={associations} joueur={joueur}/>}
+        {page==="drix"             && <Classement joueur={joueur} associations={associations} setPage={nav} onAide={()=>setHelpOpen(true)}/>}
         {idDePage(page) && versMoi(page, joueur?.id) === page && <FicheJoueur key={joueur?.id ?? "visiteur"} id={idDePage(page)} moi={joueur} {...profil}/>}
         {page==="mon-profil"       && joueur && <MonProfil key={joueur.id} joueur={joueur} setJoueur={setJoueur} {...profil} demandes={demandesAmisCount} onBadgesVus={()=>setNewBadgesCount(0)} qr={qrOuvert} setQr={setQrOuvert}/>}
         {page==="profil-stats"     && joueur && <PageStats joueur={joueur} setJoueur={setJoueur} setPage={nav}/>}

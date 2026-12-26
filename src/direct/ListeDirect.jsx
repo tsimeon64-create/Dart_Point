@@ -1,9 +1,10 @@
 // ── TROUVER UN MATCH : la liste, une carte, et la bande du fil Amis ────────────
 // Tout vient de useDirects (une seule relecture partagée) et d'etatDuMatch : la carte dit la même
 // chose que l'écran du match. Aucune demande de score par carte.
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import { connaitre, useJoueur } from "../comptoir/annuaire.js";
+import { Blason } from "../classement/Blason";
 import { Attente, Panne, Segments, Vide } from "../profil/Composants";
 import { VIDE, compte, nombre } from "../profil/formats.js";
 import { pageJoueur } from "../profil/liens.js";
@@ -41,12 +42,12 @@ const useComptes = ({ joueur1_id: a, joueur2_id: b }, tournoi) => {
 
 const Camp = ({ match, i, id, setPage }) => {
   const j = match.joueurs[i], bot = match.bot === i, { moyenne, s180 } = j.stats, visage = <Visage nom={j.pseudo} id={id} bot={bot}/>;
-  const plus = [!bot && j.drix !== null && `${nombre(j.drix)} DRIX`, moyenne !== null && `moy.\u00a0${nombre(moyenne, 1)}`, s180 > 0 && `${s180} × 180`].filter(Boolean);
+  const plus = [!bot && j.drix !== null && <><Blason drix={j.drix} size={18} nomme style={{ verticalAlign: "-4px", marginRight: 4 }}/>{nombre(j.drix)} DRIX</>, moyenne !== null && `moy.\u00a0${nombre(moyenne, 1)}`, s180 > 0 && `${s180} × 180`].filter(Boolean);
   return (
     <li className={`ld-camp c${i + 1}`}>
       {id && !bot ? <button type="button" className="ld-avatar" aria-label={`Profil de ${j.pseudo}`} onClick={() => setPage(pageJoueur(id))}>{visage}</button> : <span className="ld-avatar">{visage}</span>}
       <div className="ld-qui"><b>{j.pseudo}</b>{bot && <> <span className="ld-etiquette">Bot</span></>}
-        {match.auTour === i && <span className="ld-cible">À la cible</span>}{plus.length > 0 && <small>{plus.join(" · ")}</small>}</div>
+        {match.auTour === i && <span className="ld-cible">À la cible</span>}{plus.length > 0 && <small>{plus.map((x, k) => <Fragment key={k}>{k > 0 && " · "}{x}</Fragment>)}</small>}</div>
       <dl className="ld-chiffres">
         <div className="ld-manches"><dt>Manches</dt><dd>{nombre(j.manches)}</dd></div>
         {match.depart !== null && <div><dt>Reste</dt><dd>{j.reste === null ? VIDE : nombre(j.reste)}</dd></div>}

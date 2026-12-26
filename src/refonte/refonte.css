@@ -89,6 +89,7 @@ button.rf-carte:active { transform: scale(.985); }
 .rf-jauge { display: block; height: 7px; margin: 8px 0 6px; border-radius: 4px; background: #34343E; overflow: hidden; }
 .rf-jauge > span { display: block; height: 100%; border-radius: 4px; background: var(--rf-action); }
 .rf-petit { font-size: 13px; }
+:where(.rf, .rf-menu) .rf-grade { display: flex; align-items: center; gap: 6px; }
 
 button.rf-banniere { position: relative; overflow: hidden; height: clamp(160px, 46vw, 190px); background: #120a05; }
 .rf-banniere-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right -14px top 50%; }   /* le titre ne touche pas la cible */
@@ -203,6 +204,7 @@ html:has(.rf-barre) { scroll-padding: 76px 0 calc(var(--rf-barre) + env(safe-are
 .rf-barre .rf-violet { color: var(--rf-violet); }
 .rf-barre button[aria-current="page"], .rf-barre button[aria-current="page"] .rf-violet { color: var(--rf-action); }
 .rf-barre button[aria-current="page"] > span:last-child { font-weight: 800; }
+@media (max-width: 359px) { .rf-barre button > span:last-child, .rf-barre button[aria-current="page"] > span:last-child { font-weight: 700; letter-spacing: -.05em; } }
 .rf-barre .rf-pastille { top: -7px; right: -13px; border-color: #101016; }
 
 /* ── Petits écrans, tablette, ordinateur ── */

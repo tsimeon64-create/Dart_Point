@@ -117,10 +117,10 @@ test("courbes : bornes, variation, une seule valeur", () => {
   assert.deepEqual([m.points.map((p) => p.v), m.nb, m.variation], [[50, 45], 3, -5]);
 });
 test("rang, écart, progression", () => {
-  assert.equal(plat(S.texteRang({ position: 14, total: 181 })), "14ᵉ sur 181"); assert.equal(S.texteRang(null), "Non classé"); assert.equal(S.texteRang({ position: 1, total: 9, provisoire: true }), "1ᵉʳ sur 9 (provisoire)");
+  assert.equal(plat(S.texteRang({ position: 14, total: 181 })), "14ᵉ sur 181"); assert.equal(S.texteRang(null), "Non classé"); assert.equal(S.texteRang({ position: null, total: 181 }), "Non classé");
   assert.equal(plat(S.texteEcart(1146, 1000)), "Il te devance de 146 DRIX"); assert.equal(plat(S.texteEcart(1000, 1146)), "Tu le devances de 146 DRIX"); assert.equal(S.texteEcart(1000, 1000), "Même DRIX");
   assert.equal(S.texteEcart(1000, null), null); assert.equal(S.texteEcart(undefined, 1000), null);
-  assert.equal(plat(S.texteProgression({ restant: 154, prochain: { titre: "Expert" } })), "Encore 154 DRIX pour passer Expert"); assert.equal(S.texteProgression({ pct: 100, prochain: null }), "Catégorie la plus haute atteinte");
+  assert.equal(plat(S.texteProgression({ restant: 154, prochain: { titre: "Expert" } })), "Encore 154 DRIX pour passer Expert"); assert.equal(S.texteProgression({ pct: 100, prochain: null }), "Grade maximal atteint");
   assert.deepEqual([S.borne(-5), S.borne(140), S.borne(NaN), S.borne(23)], [0, 100, 0, 23]);
 });
 test("face-à-face : seulement nos matchs, dans les deux sens", () => {

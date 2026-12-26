@@ -1,6 +1,7 @@
 // ── LECTURES DES PROFILS ───────────────────────────────────────────────────────
 // Une seule façon de lire un joueur, pour « Mon profil », la fiche d'un autre et la page Stats.
 // Ce fichier ne fait QUE lire, sauf crediterBadges (déjà fait par l'ancien profil).
+import { oublierClassement, oublierPlaces } from "../classement/lectures.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ALL_BADGES, analyserJoueur, computeBadgeValues, dbJ, depuisReset, extremesDrix, getBadgesStored, sbJ, sbToutesJ, storeBadgesSet, tournoisGagnes,
@@ -13,7 +14,7 @@ import { viderEcrans } from "./memoire.js";
 // de suite, puis sont toujours relues. Une réponse en retard (autre joueur, déconnexion) est jetée.
 const cache = new Map();
 let generation = 0;
-export const oublierProfils = () => { generation++; cache.clear(); classement = null; viderEcrans(); };
+export const oublierProfils = () => { generation++; cache.clear(); viderEcrans(); oublierClassement(); oublierPlaces(); };
 
 // `frais` : vrai seulement quand la valeur vient d'être lue (et pas reprise d'une visite d'avant).
 const depart = (cle) => ({ cle, etat: cache.has(cle) ? "ok" : "charge", valeur: cache.get(cle), ancien: false, frais: false });
@@ -94,27 +95,8 @@ export const lireCarto = async (id) => {
 };
 export const lireSorties = (id) => sbJ(`joueurs?id=eq.${id}&select=finishs_doubles`).then((r) => r?.[0]?.finishs_doubles || {});
 
-// ── Rang : la place parmi tous les inscrits, comme « Mon rang » du Classement ──
-// Provisoire = aucun match DRIX joué dans la saison (même règle que PageDrix).
-let classement = null;
-const lireOrdre = () => {
-  if (!classement || Date.now() - classement.t > 30000) {
-    const p = Promise.all([
-      sbToutesJ("joueurs?order=drix.desc,pseudo.asc,id.asc&select=id"),
-      sbJ("drix_mouvements?resultat=eq.saison&order=date.desc&limit=1&select=date").then((r) => Number(r?.[0]?.date) || 0),
-    ]);
-    classement = { t: Date.now(), p };
-    p.catch(() => { classement = null; });
-  }
-  return classement.p;
-};
-export const lireRang = async (id) => {
-  const [ordre, debut] = await lireOrdre();
-  const mvts = await sbJ(`drix_mouvements?joueur_id=eq.${id}&resultat=in.(victoire,defaite,annule)&duel_id=not.is.null${debut ? `&date=gte.${debut}` : ""}&order=date.desc,id.desc&limit=200&select=id,duel_id,resultat`);
-  const annules = new Set((mvts || []).filter((m) => m.resultat === "annule").map((m) => m.duel_id));
-  const i = ordre.findIndex((j) => String(j.id) === String(id));
-  return { position: i >= 0 ? i + 1 : null, total: ordre.length, provisoire: !(mvts || []).some((m) => m.resultat !== "annule" && !annules.has(m.duel_id)) };
-};
+// ── Rang : la même place que dans le Classement (voir classement/lectures.js) ──
+export { lireRang } from "../classement/lectures.js";
 
 // ── DRIX : tous les mouvements (courbe, records) ───────────────────────────────
 export const lireMouvements = (id) => sbToutesJ(`drix_mouvements?joueur_id=eq.${id}&or=(resultat.is.null,resultat.neq.saison)&order=date.desc,id.desc&select=*`);

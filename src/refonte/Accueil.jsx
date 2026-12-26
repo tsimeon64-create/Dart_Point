@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import { getDrixProgression, getDrixTitre } from "../AppJoueurs";
+import { Blason } from "../classement/Blason";
+import { GRADE_MAX, gradeDe, progressionDe } from "../classement/grades.js";
 import { Avatar } from "./Avatar";
 import { Banniere, Illustration } from "./Illustration";
 import { useDefisDuJour } from "./useDefisDuJour";
@@ -24,7 +25,7 @@ const Ligne = ({ illu, titre, children, onClick }) => (
 
 const Profil = ({ joueur, demandesAmis, onClick }) => {
   const drix = joueur.drix ?? 1000;
-  const { pct, restant, prochain } = getDrixProgression(drix);
+  const { pct, restant, prochain } = progressionDe(drix);
   return (
     <button type="button" className="rf-carte rf-profil" onClick={onClick}>
       <span className="rf-cache">Mon profil : </span>
@@ -34,12 +35,12 @@ const Profil = ({ joueur, demandesAmis, onClick }) => {
       </Avatar>
       <span className="rf-profil-corps">
         <span className="rf-profil-haut">
-          <span><span className="rf-pseudo">{joueur.pseudo}</span><span className="rf-sous">{getDrixTitre(drix).titre}</span></span>
+          <span><span className="rf-pseudo">{joueur.pseudo}</span><span className="rf-sous rf-grade"><Blason drix={drix} size={24}/>{gradeDe(drix).titre}</span></span>
           <span className="rf-drix">{drix.toLocaleString("fr-FR")} DRIX</span>
         </span>
         <span className="rf-jauge" aria-hidden="true"><span style={{ width: `${pct}%` }}/></span>
         <span className="rf-sous rf-petit">
-          {prochain ? <>{restant} point{restant > 1 ? "s" : ""} avant le niveau <strong style={{ color: "var(--rf-texte)" }}>{prochain.titre}</strong></> : "Niveau le plus haut atteint"}
+          {prochain ? <>{restant.toLocaleString("fr-FR")} DRIX avant <strong style={{ color: "var(--rf-texte)" }}>{prochain.titre}</strong></> : GRADE_MAX}
         </span>
       </span>
     </button>
