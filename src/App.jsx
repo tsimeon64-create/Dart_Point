@@ -42,7 +42,7 @@ import { lireDernierePartie } from "./refonte/dernierePartie";
 import "./refonte/refonte.css";
 import { MonProfil, PageAmis, PageBadges, PageHistorique } from "./profil/MonProfil";
 import { FicheJoueur } from "./profil/FicheJoueur";
-import { PageStats } from "./profil/Stats";
+import { PageStats } from "./stats/PageStats";
 import { Reglages } from "./profil/Reglages";
 import { ModifierProfil } from "./profil/ModifierProfil";
 import { estPageProfil, idDePage, pageDeLien, pageJoueur, versMoi } from "./profil/liens";
@@ -10153,7 +10153,7 @@ export default function App() {
   const isGamePage = (p) =>
     p === "jeux-capital" || p === "touche-coule" || p === "double-down" || p === "arcade" || p === "scoreur" || p === "scoreur-bot" || p === "scoreur-libre" || p === "scoreur-doublette" ||
     p === "cricket-config" || p === "rush-mode" || p === "chrono-finish" || p === "entrainement-finish" ||
-    p === "chrono-scoreur" || p === "horloge-double" ||
+    p === "chrono-scoreur" || p === "horloge-double" || p.startsWith("horloge-double-") ||
     p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
@@ -10622,7 +10622,7 @@ export default function App() {
         {page==="drix"             && <Classement joueur={joueur} associations={associations} setPage={nav} onAide={()=>setHelpOpen(true)}/>}
         {idDePage(page) && versMoi(page, joueur?.id) === page && <FicheJoueur key={joueur?.id ?? "visiteur"} id={idDePage(page)} moi={joueur} {...profil}/>}
         {page==="mon-profil"       && joueur && <MonProfil key={joueur.id} joueur={joueur} setJoueur={setJoueur} {...profil} demandes={demandesAmisCount} onBadgesVus={()=>setNewBadgesCount(0)} qr={qrOuvert} setQr={setQrOuvert}/>}
-        {page==="profil-stats"     && joueur && <PageStats joueur={joueur} setJoueur={setJoueur} setPage={nav}/>}
+        {page==="profil-stats"     && joueur && <PageStats key={joueur.id} joueur={joueur} setPage={nav} onRetour={retour}/>}
         {page==="profil-amis"      && joueur && <PageAmis joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
         {page==="profil-badges"    && joueur && <PageBadges joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
         {page==="profil-historique" && joueur && <PageHistorique joueur={joueur} setJoueur={setJoueur} setPage={nav} onRetour={retour}/>}
@@ -10652,6 +10652,8 @@ export default function App() {
         {page==="chrono-finish"         && <ChronoFinish setPage={quitterDefi} joueur={joueur}/>}
         {page==="chrono-scoreur"        && <ChronoScoreur setPage={quitterDefi} joueur={joueur}/>}
         {page==="horloge-double"        && <HorlogeDouble setPage={sortirDuJeu} joueur={joueur}/>}
+        {/* Un seul double, choisi dans Stats : horloge-double-16. 25 = bull simple, 50 = double bull. */}
+        {page.startsWith("horloge-double-") && <HorlogeDouble key={page} setPage={sortirDuJeu} joueur={joueur} cible={Number(page.replace("horloge-double-",""))}/>}
         {page==="rush-mode"             && <RushMode setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
         {page==="tournois-potes"   && <TournoiPotesPage joueur={joueur} setPage={nav}/>}
         {page.startsWith("tournoi-potes-") && <TournoiPotesDetail tournoiId={page.replace("tournoi-potes-","")} joueurConnecte={joueur} setPage={nav}/>}

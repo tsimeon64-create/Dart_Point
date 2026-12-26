@@ -10,9 +10,13 @@
 //    pèse plus qu'une manche courte) — même calcul que la dangerosité et la liste des bots ;
 //  - MOYENNE PAR MATCH = moyenne simple des moyennes de chaque match (page Stats seulement) ;
 //  - RÉUSSITE EN FERMETURE = manches gagnées ÷ volées commencées à un score finissable. Ce ne
-//    sont pas des fléchettes au double : on ne sait pas combien ont été lancées.
+//    sont pas des fléchettes au double : on ne sait pas combien ont été lancées ;
+//  - MANCHE ÉCARTÉE = une moyenne qu'aucun joueur ne peut faire (nombre de fléchettes mal saisi) : elle
+//    ne compte ni dans les records ni dans la moyenne d'un match. Moy. / volée ne change pas : la vue
+//    SQL des bots fait le même calcul.
 import { mancheGagneePar, pseudoDansDuel, trierDuelsRecents } from "../moyenneRecente.js";
 import { GRADE_MAX } from "../classement/grades.js";
+import { moyenneMaxi } from "../duel/regles.js";
 import { JOUR, compte, nombre, rangEcrit } from "./formats.js";
 
 const num = (v) => Number(v) || 0;
@@ -26,17 +30,27 @@ export const manchesDuel = (d) => {
   return { sc, sd };
 };
 
-// Un duel vu par le joueur `id`.
-export const vueDuel = (d, id) => {
-  const chal = memeId(d.challenger_id, id);
+// Gagner un 501 demande 9 fléchettes au moins (167 de moyenne), un 301 en demande 6 (150,5). Une manche
+// perdue peut s'arrêter après une seule volée : sa limite est donc 180.
+export const moyennePossible = (moy, mode, gagne) => num(moy) <= (gagne ? moyenneMaxi(mode) : 180) + 0.005;   // écrite au centième
+
+// Un duel vu par le joueur `id`. `ecartees` : rang des manches impossibles (null = match sans détail).
+export const vueDuel = (d, id, pseudo = "") => {
+  const chal = memeId(d.challenger_id, id), gagne = memeId(d.gagnant_id, id);
   const { sc, sd } = manchesDuel(d);
-  const moy = parseFloat(chal ? d.score_challenger : d.score_defie);
+  const monPseudo = (chal ? d.challenger_pseudo : d.defie_pseudo) || "", manches = Array.isArray(d.manches_detail) ? d.manches_detail : [];
+  const lire = (m, c) => m[`${mancheGagneePar(m, monPseudo || pseudo, pseudo) ? "winner" : "loser"}_${c}`];
+  let moy = parseFloat(chal ? d.score_challenger : d.score_defie);
+  const ecartees = manches.flatMap((m, i) => (m && !moyennePossible(lire(m, "moy"), d.mode, mancheGagneePar(m, monPseudo || pseudo, pseudo)) ? [i] : []));
+  if (ecartees.length) {   // la moyenne enregistrée contient la manche fausse : on la refait avec les autres
+    let somme = 0, poids = 0;
+    manches.forEach((m, i) => { if (!m || ecartees.includes(i) || !(num(lire(m, "moy")) > 0)) return; const v = Math.max(1, num(lire(m, "volees"))); somme += num(lire(m, "moy")) * v; poids += v; });
+    moy = poids ? somme / poids : NaN;
+  } else if (!manches.length && !moyennePossible(moy, d.mode, gagne)) { moy = NaN; ecartees.push(null); }
   return {
-    id: d.id, duel: d, date: Number(d.date) || null, gagne: memeId(d.gagnant_id, id),
+    id: d.id, duel: d, date: Number(d.date) || null, gagne,
     advId: chal ? d.defie_id : d.challenger_id, advPseudo: (chal ? d.defie_pseudo : d.challenger_pseudo) || "Joueur",
-    monPseudo: (chal ? d.challenger_pseudo : d.defie_pseudo) || "",
-    moi: chal ? sc : sd, lui: chal ? sd : sc, moy: Number.isFinite(moy) && moy > 0 ? moy : null,
-    manches: Array.isArray(d.manches_detail) ? d.manches_detail : [],
+    monPseudo, moi: chal ? sc : sd, lui: chal ? sd : sc, moy: Number.isFinite(moy) && moy > 0 ? moy : null, manches, ecartees,
   };
 };
 
@@ -67,7 +81,7 @@ const seriesDe = (vues) => {   // vues : du plus récent au plus ancien
 
 // Tous les chiffres d'un joueur. `duels` : déjà filtrés depuis sa remise à zéro.
 export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.now() }) => {
-  const vues = matchsTermines(duels).map((d) => vueDuel(d, id));
+  const vues = matchsTermines(duels).map((d) => vueDuel(d, id, pseudo));
   const matchs = vues.length;
   const victoires = vues.filter((v) => v.gagne).length;
   const age = (v) => maintenant - (v.date || 0);
@@ -100,7 +114,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
       if (g) { gagnees++; mene++; } else { subi++; deficit = Math.max(deficit, subi - mene); }
       if (i === 0) { premieres++; if (g) premieresGagnees++; }
       // Mêmes poids que analyserJoueur (AppJoueurs.jsx) et que la vue SQL des bots.
-      if (moy > 0) { moysManche.push(moy); somme += moy * Math.max(1, vol); poids += Math.max(1, vol); }
+      if (moy > 0) { if (!v.ecartees.includes(i)) moysManche.push(moy); somme += moy * Math.max(1, vol); poids += Math.max(1, vol); }
       volees += vol; points += moy * vol;
       for (const [c, champ] of Object.entries(CHAMPS)) if (lire(champ) != null) { s[c] += num(lire(champ)); connues[c]++; base[c] += vol; }
       if (lire("140plus") != null) centQuarante += num(lire("180")) + num(lire("140plus"));
@@ -168,6 +182,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
       tendance: moy10 != null && moyTous != null && matchs > dix.length ? Math.round(((moy10 - moyTous) / moyTous) * 100) : null },
     serie: seriesDe(vues),
     manches: { jouees: manches, detaillees, gagnees, revenant, remontee },
+    ecartees: vues.flatMap((v) => v.ecartees.map((manche) => ({ vue: v, manche }))),
     moyVolee,
     moyMatch: { tous: parMatch(() => true), jour: parMatch((v) => v.date && cleJour(v.date) === cleJour(maintenant)), semaine: parMatch((v) => age(v) < 7 * JOUR), mois: parMatch((v) => age(v) < 30 * JOUR),
       meilleurMatch: maxi(moys), meilleureManche: maxi(moysManche),

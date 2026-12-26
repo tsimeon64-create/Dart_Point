@@ -78,6 +78,8 @@ export const Deplier = ({ titre, ouvert = false, onBascule, children }) => (
 // Onglets accessibles : flèches, Début, Fin. liste : [{ cle, nom, n, neuf, sens }]
 export const Onglets = ({ nom, liste, actif, onChange, panneau }) => {
   const refs = useRef({});
+  // Sur un petit écran, la barre déborde : l'onglet actif revient au milieu. La page, elle, ne bouge pas.
+  useEffect(() => { const el = refs.current[actif], barre = el?.parentElement; if (barre && barre.scrollWidth > barre.clientWidth) barre.scrollLeft = el.offsetLeft - (barre.clientWidth - el.offsetWidth) / 2; }, [actif]);
   const clavier = (e) => {
     const i = liste.findIndex((o) => o.cle === actif), n = liste.length;
     const vers = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];

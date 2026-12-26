@@ -8,7 +8,7 @@ const ecrire = (t, o) => sansPoint(new Date(t).toLocaleDateString("fr-FR", o));
 const debutJour = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const debutMois = (t) => { const d = new Date(t); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-const echelle = (vals, pas, marge, plancher = -Infinity) => {
+export const echelle = (vals, pas, marge, plancher = -Infinity) => {
   let mini = Math.min(...vals), maxi = Math.max(...vals);
   if (mini === maxi) { mini -= marge; maxi += marge; }
   const p = pas.find((x) => x >= (maxi - mini) / 4) || pas[pas.length - 1];

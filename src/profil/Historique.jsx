@@ -20,7 +20,7 @@ const Cote = ({ nom, m, c }) => {
         {c === "winner" ? (m.winner_finish > 0 ? `finish à ${nombre(m.winner_finish)}` : "manche gagnée") : m.reste_loser > 0 ? `il restait ${nombre(m.reste_loser)}` : "manche perdue"}</span></span>
   );
 };
-const Manches = ({ manches }) => (
+export const Manches = ({ manches }) => (
   <ol className="pf-manches">
     {manches.map((m, i) => m && (
       <li key={i}><b>Manche {i + 1} : gagnée par {m.winner}</b><div><Cote nom={m.winner} m={m} c="winner"/><Cote nom={m.loser} m={m} c="loser"/></div></li>
