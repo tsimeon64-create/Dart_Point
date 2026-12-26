@@ -6,7 +6,7 @@ const DUREE = 30 * 60 * 1000;
 
 const PAGES = new Set(["defi", "defi-ami", "mon-profil", "profil-stats", "profil-amis", "profil-badges",
   "profil-historique", "reglages", "modifier-profil", "scoreur-bot", "scoreur-doublette"]);
-const PREFIXES = ["scoreur-bot-", "scoreur-online-new-", "scoreur-online-play-", "scoreur-duel-"];
+const PREFIXES = ["scoreur-bot-", "scoreur-online-new-", "scoreur-online-play-", "scoreur-duel-", "duel-"];
 export const pageReservee = (p) => PAGES.has(p) || PREFIXES.some((x) => String(p).startsWith(x));
 
 export const pageConnexion = (p) => p === "connexion" || p === "inscription";

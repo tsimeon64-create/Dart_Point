@@ -4,6 +4,7 @@ import { demanderConnexion } from "./destination";
 const RAISONS = [
   ["defi-ami", "ami", "Défie un ami", "Connecte-toi pour retrouver tes amis et choisir ton adversaire."],
   ["defi", "drix", "Joue un match DRIX", "Connecte-toi pour choisir un adversaire et faire évoluer ton classement."],
+  ["duel-", "drix", "Prépare ton duel", "Connecte-toi pour défier ce joueur."],
   ["scoreur-bot", "ami", "Affronte le bot d'un pote", "Connecte-toi pour choisir le pote à affronter."],
   ["scoreur", "drix", "Rejoins ce match", "Connecte-toi pour ouvrir cette partie."],
 ];
