@@ -1,5 +1,6 @@
 // ── HALL OF FAME, ÉVOLUTION, HISTORIQUE ────────────────────────────────────────
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { connaitre } from "../comptoir/annuaire.js";
 import { cleDe, lireMouvements, useLecture } from "../profil/donnees.js";
 import { Attente, Lignes, Panne, Perime, Section, Segments, Vide, VoirPlus } from "../profil/Composants";
 import { CourbeDrix } from "../profil/Courbes";
@@ -8,13 +9,16 @@ import { useEtatEcran } from "../profil/memoire.js";
 import { demanderConnexion } from "../refonte/destination";
 import { libelleSaison, palmares, parSaison } from "./calculs.js";
 import { lireArchives, lireDerniers } from "./lectures.js";
-import { Lien, Ligne } from "./Pieces";
+import { Lien, Ligne, useReprise } from "./Pieces";
 
 const Tete = ({ image, dims: [w, h], titre, children }) => (
   <div className="pf-carte cl-tete"><img alt="" width={w} height={h} decoding="async" src={`/grades/${image}-256.webp`} srcSet={`/grades/${image}-128.webp 128w, /grades/${image}-256.webp 256w`} sizes="84px"/>
     <div><h2 className="pf-h2">{titre}</h2><p className="pf-leg">{children}</p></div></div>
 );
 const useArchives = (joueur) => useLecture(cleDe(joueur, "tous", "archives"), lireArchives);
+
+// Les photos des joueurs affichés, lues une seule fois chacune.
+const Photos = ({ de }) => { const ids = [...new Set(de.map((h) => h.joueur_id).filter(Boolean))].join(","); useEffect(() => { if (ids) connaitre({ ids: ids.split(",") }); }, [ids]); return null; };
 
 // Une ligne d'une saison finie : la place et le score gardés au moment de la clôture.
 const ligneArchivee = (h, rang) => ({ id: h.joueur_id, pseudo: h.joueur_pseudo, drix: h.score_final, rang, semaine: null, places: null });
@@ -32,7 +36,7 @@ export const HallOfFame = ({ tout, joueur, onOuvrir }) => {
       {lignes.length ? <ul className="cl-palmares">{lignes.map(([quoi, [qui, valeur]]) => <li key={quoi}><span>{quoi}</span>{qui}<strong>{valeur}</strong></li>)}</ul> : <p className="pf-leg">Personne n'est encore classé cette saison.</p>}
     </Section>
     {archives.etat === "charge" ? <Attente hauteurs={[180]} texte="Chargement des saisons passées…"/> : archives.etat === "erreur" ? <Panne texte="Impossible de charger les saisons passées." onReessayer={archives.relire}/> : (<>
-      <Perime lecture={archives}/>
+      <Perime lecture={archives}/><Photos de={saisons.flatMap((s) => s.lignes.slice(0, 3))}/>
       {!saisons.length && <Vide titre="Pas encore de saison terminée" texte="Le podium final s'affichera ici après la première clôture."/>}
       {saisons.map(({ saison, lignes: l }) => (
         <section key={saison} className="pf-col" aria-label={`Podium final de la saison ${libelleSaison(saison)}`}>
@@ -48,9 +52,10 @@ export const HallOfFame = ({ tout, joueur, onOuvrir }) => {
 const sansImages = (t) => String(t || "").replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\s+—\s*/g, " : ").replace(/\s+/g, " ").trim();
 const libelleMouvement = (m) => {
   if (m.resultat === "saison") return "Nouvelle saison : remise à 1 000";
+  if (m.resultat === "annule") return "Match annulé, DRIX rendus";   // le pseudo de cette ligne est celui de qui a annulé
   if (m.duel_id === null || m.duel_id === undefined) return sansImages(m.adversaire_pseudo) || "Autre mouvement";
   const rivalite = /Rivalité Hebdo\s*$/.test(m.adversaire_pseudo || ""), adv = sansImages(String(m.adversaire_pseudo || "").replace(/Rivalité Hebdo\s*$/, "")) || "un joueur";
-  return `${m.resultat === "annule" ? "Match annulé" : m.resultat === "victoire" ? "Victoire" : "Défaite"} contre ${adv}${rivalite ? " (Rivalité)" : ""}`;
+  return `${m.resultat === "victoire" ? "Victoire" : "Défaite"} contre ${adv}${rivalite ? " (Rivalité)" : ""}`;
 };
 
 export const Evolution = ({ joueur, drix }) => {
@@ -71,7 +76,7 @@ export const Evolution = ({ joueur, drix }) => {
 
 const PAR_PAGE = 10;
 export const Historique = ({ joueur, associations = [], onOuvrir }) => {
-  const archives = useArchives(joueur), saisons = useMemo(() => parSaison(archives.valeur || []), [archives.valeur]);
+  const reprendre = useReprise(), archives = useArchives(joueur), saisons = useMemo(() => parSaison(archives.valeur || []), [archives.valeur]);
   const [voulue, setVoulue] = useEtatEcran("drix", "h-saison", null), [par, setPar] = useEtatEcran("drix", "h-par", "national"), [assoVoulue, setAsso] = useEtatEcran("drix", "h-asso", joueur?.asso_slug || ""), [n, setN] = useEtatEcran("drix", "h-n", PAR_PAGE);
   const tete = <div className="pf-carte cl-tete simple"><div><h2 className="pf-h2">Historique</h2><p className="pf-leg">Le classement final de chaque saison, gardé tel qu'il était à la clôture.</p></div></div>;
   if (archives.etat === "charge") return <>{tete}<Attente hauteurs={[60, 74, 74, 74]}/></>;
@@ -83,9 +88,13 @@ export const Historique = ({ joueur, associations = [], onOuvrir }) => {
   const assos = Object.keys(effectif).sort((a, b) => effectif[b] - effectif[a] || nomAsso(a).localeCompare(nomAsso(b), "fr")), asso = assos.includes(assoVoulue) ? assoVoulue : assos[0];
   const enAsso = par === "asso" && !!asso, liste = (enAsso ? lignes.filter((h) => h.asso_slug === asso) : lignes).map((h, i) => ({ h, rang: enAsso ? i + 1 : h.classement || i + 1 }));
   const moi = joueur && liste.find((x) => x.h.joueur_id === joueur.id), change = (f) => (x) => { f(x); setN(PAR_PAGE); };
+  const su = (x) => x !== null && x !== undefined, ligne = (h) => {
+    const club = !enAsso && h.asso_slug && nomAsso(h.asso_slug), matchs = su(h.parties) && compte(h.parties, "match");
+    return { notes: [club, matchs && (su(h.victoires) ? `${matchs} · ${nombre(h.victoires)} V` : matchs)].filter(Boolean), dit: [club, matchs, su(h.victoires) && compte(h.victoires, "victoire")].filter(Boolean).join(", ") };
+  };
   return (<>
     {tete}
-    <Perime lecture={archives}/>
+    <Perime lecture={archives}/><Photos de={liste.slice(0, n).map((x) => x.h)}/>
     <div className="pf-carte pf-col">
       {saisons.length > 1 ? <label className="pf-champ"><span className="pf-label">Saison</span><select className="pf-saisie" value={saison} onChange={(e) => change(setVoulue)(Number(e.target.value))}>{saisons.map((s) => <option key={s.saison} value={s.saison}>{libelleSaison(s.saison)}</option>)}</select></label>
         : <h3 className="pf-h3">Saison {libelleSaison(saison)}</h3>}
@@ -93,7 +102,7 @@ export const Historique = ({ joueur, associations = [], onOuvrir }) => {
       {enAsso && <label className="pf-champ"><span className="pf-label">Association</span><select className="pf-saisie" value={asso} onChange={(e) => change(setAsso)(e.target.value)}>{assos.map((a) => <option key={a} value={a}>{nomAsso(a)} ({effectif[a]})</option>)}</select></label>}
       <p className="pf-leg">{compte(liste.length, "joueur classé", "joueurs classés")}{moi && <> · toi : <b>{rangEcrit(moi.rang)}</b> avec {nombre(moi.h.score_final)} DRIX</>}</p>
     </div>
-    <ol className="cl-liste">{liste.slice(0, n).map(({ h, rang }) => <Ligne key={h.id} j={ligneArchivee(h, rang)} moi={h.joueur_id === joueur?.id} cible={`histo:${h.joueur_id}`} onOuvrir={onOuvrir}/>)}</ol>
-    <VoirPlus reste={liste.length - n} onClick={() => setN(n + 40)}/>
+    <ol className="cl-liste">{liste.slice(0, n).map(({ h, rang }) => <Ligne key={h.id} j={{ ...ligneArchivee(h, rang), ...ligne(h) }} moi={h.joueur_id === joueur?.id} cible={`histo:${h.joueur_id}`} onOuvrir={onOuvrir}/>)}</ol>
+    <VoirPlus reste={liste.length - n} onClick={() => { reprendre(`histo:${liste[n].h.joueur_id}`); setN(n + 40); }}/>
   </>);
 };

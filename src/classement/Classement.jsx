@@ -3,16 +3,16 @@
 // la liste et mon rang ensemble. Styles : classement.css, préfixe cl-.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, CircleHelp, Crown, Filter, History, TrendingUp, X } from "lucide-react";
-import { connaitre } from "../comptoir/annuaire.js";
+import { connaitre, seConnaitre } from "../comptoir/annuaire.js";
 import { cleDe, useLecture } from "../profil/donnees.js";
-import { Deplier, Panne, Perime, Vide, VoirPlus } from "../profil/Composants";
+import { Attente, Deplier, Panne, Perime, Vide, VoirPlus } from "../profil/Composants";
 import { compte, nombre } from "../profil/formats.js";
 import { etatGarde, garderEtat, useEtatEcran } from "../profil/memoire.js";
 import { FILTRES, autourDe, chercher, libelleSaison, perimetre } from "./calculs.js";
 import { lireAmis, lireClassement } from "./lectures.js";
 import { Filtre, manquePour } from "./Filtre";
 import { MaCarte } from "./MaCarte";
-import { Branche, Ligne, joueursEcrits } from "./Pieces";
+import { Branche, Ligne, cibleDe, joueursEcrits, useReprise } from "./Pieces";
 import { Podium } from "./Podium";
 import { Evolution, HallOfFame, Historique } from "./Vues";
 import "../profil/profil.css";
@@ -21,7 +21,6 @@ import "./classement.css";
 const PAGE = "drix", PAR_PAGE = 50, RELIRE = 2 * 60000;
 const VUES = [["saison", "Classement", BarChart3], ["fame", "Hall of Fame", Crown], ["evolution", "Évolution", TrendingUp], ["historique", "Historique", History]];
 const doux = () => (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
-const cibleDe = (cle) => (cle ? document.querySelector(`[data-cible="${CSS.escape(cle)}"]`) : null);
 
 const Vues = ({ vue, onVue }) => (
   <nav className="cl-vues" aria-label="Vues du classement">
@@ -33,7 +32,7 @@ const Vues = ({ vue, onVue }) => (
 const Silhouettes = () => (
   <div className="cl-saison" role="status">
     <span className="rf-cache">Chargement du classement…</span>
-    <div className="cl-zone-carte pf-attente" style={{ height: 190 }} aria-hidden="true"/>
+    <div className="cl-zone-carte cl-attente-carte pf-attente" aria-hidden="true"/>
     <div className="cl-zone-podium cl-attente-podium" aria-hidden="true">{[64, 88, 60].map((h, i) => <span key={i} className="pf-attente" style={{ height: `${h}%` }}/>)}</div>
     <div className="cl-zone-liste pf-col" aria-hidden="true">{[48, 72, 72, 72, 72, 72].map((h, i) => <span key={i} className="pf-attente" style={{ height: h }}/>)}</div>
   </div>
@@ -77,7 +76,7 @@ const Saison = ({ tout, joueur, amis, setPage, ouvrir, filtre, setFiltre, recher
   const id = joueur?.id || null;
   const [onglet, setOnglet] = useEtatEcran(PAGE, "onglet", null), [n, setN] = useEtatEcran(PAGE, "n", PAR_PAGE), [detail, setDetail] = useEtatEcran(PAGE, "detail", false);
   const [sansRang, setSansRang] = useEtatEcran(PAGE, "sansRang", false), [m, setM] = useEtatEcran(PAGE, "m", PAR_PAGE);
-  const [ouvert, setOuvert] = useState(false), versMoi = useRef(false);
+  const [ouvert, setOuvert] = useState(false), versMoi = useRef(false), reprendre = useReprise();
   const moiEnBase = useMemo(() => [...tout.classes, ...tout.autres].find((j) => j.id === id) || joueur, [tout, id, joueur]);
   const groupes = useMemo(() => Object.fromEntries(FILTRES.filter((f) => !manquePour(f.cle, joueur)).map((f) => [f.cle, perimetre(tout, f.cle, { moi: moiEnBase, amis: amis.valeur || [] })])), [tout, joueur, moiEnBase, amis.valeur]);
   const p = groupes[filtre] || groupes.national, liste = p.liste, feu = p.cle === "feu", nom = FILTRES.find((f) => f.cle === p.cle).nom;
@@ -92,15 +91,19 @@ const Saison = ({ tout, joueur, amis, setPage, ouvrir, filtre, setFiltre, recher
   const ids = [...new Set([...surPodium, ...vus.map((j) => j.id)])].join(",");
   useEffect(() => { if (ids) connaitre({ ids: ids.split(",") }); }, [ids]);
   // « Autour de moi » touché : ma ligne au milieu de l'écran, et le clavier dessus.
-  useEffect(() => {
-    if (!versMoi.current) return;
+  const centrer = () => {
     versMoi.current = false;
     const el = cibleDe(`liste:${id}`);
     el?.scrollIntoView({ block: "center", behavior: doux() }); el?.focus({ preventScroll: true });
-  });
-  const choisirOnglet = (cle, aller) => { versMoi.current = aller && cle === "autour" && !!moi; setOnglet(cle); };
+  };
+  useEffect(() => { if (versMoi.current) centrer(); });
+  const choisirOnglet = (cle, aller) => {
+    versMoi.current = aller && cle === "autour" && !!moi; setOnglet(cle);
+    if (versMoi.current && actif === "autour") centrer();   // déjà sur cet onglet : rien ne sera redessiné
+  };
   // Chaque filtre repart de son meilleur onglet : autour de moi si j'y suis, sinon tout le monde.
-  const choisirFiltre = (cle) => { setFiltre(cle); setRecherche(""); setOnglet(null); setN(PAR_PAGE); };
+  const choisirFiltre = (cle) => { setFiltre(cle); setRecherche(""); setOnglet(null); setN(PAR_PAGE); reprendre("filtre"); };
+  const plus = (l, dejaVus, prefixe, suite) => { reprendre(`${prefixe}:${l[dejaVus].id}`); suite(dejaVus + PAR_PAGE); };
   const effectifs = Object.fromEntries(Object.entries(groupes).filter(([cle]) => cle !== "amis" || amis.etat === "ok").map(([cle, g]) => [cle, g.liste.length]));
   const amisIndisponibles = p.cle === "amis" && amis.etat !== "ok";
   const [titreAbsent, texteAbsent] = pourquoiAbsent(p.cle, { joueur, national });
@@ -108,31 +111,32 @@ const Saison = ({ tout, joueur, amis, setPage, ouvrir, filtre, setFiltre, recher
 
   return (
     <div className="cl-saison">
-      <div className="cl-zone-carte"><MaCarte joueur={joueur} moi={moi} national={national} total={liste.length} totalNational={groupes.national.liste.length} feu={feu} finie={tout.finie}
-        voisins={moi && !feu ? liste : groupes.national.liste} detail={detail} onDetail={setDetail} setPage={setPage}/></div>
+      <div className="cl-zone-carte"><MaCarte joueur={moiEnBase} moi={amisIndisponibles ? null : moi} national={national} total={liste.length} totalNational={groupes.national.liste.length} feu={feu} finie={tout.finie}
+        voisins={moi && !feu && !amisIndisponibles ? liste : groupes.national.liste} detail={detail} onDetail={setDetail} setPage={setPage}/></div>
       {podium && !amisIndisponibles && <div className="cl-zone-podium"><Podium liste={liste} moiId={id} feu={feu} onOuvrir={ouvrir}/></div>}
       <div className="cl-zone-liste pf-col">
         <div className="cl-barre">
           {q ? <p className="cl-actif-texte">Recherche : <b>« {q} »</b></p> : <Bascule actif={actif} onChange={choisirOnglet}/>}
-          <button type="button" className="cl-filtre" aria-haspopup="dialog" aria-label={`Filtrer ou chercher un joueur. Affiché : ${nom}`} onClick={() => setOuvert(true)}><Filter size={24} aria-hidden="true"/>{(p.cle !== "national" || q) && <span className="cl-filtre-point" aria-hidden="true"/>}</button>
+          <button type="button" className="cl-filtre" data-cible="filtre" aria-haspopup="dialog" aria-label={`Filtrer ou chercher un joueur. Affiché : ${nom}`} onClick={() => setOuvert(true)}><Filter size={24} aria-hidden="true"/>{(p.cle !== "national" || q) && <span className="cl-filtre-point" aria-hidden="true"/>}</button>
         </div>
         {(p.cle !== "national" || q) && (
           <div className="cl-actif"><p>{q ? `${compte(trouves.length, "résultat")} · ` : "Filtre : "}<b>{nom}</b>{feu && !q && " (sur 7 jours)"}</p>
-            <button type="button" className="pf-lien" onClick={() => (q ? setRecherche("") : choisirFiltre("national"))}><X size={18} aria-hidden="true"/>{q ? "Effacer" : "Tout voir"}</button></div>
+            <button type="button" className="pf-lien" onClick={() => { if (q) { setRecherche(""); reprendre("filtre"); } else choisirFiltre("national"); }}><X size={18} aria-hidden="true"/>{q ? "Effacer" : "Tout voir"}</button></div>
         )}
+        {!q && national && !moi && actif === "tous" && liste.length > 0 && !amisIndisponibles && <p className="pf-leg">{texteAbsent}</p>}
         <div id="cl-liste" className="pf-col" {...(q ? { role: "region", "aria-label": "Résultats de la recherche" } : { role: "tabpanel", "aria-labelledby": `cl-onglet-${actif}` })}>
           {amisIndisponibles ? (amis.etat === "charge" ? <p className="pf-leg" role="status">Chargement de tes amis…</p> : <Panne texte="Impossible de charger tes amis." onReessayer={amis.relire}/>)
-            : q ? (trouves.length ? null : <Vide titre={`Aucun joueur pour « ${q} »`} texte={p.cle === "national" ? "Vérifie le pseudo : il suffit d'en taper une partie." : `La recherche porte sur le filtre « ${nom} ».`}>{p.cle !== "national" && <button type="button" className="rf-bouton contour petit" onClick={() => { setFiltre("national"); setN(PAR_PAGE); }}>Chercher dans toute la France</button>}</Vide>)
+            : q ? (trouves.length ? null : <Vide titre={`Aucun joueur pour « ${q} »`} texte={p.cle === "national" ? "Vérifie le pseudo : il suffit d'en taper une partie." : `La recherche porte sur le filtre « ${nom} ».`}>{p.cle !== "national" && <button type="button" className="rf-bouton contour petit" onClick={() => { setFiltre("national"); setN(PAR_PAGE); reprendre("filtre"); }}>Chercher dans toute la France</button>}</Vide>)
             : !liste.length ? <Vide titre={LISTE_VIDE[p.cle][0]} texte={LISTE_VIDE[p.cle][1]}>{p.cle !== "national" && toutVoir}</Vide>
             : actif === "autour" && !moi ? <Vide titre={titreAbsent} texte={texteAbsent}>{national && toutVoir}</Vide>
             : !montres.length && <p className="pf-leg cl-fin">{liste.length > 1 ? "Tout le monde est sur le podium." : "Personne d'autre n'est classé ici pour l'instant."}</p>}
           {vus.length > 0 && !amisIndisponibles && <ol className="cl-liste">{vus.map((j) => <Ligne key={j.id} j={j} moi={j.id === id} feu={feu && !!j.rang} cible={`liste:${j.id}`} onOuvrir={ouvrir}/>)}</ol>}
-          {!amisIndisponibles && <VoirPlus reste={montres.length - vus.length} onClick={() => setN(n + PAR_PAGE)}/>}
+          {!amisIndisponibles && <VoirPlus reste={montres.length - vus.length} onClick={() => plus(montres, n, "liste", setN)}/>}
           {!q && !amisIndisponibles && actif === "tous" && p.autres.length > 0 && (
             <div className="pf-carte pf-carte-depli"><Deplier titre={`${joueursEcrits(p.autres.length)} pas encore ${p.autres.length > 1 ? "classés" : "classé"}`} ouvert={sansRang} onBascule={setSansRang}>
               {sansRang && (<><p className="pf-leg">Aucun match classé terminé cette saison.</p>
                 <ul className="cl-noms">{p.autres.slice(0, m).map((j) => <li key={j.id}><button type="button" data-cible={`autre:${j.id}`} onClick={() => ouvrir(j.id, `autre:${j.id}`)}>{j.pseudo}{j.id === id && <span className="cl-etiquette">Moi</span>}</button></li>)}</ul>
-                <VoirPlus reste={p.autres.length - m} onClick={() => setM(m + PAR_PAGE)}/></>)}
+                <VoirPlus reste={p.autres.length - m} onClick={() => plus(p.autres, m, "autre", setM)}/></>)}
             </Deplier></div>
           )}
         </div>
@@ -146,6 +150,7 @@ export const Classement = ({ joueur, associations = [], setPage, onAide }) => {
   const id = joueur?.id || null, titre = useRef(null);
   const [vue, setVue] = useEtatEcran(PAGE, "vue", "saison"), [filtreVoulu, setFiltre] = useEtatEcran(PAGE, "filtre", "national"), [recherche, setRecherche] = useEtatEcran(PAGE, "recherche", "");
   const lecture = useLecture(cleDe(joueur, "tous", "classement"), lireClassement), amis = useLecture(cleDe(joueur, id, "amis-du-classement"), () => lireAmis(id), !!id);
+  useEffect(() => { if (joueur) seConnaitre(joueur); }, [joueur]);   // une photo changée se voit tout de suite
   const tout = lecture.valeur, filtre = manquePour(filtreVoulu, joueur) ? "national" : filtreVoulu;
 
   // De retour d'une fiche : le clavier et le lecteur d'écran reprennent sur le même joueur. La
@@ -186,11 +191,11 @@ export const Classement = ({ joueur, associations = [], setPage, onAide }) => {
       <header className="cl-titre">
         <span className="cl-titre-ligne"><Branche/><h1 ref={titre} tabIndex={-1}>Classement DRIX</h1><Branche droite/></span>
         <button type="button" className="rf-icone cl-aide" aria-label="Comment marche le classement ?" aria-haspopup="dialog" onClick={onAide}><CircleHelp size={24} aria-hidden="true"/></button>
-        <p>{tout ? <>Saison {libelleSaison(tout.saison)}{tout.finie && " terminée"}{nombreAffiche && <> · {FILTRES.find((f) => f.cle === filtre).nom} · {nombreAffiche}</>}</> : <span className="rf-cache">Chargement…</span>}</p>
+        <p role="status">{tout && <>Saison {libelleSaison(tout.saison)}{tout.finie && " terminée"}{nombreAffiche && <> · {FILTRES.find((f) => f.cle === filtre).nom} · {nombreAffiche}</>}</>}</p>
       </header>
       {vue !== "saison" && <Vues vue={vue} onVue={changerVue}/>}
       {tout?.finie && vue === "saison" && <div className="rf-carte rf-message" role="note"><span>La saison {libelleSaison(tout.saison)} est terminée : voici son classement final. La nouvelle saison s'ouvrira avec la remise à 1 000 DRIX.</span></div>}
-      {lecture.etat === "charge" ? (vue === "saison" ? <Silhouettes/> : null) : lecture.etat === "erreur" ? <Panne texte="Impossible de charger le classement. Vérifie ta connexion." onReessayer={lecture.relire}/> : <Perime lecture={lecture}/>}
+      {lecture.etat === "charge" ? (vue === "saison" ? <Silhouettes/> : vue === "fame" ? <Attente hauteurs={[110, 330, 180]} texte="Chargement du Hall of Fame…"/> : null) : lecture.etat === "erreur" ? <Panne texte="Impossible de charger le classement. Vérifie ta connexion." onReessayer={lecture.relire}/> : <Perime lecture={lecture}/>}
       {tout && vue === "saison" && <Saison tout={tout} joueur={joueur} amis={amis} setPage={setPage} ouvrir={ouvrir} filtre={filtre} setFiltre={setFiltre} recherche={recherche} setRecherche={setRecherche}/>}
       {tout && vue === "fame" && <HallOfFame tout={tout} joueur={joueur} onOuvrir={ouvrir}/>}
       {vue === "evolution" && <Evolution joueur={joueur} drix={drix ?? joueur?.drix ?? 1000}/>}

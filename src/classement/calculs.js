@@ -38,6 +38,21 @@ const parOrdre = (a, b) => b.drix - a.drix || a.pseudo.localeCompare(b.pseudo, "
 // ── Le classement complet ──────────────────────────────────────────────────────
 // joueurs : { id, pseudo, drix, bar_slug, asso_slug, anonymise } dans l'ordre du serveur.
 // mouvements : ceux de la saison, dans n'importe quel ordre. debut : début de la saison, 0 si inconnu.
+// Une doublette 2v2 change le score SANS écrire de mouvement. On la voit quand le score d'avant un
+// match n'est plus celui d'après le match précédent. Entre deux matchs de la semaine : elle compte dans
+// l'écart en 7 jours. À cheval sur le repère : on ne sait pas la dater, donc pas de place comparée.
+const traces = (mouvements, debut, limite) => {
+  const par = {};
+  mouvements.forEach((m) => { if (m.resultat !== "saison" && num(m.date) >= debut) (par[m.joueur_id] ||= []).push(m); });
+  return (id, drix) => {
+    const l = (par[id] || []).sort((a, b) => num(a.date) - num(b.date));
+    if (l.some((m) => m.drix_avant === null || m.drix_avant === undefined)) return { cache: 0, flou: false };
+    const i = l.findIndex((m) => num(m.date) > limite), avant = i < 0 ? l : l.slice(0, i), semaine = i < 0 ? [] : l.slice(i), dernier = avant[avant.length - 1];
+    const connu = dernier ? num(dernier.drix_avant) + num(dernier.variation) : DRIX_DEPART;
+    if (!semaine.length) return { cache: 0, flou: drix !== connu };
+    return { cache: drix - semaine.reduce((s, m) => s + num(m.variation), num(semaine[0].drix_avant)), flou: num(semaine[0].drix_avant) !== connu };
+  };
+};
 export const composer = ({ joueurs, mouvements, debut = 0, maintenant = Date.now() }) => {
   const vrais = sansAnnules(mouvements).filter((m) => num(m.date) >= debut).sort((a, b) => num(b.date) - num(a.date));
   const limite = maintenant - SEMAINE, repere = debut <= limite;   // saison trop jeune : rien à comparer
@@ -53,14 +68,15 @@ export const composer = ({ joueurs, mouvements, debut = 0, maintenant = Date.now
     else if (s.serie.gagne === (m.resultat === "victoire")) s.serie.n++;
     else s.finie = true;
   });
+  const trace = traces(mouvements, debut, limite);
   const avecMatch = new Set(Object.keys(suivi).filter((id) => suivi[id].matchs > 0));
   const fiche = (j) => {
-    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), hier = drix - (s?.semaine || 0);
+    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), { cache, flou } = trace(j.id, drix), gain = (s?.semaine || 0) + cache, hier = drix - gain;
     return {
       id: j.id, pseudo: String(j.pseudo ?? ""), drix, bar_slug: j.bar_slug || null, asso_slug: j.asso_slug || null,
       matchs: s?.matchs || 0, victoires: s?.victoires || 0, defaites: s?.defaites || 0, serie: s?.serie || null,
       // Écart en 7 jours : seulement s'il s'est passé quelque chose, et si la saison a plus de 7 jours.
-      semaine: repere && s?.bouge ? s.semaine : null,
+      semaine: repere && (s?.bouge || cache) ? gain : null, gain, flou,   // `gain` : le même, connu aussi la première semaine
       // Score d'il y a 7 jours, si le joueur était déjà classé ce jour-là. Sinon rien à comparer.
       hier: repere && (hier !== DRIX_DEPART || s?.avant) ? hier : null,
     };
@@ -68,7 +84,8 @@ export const composer = ({ joueurs, mouvements, debut = 0, maintenant = Date.now
   const classes = [], autres = [];
   ordonner(joueurs).filter(visible).forEach((j) => (estClasse(j, avecMatch) ? classes : autres).push(fiche(j)));
   classes.forEach((j, i) => { j.rang = i + 1; });
-  const depart = debut ? numeroSaison(new Date(debut)) : numeroSaison(new Date(maintenant));
+  // La clôture peut être lancée quelques jours avant le 1ᵉʳ septembre : la saison est celle du mois d'après.
+  const depart = numeroSaison(new Date(debut ? debut + 31 * 86400000 : maintenant));
   return { classes, autres, debut, saison: depart, finie: numeroSaison(new Date(maintenant)) > depart, repere };
 };
 
@@ -89,7 +106,7 @@ const enSerie = (j) => !!j.serie?.gagne && j.serie.n >= 2;
 const placesGagnees = (liste) => {
   const avant = liste.filter((j) => j.hier !== null).sort((a, b) => parOrdre({ ...a, drix: a.hier }, { ...b, drix: b.hier }));
   const place = new Map(avant.map((j, i) => [j.id, i + 1]));
-  return liste.map((j) => ({ ...j, places: place.has(j.id) ? place.get(j.id) - j.rang : null }));
+  return liste.map((j) => ({ ...j, places: place.has(j.id) && !j.flou ? place.get(j.id) - j.rang : null }));
 };
 const numeroter = (liste) => liste.map((j, i) => ({ ...j, national: j.rang, rang: i + 1 }));
 
@@ -101,12 +118,12 @@ export const perimetre = (tout, cle, { moi = null, amis = [] } = {}) => {
   if (cle === "asso") return groupe((j) => !!moi?.asso_slug && j.asso_slug === moi.asso_slug);
   if (cle === "bar") return groupe((j) => !!moi?.bar_slug && j.bar_slug === moi.bar_slug);
   if (cle === "feu") {
-    const feu = classes.filter((j) => j.semaine > 0).sort((a, b) => b.semaine - a.semaine || a.rang - b.rang);
-    return { cle, liste: numeroter(feu).map((j) => ({ ...j, places: null })), podium: true, autres: [] };
+    const feu = classes.filter((j) => j.gain > 0).sort((a, b) => b.gain - a.gain || a.rang - b.rang);
+    return { cle, liste: numeroter(feu).map((j) => ({ ...j, semaine: j.gain, places: null })), podium: true, autres: [] };
   }
   if (cle === "chasseurs") {
     const national = placesGagnees(numeroter(classes)), i = national.findIndex((j) => j.id === moi?.id);
-    return { cle, liste: i < 0 ? [] : national.slice(i + 1).filter((j) => j.semaine > 0 || enSerie(j)).slice(0, MAX_CHASSEURS), podium: false, autres: [] };
+    return { cle, liste: i < 0 ? [] : national.slice(i + 1).filter((j) => j.gain > 0 || enSerie(j)).slice(0, MAX_CHASSEURS), podium: false, autres: [] };
   }
   return groupe(() => true);
 };
@@ -149,7 +166,7 @@ export const palmares = ({ classes, debut }, mouvements) => {
     .reduce((m, x) => (!m || num(x.variation) > m.valeur ? { joueur: par.get(x.joueur_id), valeur: num(x.variation) } : m), null);
   return {
     premier: classes[0] ? { joueur: classes[0], valeur: classes[0].drix } : null,
-    progression: meilleur((j) => j.semaine > 0, (j) => j.semaine),
+    progression: meilleur((j) => j.gain > 0, (j) => j.gain),
     serie: meilleur(enSerie, (j) => j.serie.n),
     gain, actif: meilleur((j) => j.matchs > 0, (j) => j.matchs),
   };

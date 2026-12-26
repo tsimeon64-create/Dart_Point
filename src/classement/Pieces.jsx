@@ -1,10 +1,20 @@
 // Les petites pièces du classement : un visage, un laurier, une ligne de joueur.
+import { useEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import { useJoueur } from "../comptoir/annuaire.js";
 import { initiales } from "../refonte/Avatar";
 import { compte, nombre, signe } from "../profil/formats.js";
 import { Blason } from "./Blason";
 import { gradeDe } from "./grades.js";
+
+// Le bouton touché va disparaître (« Tout voir », « Voir plus »…) : au dessin suivant, le clavier et
+// le lecteur d'écran reprennent sur l'élément `data-cible` demandé au lieu de repartir du haut.
+export const cibleDe = (cle) => (cle ? document.querySelector(`[data-cible="${CSS.escape(cle)}"]`) : null);
+export const useReprise = () => {
+  const vers = useRef(null);
+  useEffect(() => { if (!vers.current) return; const el = cibleDe(vers.current); vers.current = null; el?.focus({ preventScroll: true }); });
+  return (cle) => { vers.current = cle; };
+};
 
 // La photo arrive après, par l'annuaire commun. Sans photo : les initiales.
 export const Visage = ({ id, pseudo, classe = "" }) => {
@@ -34,11 +44,11 @@ export const Grade = ({ drix, note }) => <span className="cl-grade"><span><Lauri
 export const placesEcrites = (n) => (n ? `${signe(n)} ${Math.abs(n) > 1 ? "places" : "place"}` : null);
 
 // Toute la ligne est un bouton : elle ouvre la fiche de ce joueur, par son identifiant.
-// `feu` : classement par DRIX gagnés en 7 jours. `cible` : pour y revenir en quittant la fiche.
+// `j.notes` : des lignes de plus sous le grade (saisons passées), et `j.dit` les mêmes, lues en entier. `feu` : classement par DRIX gagnés en 7 jours. `cible` : pour y revenir en quittant la fiche.
 export const Ligne = ({ j, moi = false, feu = false, cible, onOuvrir }) => {
   const places = placesEcrites(j.places), semaine = j.semaine ? `${signe(j.semaine)} DRIX` : null;
   const dit = [j.rang ? `Rang ${nombre(j.rang)}` : "Pas encore classé", `${j.pseudo}${moi ? " (moi)" : ""}`, gradeDe(j.drix).titre, `${nombre(j.drix)} DRIX`,
-    semaine && `${semaine} en 7 jours`, places && `${places} en 7 jours`].filter(Boolean).join(", ");
+    semaine && `${semaine} en 7 jours`, places && `${places} en 7 jours`, j.dit].filter(Boolean).join(", ");
   return (
     <li>
       <button type="button" className={`pf-carte cl-ligne${moi ? " moi" : ""}`} data-cible={cible} aria-label={dit} onClick={() => onOuvrir(j.id, cible)}>
@@ -47,6 +57,7 @@ export const Ligne = ({ j, moi = false, feu = false, cible, onOuvrir }) => {
         <span className="cl-qui">
           <span className={`cl-pseudo${j.pseudo.length > 12 ? " long" : ""}`}>{j.pseudo}{moi && <span className="cl-etiquette">Moi</span>}</span>
           <Grade drix={j.drix} note={feu ? `${nombre(j.drix)} DRIX` : places}/>
+          {j.notes?.map((t) => <small key={t} className="cl-note">{t}</small>)}
         </span>
         <Blason drix={j.drix} size={32}/>
         <span className="cl-score"><strong>{feu ? signe(j.semaine) : nombre(j.drix)}</strong>{feu ? <small>DRIX</small> : semaine && <small className={j.semaine > 0 ? "plus" : "moins"}>{semaine}</small>}</span>

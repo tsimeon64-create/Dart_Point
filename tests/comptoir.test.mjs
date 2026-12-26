@@ -112,6 +112,11 @@ await test("paliers : ni annulation, ni remise de saison", () => {
   assert.equal(elementMouvement(m).data.palier, 1100); assert.equal(elementMouvement({ ...m, resultat: "annule" }), null); assert.equal(elementMouvement({ ...m, resultat: "saison" }), null);
   assert.equal(elementMouvement({ ...m, drix_avant: 1104, drix_apres: 1090 }).data.sens, "bas"); assert.equal(elementMouvement({ ...m, drix_avant: 1101 }), null);
 });
+await test("paliers : les neuf grades, et une chute seulement quand on passe vraiment dessous", () => {
+  const p = (a, b) => { const e = elementMouvement({ id: "m", date: T0, drix_avant: a, drix_apres: b }); return e && `${e.data.sens} ${e.data.palier}`; };
+  assert.deepEqual([[1690, 1710], [3190, 3210], [3990, 4010]].map((x) => p(...x)), ["haut 1700", "haut 3200", "haut 4000"]);
+  assert.deepEqual([p(1112, 1100), p(1100, 1088), p(1007, 1000), p(1000, 988), p(1000, 890)], [null, "bas 1100", null, null, "bas 900"]);
+});
 await test("présence : heure en nombre ou en texte", () => { assert.equal(elementPresence({ id: "p", heure: String(T0) }).date, T0); assert.equal(elementPresence({ id: "p", date_jour: "2026-12-25", heure: "20:00" }).date, Date.parse("2026-12-25T20:00")); assert.equal(elementPresence(undefined), null); });
 
 console.log("Lecture du fil Amis");

@@ -11,7 +11,7 @@ const Marche = ({ j, place, moi, feu, onOuvrir }) => {
       <button type="button" className={moi ? "moi" : undefined} data-cible={cible} onClick={() => onOuvrir(j.id, cible)}
         aria-label={`Rang ${j.rang}, ${j.pseudo}${moi ? " (moi)" : ""}, ${gradeDe(j.drix).titre}, ${points} DRIX${feu ? " en 7 jours" : ""}`}>
         <span className="cl-podium-visage">{place === 1 && <Crown className="cl-couronne" size={30} aria-hidden="true"/>}<Couronne/><Visage id={j.id} pseudo={j.pseudo}/><span className="cl-medaille">{j.rang}</span>{moi && <span className="cl-etiquette">Moi</span>}</span>
-        <span className="cl-face"><span className={`cl-podium-nom${j.pseudo.length > 11 ? " long" : ""}`}>{j.pseudo}</span><span className="cl-plaque">{points}</span></span>
+        <span className="cl-face"><span className={`cl-podium-nom${j.pseudo.length > 9 ? " long" : ""}`}>{j.pseudo}</span><span className="cl-plaque">{points}</span></span>
       </button>
     </li>
   );

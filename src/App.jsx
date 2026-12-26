@@ -47,6 +47,8 @@ import { Reglages } from "./profil/Reglages";
 import { ModifierProfil } from "./profil/ModifierProfil";
 import { estPageProfil, idDePage, pageDeLien, pageJoueur, versMoi } from "./profil/liens";
 import { oublierProfils } from "./profil/donnees";
+import { texteRang } from "./profil/statsJoueur.js";
+import { lireClasses, lireRang } from "./classement/lectures.js";
 import { Classement } from "./classement/Classement";
 import { AideClassement } from "./classement/Aide";
 import { gradeDe } from "./classement/grades.js";
@@ -1958,11 +1960,11 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
     setModalLoading(true);
     setDefiForm({ mode:"501", manches:1, type:"classe" });
     try {
-      const [duelsAdv, allJ] = await Promise.all([
+      const [duelsAdv, rang] = await Promise.all([
         sb(`duels?or=(challenger_id.eq.${amiId},defie_id.eq.${amiId})&order=date.desc&select=*`).catch(()=>[]),
-        sb(`joueurs?order=drix.desc&select=id,drix`).catch(()=>[]),
+        lireRang(amiId).catch(()=>null),
       ]);
-      setModalData({ duelsAdv: duelsAdv||[], allJoueurs: allJ||[] });
+      setModalData({ duelsAdv: duelsAdv||[], rang });
     } catch {}
     setModalLoading(false);
   };
@@ -2022,7 +2024,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
   // ── stats calculées pour la modal ──
   const buildModalStats = () => {
     if (!modalData || !modalAmi) return {};
-    const { duelsAdv, allJoueurs } = modalData;
+    const { duelsAdv, rang } = modalData;
     const amiId = modalAmi.amiId;
     const hisDrix = modalAmi.profil?.drix || 1000;
     const myDrix = joueur.drix || 1000;
@@ -2056,8 +2058,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
     const K = 32 * nbManches;
     const gainElo = Math.max(7 * nbManches, Math.round(K*(1-EA)));   // plancher 7/manche
     const perteElo = Math.max(7 * nbManches, Math.round(K*EA));      // plancher 7/manche
-    const posAdv = allJoueurs.findIndex(x=>x.id===amiId);
-    const classAdv = posAdv>=0 ? posAdv+1 : null;
+    const classAdv = rang ? texteRang(rang) : null;   // la même place que sur sa fiche ; rien si la lecture a échoué
     const pointFaibleObj = (() => {
       if (formePct<0.4&&derniers10.length>=5) return {emoji:"😰",label:"Pression",desc:"Perd sous la pression"};
       if (avgFinish<60&&termines.length>=5) return {emoji:"🛡️",label:"Finishes",desc:"Peut rater ses finishes"};
@@ -2676,9 +2677,9 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
             setDefiForm({ mode:"501", manches:1, type:"classe" });
             Promise.all([
               sb(`duels?or=(challenger_id.eq.${amiId},defie_id.eq.${amiId})&order=date.desc&select=*`).catch(()=>[]),
-              sb(`joueurs?order=drix.desc&select=id,drix`).catch(()=>[]),
-            ]).then(([duelsAdv, allJ]) => {
-              setModalData({ duelsAdv: duelsAdv||[], allJoueurs: allJ||[] });
+              lireRang(amiId).catch(()=>null),
+            ]).then(([duelsAdv, rang]) => {
+              setModalData({ duelsAdv: duelsAdv||[], rang });
               setModalLoading(false);
             }).catch(() => setModalLoading(false));
             return;
@@ -2688,9 +2689,9 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
           setDefiForm({ mode:"501", manches:1, type:"classe" });
           Promise.all([
             sb(`duels?or=(challenger_id.eq.${rival.id},defie_id.eq.${rival.id})&order=date.desc&select=*`).catch(()=>[]),
-            sb(`joueurs?order=drix.desc&select=id,drix`).catch(()=>[]),
-          ]).then(([duelsAdv, allJ]) => {
-            setModalData({ duelsAdv: duelsAdv||[], allJoueurs: allJ||[] });
+            lireRang(rival.id).catch(()=>null),
+          ]).then(([duelsAdv, rang]) => {
+            setModalData({ duelsAdv: duelsAdv||[], rang });
             setModalLoading(false);
           }).catch(() => setModalLoading(false));
         };
@@ -2896,7 +2897,7 @@ const PageDefi = ({ joueur, setPage, choisirAmi = false }) => {
                     <div style={{ flex:1 }}>
                       <div onClick={()=>{ setModalAmi(null); setPage("profil-joueur-"+modalAmi.amiId); }} style={{ fontWeight:900,fontSize:20,cursor:"pointer" }}>{modalAmi.amiPseudo}</div>
                       <div style={{ color:advColor,fontWeight:700,fontSize:13,marginTop:2,display:"flex",alignItems:"center",gap:5 }}><RankIcon drix={modalAmi.profil?.drix||1000} size={20}/>{advTitre} · {modalAmi.profil?.drix||1000} DRIX</div>
-                      {ms.classAdv && <div style={{ color:C.muted,fontSize:12,marginTop:2 }}>#{ms.classAdv} mondial</div>}
+                      {ms.classAdv && <div style={{ color:C.muted,fontSize:12,marginTop:2 }}>{ms.classAdv}</div>}
                     </div>
                     {/* Cercle dangerosité */}
                     <div style={{ textAlign:"center",flexShrink:0 }}>
@@ -4899,19 +4900,14 @@ const AssoDetail = ({ slug, associations, setAssociations, bars, setPage, setBar
     }
   };
   useEffect(() => {
-    // Tous les membres (plus de plafond à 50), et pour chacun : a-t-il au moins un match
-    // classé ? (`drix_mouvements(id)` embarqué, 1 ligne max par membre). Avant, on lisait
-    // TOUTE la table des mouvements pour le savoir → coupée à 1000 lignes par le serveur
-    // → 12 membres actifs d'Euskal Dardoa passaient en « non classés ».
-    const base = `joueurs?asso_slug=eq.${encodeURIComponent(slug)}&order=drix.desc,id.asc`;
-    sbToutes(`${base}&select=id,pseudo,drix,photo,ville,drix_mouvements(id)&drix_mouvements.resultat=in.(victoire,defaite)&drix_mouvements.limit=1`)
-      .then(d => {
-        const liste = Array.isArray(d) ? d : [];
-        setMembres(liste);
-        setAssoClassesIds(new Set(liste.filter(m => (m.drix_mouvements || []).length > 0).map(m => m.id)));
-      })
-      // Repli : la liste seule (tout le monde affiché « classé », comme avant le calcul)
-      .catch(() => { setAssoClassesIds(null); return sbToutes(`${base}&select=id,pseudo,drix,photo,ville`).then(d => setMembres(Array.isArray(d) ? d : [])).catch(() => setMembres([])); })
+    // Tous les membres, dans l'ordre du Classement. « Classé » = la même règle que lui (lireClasses).
+    // Si cette lecture échoue : la liste seule, tout le monde affiché « classé ».
+    Promise.all([
+      sbToutes(`joueurs?asso_slug=eq.${encodeURIComponent(slug)}&order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,photo,ville`),
+      lireClasses().catch(() => null),
+    ])
+      .then(([liste, classes]) => { setMembres(Array.isArray(liste) ? liste : []); setAssoClassesIds(classes && new Set(classes)); })
+      .catch(() => setMembres([]))
       .finally(() => setLoadMembres(false));
     sb(`tournois?association=eq.${encodeURIComponent(asso?.nom || "")}&order=date.desc&select=*&limit=10`)
       .then(d => setEvents(Array.isArray(d) ? d : []))
@@ -4946,7 +4942,7 @@ const AssoDetail = ({ slug, associations, setAssociations, bars, setPage, setBar
     const b = [];
     if (stats.n >= 5) b.push({ Icon:Flame, l:"Club actif" });
     if (stats.wr != null && stats.wr >= 55) b.push({ Icon:Trophy, l:"Club compétitif" });
-    if (stats.drixMoyen != null && stats.drixMoyen >= 1100) b.push({ Icon:Gem, l:"Elite" });
+    if (stats.drixMoyen != null && stats.drixMoyen >= 1100) b.push({ Icon:Gem, l:"Haut niveau" });   // « Élite » est un grade de joueur
     if (events.length > 0) b.push({ Icon:Calendar, l:"Événements" });
     b.push({ Icon:Users, l:"Ambiance" });
     return b;
@@ -5185,8 +5181,8 @@ const AssoDetail = ({ slug, associations, setAssociations, bars, setPage, setBar
             <p style={{ color:C.muted,fontSize:12 }}>Les membres peuvent rejoindre ce club depuis leur profil.</p>
           </div>
         ) : (() => {
-          const membresClasses    = membres.filter(m => assoClassesIds === null || assoClassesIds.has(m.id));
-          const membresNonClasses = membres.filter(m => assoClassesIds !== null && !assoClassesIds.has(m.id));
+          const membresClasses    = membres.filter(m => assoClassesIds === null || assoClassesIds.has(String(m.id)));
+          const membresNonClasses = membres.filter(m => assoClassesIds !== null && !assoClassesIds.has(String(m.id)));
           return (
             <>
               {membresClasses.map((m, i) => {
@@ -5238,7 +5234,7 @@ const AssoDetail = ({ slug, associations, setAssociations, bars, setPage, setBar
                       </div>
                       <div style={{ flex:1,minWidth:0 }}>
                         <div style={{ fontWeight:600,fontSize:13 }}>{m.pseudo}</div>
-                        <div style={{ fontSize:11,color:C.muted }}>Aucun match joué</div>
+                        <div style={{ fontSize:11,color:C.muted }}>Pas classé cette saison</div>
                       </div>
                       <div style={{ textAlign:"right",flexShrink:0 }}>
                         <div style={{ fontWeight:700,fontSize:14,color:C.muted }}>{m.drix??1000}</div>
@@ -9578,7 +9574,7 @@ const Onboarding = ({ onDone, setPage, hasAccount = false }) => {
               </div>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:19, fontWeight:900, color:"#fff", lineHeight:1 }}>Alex</div>
-                <div style={{ display:"inline-flex", alignItems:"center", gap:4, background:"#f9731618", border:"1px solid #f9731640", borderRadius:8, padding:"3px 8px", marginTop:6, fontSize:11, fontWeight:800, color:"#f97316" }}><EmoIcon e="🏆" size={11} color="#f97316"/> LÉGENDE</div>
+                <div style={{ display:"inline-flex", alignItems:"center", gap:4, background:"#f9731618", border:"1px solid #f9731640", borderRadius:8, padding:"3px 8px", marginTop:6, fontSize:11, fontWeight:800, color:"#f97316" }}><RankIcon drix={1839} size={16}/> LÉGENDE</div>
               </div>
             </div>
             <div style={{ display:"flex", alignItems:"baseline", gap:8, marginTop:12 }}>

@@ -3,14 +3,16 @@
 // `id` = l'identifiant qui porte les j'aime et les commentaires : il ne change JAMAIS.
 import { duelDepuisLigne, estVisible, lireCarte } from "./modeles.js";
 import { JOUR, joursDepuis } from "../profil/formats.js";
+import { DRIX_DEPART, GRADES } from "../classement/grades.js";
 
 export const enMs = (d) => { if (d === null || d === undefined || d === "") return null; const n = typeof d === "number" ? d : /^\d+$/.test(d) ? Number(d) : Date.parse(d); return Number.isFinite(n) ? n : null; };
 export const estFabriquee = (id) => String(id || "").startsWith("__syn");   // annonce sans publication en base
 
-export const PALIERS = [800, 900, 1000, 1100, 1200, 1300, 1500, 1800, 2000, 2500, 3000];
+// Les seuils des neuf grades, et quelques chiffres ronds.
+export const PALIERS = [...new Set([...GRADES.map((g) => g.min).filter(Boolean), 800, 1000, 1200, 1800, 2000, 3000])].sort((a, b) => a - b);
 const palierFranchi = (m) => {
   const avant = m.drix_avant || 1000, apres = m.drix_apres || 1000;
-  const haut = PALIERS.filter((t) => t > avant && t <= apres), bas = PALIERS.filter((t) => t < avant && t >= apres);
+  const haut = PALIERS.filter((t) => t > avant && t <= apres), bas = PALIERS.filter((t) => t <= avant && t > apres && !(t === DRIX_DEPART && avant === DRIX_DEPART));   // tout le monde part de 1 000 : ce n'est pas une chute
   return haut.length ? { sens: "haut", palier: haut[haut.length - 1] } : bas.length ? { sens: "bas", palier: bas[0] } : null;
 };
 

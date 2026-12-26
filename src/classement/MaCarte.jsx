@@ -56,7 +56,7 @@ export const MaCarte = ({ joueur, moi, national, total, totalNational, feu, vois
       <div className="cl-carte-haut">
         <Blason drix={f.drix} size={60}/>
         <div className="cl-carte-qui">
-          <h2 className="cl-carte-nom">{f.pseudo}</h2>
+          <h2 className={`cl-carte-nom${f.pseudo?.length > 9 ? " long" : ""}`}>{f.pseudo}</h2>
           <Grade drix={f.drix}/>
           {rang ? <p className="cl-place"><strong>{rangEcrit(rang.rang)}</strong> <span aria-hidden="true">/</span><span className="rf-cache"> sur </span> {nombre(moi ? total : totalNational)}{moi && feu ? " en feu" : !moi ? " au national" : ""}</p> : <p className="cl-place"><strong>Pas encore classé</strong></p>}
         </div>

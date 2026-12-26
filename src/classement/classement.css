@@ -19,6 +19,7 @@
 .rf .cl-carte-haut { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .rf .cl-carte-qui { min-width: 0; padding-left: 12px; border-left: 1px solid var(--cl-filet); }
 .rf .cl-carte-nom { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.rf .cl-note { display: block; overflow: hidden; color: var(--rf-second); font-size: 13px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .rf .cl-grade { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; color: var(--rf-second); font-size: 15px; line-height: 1.3; }
 .rf .cl-grade > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .rf .cl-place { margin-top: 1px; font-size: 17px; line-height: 1.25; }
@@ -138,13 +139,18 @@
 .rf .cl-exemple thead th { color: var(--rf-second); font-size: 14px; } .rf .cl-exemple tbody tr { border-top: 1px solid var(--rf-bord); } .rf .cl-exemple td { font-weight: 800; }
 .rf .cl-points { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
 
-/* ── Attente ── */
-.rf .cl-attente-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: min(100%, 400px); height: 260px; margin: 0 auto; } .rf .cl-attente-podium span { flex: 1; }
+/* ── Attente : les mêmes hauteurs que la vraie page, pour que rien ne saute ── */
+.rf .cl-attente-carte { height: 200px; }
+.rf .cl-attente-podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; width: min(100%, 400px); aspect-ratio: 355 / 305; margin: 0 auto; } .rf .cl-attente-podium span { flex: 1; }
 
 /* ── Largeurs ── */
 .rf .cl-saison { display: grid; gap: var(--pf-ecart); min-width: 0; }
 .rf .cl-saison > * { min-width: 0; }
+/* Entre ces deux largeurs, un pseudo de 10 à 12 lettres se couperait en plein mot. */
+@media (min-width: 380px) and (max-width: 411px) { .rf .cl-carte-nom.long { font-size: 16px; } }
 @media (max-width: 379px) {
+  .rf .cl-attente-carte { height: 288px; }
+  .rf .cl-face { left: 0; right: 0; } .rf .cl-podium-nom.long, .rf .p1 .cl-podium-nom.long { letter-spacing: -.05em; }
   .rf .cl-branche { display: none; }
   .rf .cl-titre p { font-size: 14px; }
   .rf .cl-ligne { grid-template-columns: minmax(26px, auto) 40px minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 10px 6px 8px; }

@@ -5,7 +5,7 @@ import { composer, estClasse, joueursAvecMatch, ordonner, visible } from "./calc
 import { DRIX_DEPART } from "./grades.js";
 
 const JOUEURS = "joueurs?order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,bar_slug,asso_slug,anonymise";   // sans photo : 40 Ko chacune
-const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id";
+const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id,drix_avant";
 const HORS_SAISON = "or=(resultat.is.null,resultat.neq.saison)";   // la remise à 1 000 n'est pas un résultat
 const RECOUVREMENT = 86400000;   // une ligne porte l'heure du téléphone qui l'écrit : on relit toujours la dernière journée
 
@@ -40,12 +40,14 @@ export const lireDerniers = (id) => sb(`drix_mouvements?joueur_id=eq.${id}&order
 // ── La place d'un joueur, pour sa fiche : la même que dans le Classement ───────
 // Sans relire toute la saison : seuls les joueurs à 1 000 tout rond ont besoin qu'on cherche un match.
 let place = null;
-const lireClasses = () => {
+export const lireClasses = () => {
   if (!place || Date.now() - place.t > 30000) {
     const p = Promise.all([sbToutes(JOUEURS), lireDebut()]).then(async ([joueurs, debut]) => {
       const vus = joueurs.filter(visible), douteux = vus.filter((j) => (j.drix ?? DRIX_DEPART) === DRIX_DEPART).map((j) => j.id);
-      const l = await parPaquets(douteux, (ids) => sbToutes(`drix_mouvements?joueur_id=in.(${ids})&duel_id=not.is.null&${HORS_SAISON}${debut ? `&date=gte.${debut}` : ""}&order=date.desc,id.desc&select=id,joueur_id,resultat,duel_id`));
-      const matchs = joueursAvecMatch(l);
+      const lire = (qui) => sbToutes(`drix_mouvements?${qui}&duel_id=not.is.null${debut ? `&date=gte.${debut}` : ""}&order=date.desc,id.desc&select=id,joueur_id,resultat,duel_id`);
+      // Les annulations de TOUS : une Rivalité annulée n'a de ligne « annule » que chez qui avait gagné.
+      const [l, annules] = await Promise.all([parPaquets(douteux, (ids) => lire(`joueur_id=in.(${ids})&${HORS_SAISON}`)), lire("resultat=eq.annule")]);
+      const matchs = joueursAvecMatch([...l, ...annules]);
       return ordonner(vus).filter((j) => estClasse(j, matchs)).map((j) => String(j.id));
     });
     place = { t: Date.now(), p };

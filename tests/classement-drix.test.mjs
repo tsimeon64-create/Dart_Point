@@ -106,6 +106,31 @@ test("moins de 7 jours de saison : aucune comparaison inventée", () => {
 test("exactement 7 jours : le mouvement est d'avant, pas de la semaine", () => {
   const t = faire([J("a", 1016)], [M("a", 7, 16)]); assert.equal(t.classes[0].semaine, null); assert.equal(t.classes[0].hier, 1016);
 });
+// Une suite de mouvements comme en base : chacun garde le score d'avant.
+const suite = (id, l) => l.map(([jours, avant, variation, o]) => M(id, jours, variation, { drix_avant: avant, ...o }));
+test("doublette 2v2 cette semaine (score changé sans mouvement) : comptée dans l'écart et dans les places", () => {
+  // X : 1 120 depuis longtemps. Moi : 1 090, un match à +10 il y a 3 jours, puis une doublette à +32.
+  const t = faire([J("m", 1132), J("x", 1120)], [...suite("x", [[30, 1100, 20]]), ...suite("m", [[30, 1070, 20], [3, 1090, 10]])].map((m, i) => (i === 1 ? { ...m, drix_avant: 1070 } : m)));
+  const [m, x] = nat(t); assert.equal(m.semaine, 42); assert.equal(m.places, 1); assert.equal(x.places, -1); assert.equal(ids(perimetre(t, "feu").liste), "m");
+});
+test("doublette impossible à dater : ni écart ni « même place » inventés, et les autres gardent leur place d'avant", () => {
+  const t = faire([J("m", 1132), J("x", 1120), J("y", 1050)], [...suite("m", [[30, 1000, 100]]), ...suite("x", [[30, 1000, 120]]), ...suite("y", [[30, 1000, 50]])]);
+  const [m, , y] = nat(t); assert.deepEqual([m.semaine, m.places], [null, null]); assert.equal(y.places, 0);
+  assert.equal(nat(faire([J("m", 1132)], []))[0].places, null, "classé par une doublette seulement");
+});
+test("sans doublette : rien ne change, même après un match annulé", () => {
+  const t = faire([J("m", 1110), J("x", 1100)], [...suite("m", [[30, 1000, 100], [3, 1100, 10], [2, 1110, 25, { duel_id: "k" }], [1, 1135, -25, { duel_id: "k", resultat: "annule" }]]), ...suite("x", [[30, 1000, 100]])]);
+  const m = nat(t)[0]; assert.deepEqual([m.semaine, m.places, m.matchs], [10, 0, 2]);
+});
+test("première semaine de saison : « En feu », « Chasseurs » et la progression se remplissent, sans place comparée", () => {
+  const t = faire([J("a", 1050), J("b", 1016), J("c", 990)], [M("a", 2, 50), M("b", 1, 16), M("c", 1, -10)], { debut: T - 4 * JOUR });
+  assert.equal(ids(perimetre(t, "feu").liste), "ab"); assert.equal(perimetre(t, "feu").liste[0].semaine, 50); assert.equal(ids(perimetre(t, "chasseurs", { moi: { id: "a" } }).liste), "b");
+  assert.equal(palmares(t, []).progression.valeur, 50); assert.deepEqual(nat(t).map((j) => [j.semaine, j.places]), [[null, null], [null, null], [null, null]]);
+});
+test("clôture lancée fin août : c'est bien la nouvelle saison, pas l'ancienne « terminée »", () => {
+  const debut = new Date(2027, 7, 31, 23).getTime(); [[2027, 8, 20], [2028, 2, 1], [2028, 7, 31]].forEach(([a, m, j]) => { const t = composer({ joueurs: [], mouvements: [], debut, maintenant: new Date(a, m, j).getTime() }); assert.deepEqual([t.saison, t.finie], [2028, false]); });
+  assert.equal(composer({ joueurs: [], mouvements: [], debut, maintenant: new Date(2028, 8, 1).getTime() }).finie, true);
+});
 test("projection : la même semaine pour tout le monde", () => {
   const l = nat(faire([J("a", 1200), J("b", 1190)], [M("a", 20, 5), M("b", 20, 5), M("b", 2, 30), M("a", 2, 5)]));
   assert.equal(projection(l, "b"), 1); assert.equal(projection(l, "a"), 2);
@@ -145,4 +170,18 @@ test("l'exemple de l'aide sort de la vraie formule", () => {
   const e = enjeuDrix(1200, 1450, 1); assert.deepEqual([e.gain, e.perte], [26, 7]);
   assert.ok(enjeuDrix(2500, 1000, 1).gain >= 7, "au moins 7 par manche"); assert.ok(enjeuDrix(2500, 1000, 3).gain >= 21); assert.equal(DRIX_DEPART, 1000);
 });
+// ── La place écrite sur une fiche = la place dans le Classement ──
+{
+  globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  const { lireClassement, lireRang } = await import("../src/classement/lectures.js");
+  const joueurs = [J("p", 1621), J("n", 1000), J("z", 940)], base = [{ id: 1, joueur_id: "p", date: DEBUT, variation: 0, resultat: "saison", duel_id: null }, M("p", 9, 50, { duel_id: "r" }), M("n", 9, 0, { duel_id: "r", resultat: "defaite" }), M("p", 8, -50, { duel_id: "r", resultat: "annule" })];
+  globalThis.fetch = async (u) => {
+    const q = decodeURIComponent(String(u).split("/rest/v1/")[1]); let l = q.startsWith("joueurs") ? joueurs : base;
+    if (/resultat=eq\.saison/.test(q)) l = l.filter((m) => m.resultat === "saison"); else if (/resultat=eq\.annule/.test(q)) l = l.filter((m) => m.resultat === "annule"); else if (/resultat\.neq\.saison/.test(q)) l = l.filter((m) => m.resultat !== "saison");
+    const qui = q.match(/joueur_id=in\.\(([^)]*)\)/); if (qui) l = l.filter((m) => qui[1].split(",").includes(m.joueur_id));
+    return new Response(JSON.stringify(l), { status: 200 });
+  };
+  const liste = nat(await lireClassement()), rangs = await Promise.all(joueurs.map((j) => lireRang(j.id)));
+  test("Rivalité contestée : seul le gagnant a une ligne « annule », et pourtant même place partout", () => { assert.equal(ids(liste), "pz"); assert.deepEqual(rangs, [{ position: 1, total: 2 }, { position: null, total: 2 }, { position: 2, total: 2 }]); });
+}
 console.log(`classement-drix : ${n} tests OK`);

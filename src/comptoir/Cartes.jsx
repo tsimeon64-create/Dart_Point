@@ -2,7 +2,7 @@
 // Premier regard : l'essentiel. Le reste se déplie. Aucun nombre n'est dessiné dans une image.
 import { useEffect, useState } from "react";
 import { ChevronRight, Dumbbell, Gem, Handshake, Bot, MapPin, Swords, Trash2 } from "lucide-react";
-import { BadgeVisual } from "../AppJoueurs";
+import { ALL_BADGES, BadgeVisual } from "../AppJoueurs";
 import { Blason } from "../classement/Blason";
 import { gradeDe } from "../classement/grades.js";
 import { PanneauStatsMatch } from "../StatsMatchPanel";
@@ -180,7 +180,8 @@ const Breve = ({ e, visuel, quoi, nom, children, detail }) => (
     <Reactions id={e.id} quoi={quoi}/>
   </article>
 );
-const Badge = ({ e }) => { const b = e.carte.badge; return <Breve e={e} nom={e.data.joueur_pseudo} quoi={`le badge de ${e.data.joueur_pseudo}`} detail={b.desc} visuel={<BadgeVisual b={b} size={56}/>}>Badge débloqué : {b.nom}</Breve>; };
+// Le nom écrit dans une ancienne publication peut avoir changé depuis : on prend celui d'aujourd'hui.
+const Badge = ({ e }) => { const b = { ...e.carte.badge, ...(({ nom, desc } = {}) => (nom ? { nom, desc } : {}))(ALL_BADGES.find((x) => x.id === e.carte.badge.id)) }; return <Breve e={e} nom={e.data.joueur_pseudo} quoi={`le badge de ${e.data.joueur_pseudo}`} detail={b.desc} visuel={<BadgeVisual b={b} size={56}/>}>Badge débloqué : {b.nom}</Breve>; };
 const Palier = ({ e }) => {
   const m = e.data, haut = m.sens === "haut", { titre } = gradeDe(m.drix_apres || 1000);
   return <Breve e={e} nom={m.joueur_pseudo} quoi={`le palier de ${m.joueur_pseudo}`} detail={`${titre} · ${nombre(m.drix_avant || 1000)} → ${nombre(m.drix_apres || 1000)} DRIX`} visuel={<Blason drix={m.drix_apres || 1000} size={52}/>}>{haut ? `Franchit les ${nombre(m.palier)} DRIX` : `Repasse sous les ${nombre(m.palier)} DRIX`}</Breve>;

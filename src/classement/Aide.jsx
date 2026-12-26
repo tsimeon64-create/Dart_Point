@@ -33,10 +33,10 @@ export const AideClassement = ({ onClose }) => {
             <tbody>{[["En 1 manche", un], ["En 2 manches gagnantes", deux]].map(([nom, e]) => <tr key={nom}><th scope="row">{nom}</th><td className="plus">+{nombre(e.gain)}</td><td className="moins">−{nombre(e.perte)}</td></tr>)}</tbody></table>
         </div>
         <ul className="cl-points">
-          <li>Plus il faut de manches pour gagner, plus le match compte. Au moins 7 DRIX sont en jeu par manche.</li>
+          <li>Au 501 et au 301, plus il faut de manches pour gagner, plus le match compte : au moins 7 DRIX par manche. Un match de Cricket compte toujours pour une manche.</li>
           <li>Rivalité de la semaine : +50 DRIX pour qui gagne, rien à perdre pour l'autre.</li>
           <li>Match amical : le score ne bouge pas.</li>
-          <li>Les Speedruns et le comptage de finish donnent aussi quelques DRIX.</li>
+          <li>Un Speedrun réussi donne 5 DRIX. Dans la Chasse aux DRIX (comptage de finish), 10 réussites de suite donnent 5 DRIX, mais une erreur en cours de série en retire 5.</li>
           <li>Match contesté ou annulé : les DRIX sont rendus et le match ne compte plus.</li>
         </ul>
       </section>
