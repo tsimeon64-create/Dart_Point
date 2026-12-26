@@ -4,6 +4,7 @@ import { connaitre } from "../comptoir/annuaire.js";
 import { cleDe, lireMouvements, useLecture } from "../profil/donnees.js";
 import { Attente, Lignes, Panne, Perime, Section, Segments, Vide, VoirPlus } from "../profil/Composants";
 import { CourbeDrix } from "../profil/Courbes";
+import { parcours } from "./doublettes.js";
 import { compte, dateCourte, nombre, rangEcrit, signe } from "../profil/formats.js";
 import { useEtatEcran } from "../profil/memoire.js";
 import { demanderConnexion } from "../refonte/destination";
@@ -61,10 +62,11 @@ const libelleMouvement = (m) => {
 export const Evolution = ({ joueur, drix }) => {
   const id = joueur?.id, courbe = useLecture(cleDe(joueur, id, "mouvements"), () => lireMouvements(id), !!id), derniers = useLecture(cleDe(joueur, id, "derniers"), () => lireDerniers(id), !!id);
   const tete = <Tete image="progression" dims={[256, 227]} titre="Mon évolution">Ton DRIX, match après match.</Tete>;
+  const chemin = useMemo(() => parcours(courbe.valeur?.mouvements, courbe.valeur?.cartes, joueur?.pseudo, drix), [courbe.valeur, joueur?.pseudo, drix]);
   if (!id) return (<>{tete}<Vide titre="Ta courbe t'attend" texte="Connecte-toi pour voir l'évolution de ton DRIX."><button type="button" className="rf-bouton petit" onClick={() => demanderConnexion("drix")}>Me connecter</button></Vide></>);
   return (<>
     {tete}
-    {courbe.etat === "charge" ? <Attente hauteurs={[260]}/> : courbe.etat === "erreur" ? <Panne texte="Impossible de charger ta courbe." onReessayer={courbe.relire}/> : <><Perime lecture={courbe}/><CourbeDrix mouvements={courbe.valeur} actuel={drix} page="drix"/></>}
+    {courbe.etat === "charge" ? <Attente hauteurs={[260]}/> : courbe.etat === "erreur" ? <Panne texte="Impossible de charger ta courbe." onReessayer={courbe.relire}/> : <><Perime lecture={courbe}/><CourbeDrix mouvements={chemin} actuel={drix} page="drix"/></>}
     {derniers.etat === "charge" ? <Attente hauteurs={[200]}/> : derniers.etat === "erreur" ? <Panne texte="Impossible de charger tes derniers mouvements." onReessayer={derniers.relire}/> : (
       <Section titre="Derniers mouvements">
         {derniers.valeur.length ? <Lignes lignes={derniers.valeur.map((m) => [libelleMouvement(m), m.resultat === "saison" ? "—" : <span className={m.variation > 0 ? "plus" : m.variation < 0 ? "moins" : undefined}>{m.variation ? signe(m.variation) : "0"}</span>,

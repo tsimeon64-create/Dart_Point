@@ -1,7 +1,7 @@
 // ── LECTURES DES PROFILS ───────────────────────────────────────────────────────
 // Une seule façon de lire un joueur, pour « Mon profil », la fiche d'un autre et la page Stats.
 // Ce fichier ne fait QUE lire, sauf crediterBadges (déjà fait par l'ancien profil).
-import { oublierClassement, oublierPlaces } from "../classement/lectures.js";
+import { lireCartes, oublierClassement, oublierPlaces } from "../classement/lectures.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ALL_BADGES, analyserJoueur, computeBadgeValues, dbJ, depuisReset, extremesDrix, getBadgesStored, sbJ, sbToutesJ, storeBadgesSet, tournoisGagnes,
@@ -98,8 +98,9 @@ export const lireSorties = (id) => sbJ(`joueurs?id=eq.${id}&select=finishs_doubl
 // ── Rang : la même place que dans le Classement (voir classement/lectures.js) ──
 export { lireRang } from "../classement/lectures.js";
 
-// ── DRIX : tous les mouvements (courbe, records) ───────────────────────────────
-export const lireMouvements = (id) => sbToutesJ(`drix_mouvements?joueur_id=eq.${id}&or=(resultat.is.null,resultat.neq.saison)&order=date.desc,id.desc&select=*`);
+// ── DRIX : tous les mouvements (courbe, records), remises à 1 000 comprises (resultat « saison ») ───────────────────────────────
+// et les doublettes du mois, qui n'ont pas de ligne à elles (voir classement/doublettes.js).
+export const lireMouvements = (id) => Promise.all([sbToutesJ(`drix_mouvements?joueur_id=eq.${id}&order=date.desc,id.desc&select=*`), lireCartes()]).then(([mouvements, { cartes }]) => ({ mouvements, cartes }));
 export const lireVariations = (id) => sbToutesJ(`drix_mouvements?joueur_id=eq.${id}&duel_id=not.is.null&order=date.desc,id.desc&select=id,duel_id,variation,resultat`);
 
 // ── Relation entre moi et lui ──────────────────────────────────────────────────

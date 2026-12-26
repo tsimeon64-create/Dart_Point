@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DRIX_DEPART, GRADES, GRADE_MAX, gradeDe, progressionDe } from "../src/classement/grades.js";
-import { FILTRES, MAX_CHASSEURS, autourDe, chercher, composer, doublettes, estClasse, libelleSaison, numeroSaison, objectif, palmares, parSaison, perimetre, projection } from "../src/classement/calculs.js";
+import { FILTRES, MAX_CHASSEURS, autourDe, chercher, composer, estClasse, libelleSaison, numeroSaison, objectif, palmares, parSaison, perimetre, projection } from "../src/classement/calculs.js";
+import { FENETRE, cartesDoublettes, parcours } from "../src/classement/doublettes.js";
+import { courbeDrix } from "../src/profil/courbe.js";
 import { enjeuDrix } from "../src/profil/statsJoueur.js";
 
 let n = 0; const test = (nom, f) => { f(); n++; console.log("  ✓", nom); };
@@ -106,23 +108,72 @@ test("moins de 7 jours de saison : aucune comparaison inventée", () => {
 test("exactement 7 jours : le mouvement est d'avant, pas de la semaine", () => {
   const t = faire([J("a", 1016)], [M("a", 7, 16)]); assert.equal(t.classes[0].semaine, null); assert.equal(t.classes[0].hier, 1016);
 });
-const POST = (jours, gagnants, perdants, plus = 32, moins = -32) => ({ date: T - jours * JOUR, contenu: `👥 Doublette 2v2 — 501 · 2 manches\n🏆 ${gagnants} remportent la partie !\n💀 ${perdants} s'inclinent\n📈 +${plus} DRIX / ${moins} DRIX` });
-test("doublette 2v2 (score changé sans mouvement) : lue sur sa carte, comptée dans l'écart et les places de chacun", () => {
-  // Il y a 7 jours : X 1er (1 120), M 2e (1 100), Y 3e (1 050). M joue +10, gagne une doublette +32, puis −10. X l'a perdue.
-  const joueurs = [J("m", 1132), J("x", 1088), J("y", 1050)], matchs = [M("m", 30, 100), M("x", 30, 120), M("y", 30, 50), M("m", 3, 10), M("m", 1, -10)];
-  const t = faire(joueurs, [...matchs, ...doublettes([POST(2, "M & Inconnu", "X & Autre")], joueurs)]), l = nat(t);
-  assert.deepEqual(l.map((j) => [j.id, j.semaine, j.places]), [["m", 32, 1], ["x", -32, -1], ["y", null, 0]]); assert.equal(ids(perimetre(t, "feu").liste), "m"); assert.equal(l[0].matchs, 3, "ce n'est pas un match classé à deux");
+// Une saison jouée par de faux joueurs, écrite comme la vraie base : un match laisse une ligne à chacun,
+// une doublette change quatre scores sans ligne et laisse seulement sa carte. `vrai` : le score à chaque date.
+const saisonJouee = (joueurs, coups) => {
+  const score = Object.fromEntries(joueurs.map((j) => [j, 1000])), mouvements = [], posts = [], vrai = joueurs.map((j) => ({ t: -Infinity, j, v: 1000 }));
+  const bouger = (j, v, date) => { score[j] += v; vrai.push({ t: date, j, v: score[j] }); };
+  [...coups].sort((a, b) => b[0] - a[0]).forEach(([jours, qui, v]) => {
+    const date = T - jours * JOUR;
+    if (qui.length === 1) { mouvements.push(M(qui, jours, v, { drix_avant: score[qui], drix_apres: score[qui] + v })); return bouger(qui, v, date); }
+    posts.push({ date, contenu: `👥 Doublette 2v2 — 501 · 2 manches\n🏆 ${qui[0].toUpperCase()} & ${qui[1].toUpperCase()} remportent la partie !\n💀 ${qui[2].toUpperCase()} & ${qui[3].toUpperCase()} s'inclinent\n📈 +${v} DRIX / ${-v} DRIX` });
+    [...qui].forEach((j, k) => bouger(j, k < 2 ? v : -v, date));
+  });
+  const le = (j, date) => vrai.filter((x) => x.j === j && x.t <= date).at(-1).v;
+  return { mouvements, posts, score, le, joueurs: joueurs.map((j) => J(j, score[j])).sort((a, b) => b.drix - a.drix || (a.id < b.id ? -1 : 1)) };
+};
+const joues = (s, o = {}) => faire(o.joueurs || s.joueurs, s.mouvements, { cartes: "cartes" in o ? o.cartes : cartesDoublettes(o.posts || s.posts.filter((p) => p.date > T - FENETRE)), ...(o.debut ? { debut: o.debut } : {}) });
+const vu = (t) => Object.fromEntries(nat(t).map((j) => [j.id, [j.semaine, j.places]]));
+const sept = (s, j, o = {}) => courbeDrix(parcours(s.mouvements.filter((m) => m.joueur_id === j), cartesDoublettes(o.posts || s.posts), o.pseudo || j.toUpperCase(), s.score[j], T), s.score[j], o.periode || "7j", T);
+
+test("doublette seule, avant ou après un match de la semaine : même écart sur la carte et sur la courbe", () => {
+  const s = saisonJouee([..."abcdef"], [[30, "a", 100], [30, "b", 80], [30, "c", 120], [30, "e", 90], [5, "abcd", 32], [2, "a", 8], [6, "b", 10]]), t = vu(joues(s));
+  assert.deepEqual([t.a, t.b, t.c, t.d, t.e], [[40, 1], [42, 2], [-32, -3], [-32, null], [null, 0]]);   // d n'était pas encore classé
+  assert.deepEqual([..."abcd"].map((j) => sept(s, j)?.variation), [40, 42, -32, -32]); assert.equal(sept(s, "c").nb, 1, "une semaine de doublette n'est pas « aucun mouvement »");
+  assert.equal(nat(joues(s)).find((j) => j.id === "a").matchs, 2, "ce n'est pas un match classé à deux");
 });
-test("doublette : un pseudo avec « & », un invité inconnu, une carte illisible", () => {
-  const joueurs = [J("a", 1000, { pseudo: "Tic & Tac" }), J("b", 1000, { pseudo: "Zoé" }), J("c", 1000, { pseudo: "Léo" })];
-  assert.deepEqual(doublettes([POST(1, "Tic & Tac & Zoé", "Léo & Invité", 8, -8)], joueurs).map((m) => [m.joueur_id, m.variation]), [["a", 8], ["b", 8], ["c", -8]]);
-  assert.deepEqual(doublettes([{ date: T, contenu: "👥 Doublette 2v2 — bizarre" }, { date: T, contenu: null }], joueurs), []);
+test("doublette d'il y a 12 jours : pas dans la semaine", () => {
+  const s = saisonJouee([..."abcd"], [[40, "a", 100], [40, "b", 80], [40, "c", 120], [12, "abcd", 32], [2, "a", 8]]);
+  assert.deepEqual(vu(joues(s)).a, [8, 0]); assert.equal(sept(s, "a").variation, 8); assert.equal(sept(s, "a", { periode: "30j" }).variation, 40);
 });
-test("doublette d'avant les 7 jours : le score d'aujourd'hui la contient déjà, aucun écart ajouté", () => {
-  const [m, x] = nat(faire([J("m", 1132), J("x", 1120)], [M("m", 30, 100), M("x", 30, 120)])); assert.deepEqual([m.semaine, m.places, x.places], [null, 0, 0]);
+test("vieille doublette dont la carte n'est plus lue : rien d'inventé, la nouvelle compte quand même", () => {
+  const s = saisonJouee([..."abcd"], [[60, "a", 100], [60, "b", 80], [60, "c", 120], [45, "abcd", 32], [3, "abcd", 28]]), t = vu(joues(s));
+  assert.deepEqual([t.a, t.b, t.c], [[28, 0], [28, 0], [-28, 0]]); assert.equal(sept(s, "a", { posts: s.posts.slice(1) }).variation, 28);
+});
+test("pseudo changé cette semaine : aucune place comparée, aucun écart faux", () => {
+  const s = saisonJouee([..."abcdx"], [[30, "a", 100], [30, "x", 120], [30, "b", 80], [30, "c", 60], [2, "abcd", 32]]), l = s.joueurs.map((j) => (j.id === "a" ? { ...j, pseudo: "Maxou" } : j)), t = vu(joues(s, { joueurs: l }));
+  assert.deepEqual([t.a, t.b, t.x], [[null, null], [32, null], [null, null]]); assert.ok(!perimetre(joues(s, { joueurs: l }), "feu").liste.some((j) => j.id === "a"));
+  // Un nouveau venu reprend « A » : la doublette n'est pas pour lui, son score ne la contient pas.
+  const voleur = [...l, J("n", 1016, { pseudo: "A" })], v = nat(faire(voleur, [...s.mouvements, M("n", 1, 16, { drix_avant: 1000, drix_apres: 1016 })], { cartes: cartesDoublettes(s.posts) })).find((j) => j.id === "n");
+  assert.deepEqual([v.semaine, v.places], [null, null]);
+});
+test("cartes illisibles ou en panne : aucune place comparée, les écarts sûrs restent", () => {
+  const s = saisonJouee([..."abcdx"], [[30, "a", 100], [30, "x", 120], [30, "b", 80], [30, "c", 60], [2, "abcd", 32], [1, "x", 9]]);
+  for (const cartes of [null, cartesDoublettes([{ date: T - 2 * JOUR, contenu: "👥 Doublette 2v2 — bizarre" }]).concat(null).filter(Boolean)]) { const t = vu(joues(s, { cartes })); assert.deepEqual([t.a[0], t.a[1], t.x[0]], [null, null, 9]); if (!cartes) assert.equal(t.x[1], null); }
+  assert.deepEqual(cartesDoublettes([{ date: T, contenu: null }, { date: T, contenu: "Bonjour" }]), []); assert.deepEqual(cartesDoublettes(null), []);
+});
+test("un pseudo avec « & » est reconnu", () => {
+  const s = saisonJouee([..."abcd"], [[30, "a", 100], [2, "abcd", 32]]), posts = s.posts.map((p) => ({ ...p, contenu: p.contenu.replace("A & B", "Tic & Tac & B") }));
+  assert.equal(vu(joues(s, { posts, joueurs: s.joueurs.map((j) => (j.id === "a" ? { ...j, pseudo: "Tic & Tac" } : j)) })).a[0], 32);
 });
 test("un match annulé cette semaine : ni écart, ni place perdue", () => {
   const m = nat(faire([J("m", 1110), J("x", 1100)], [M("m", 30, 100), M("m", 3, 10), M("m", 2, 25, { duel_id: "k" }), M("m", 1, -25, { duel_id: "k", resultat: "annule" }), M("x", 30, 100)]))[0]; assert.deepEqual([m.semaine, m.places, m.matchs], [10, 0, 2]);
+});
+test("400 saisons tirées au hasard : tout écart et toute place affichés sont vrais, sur la carte comme sur la courbe", () => {
+  let g = 11; const h = (n) => { g = (g * 48271) % 2147483647; return g % n; }; let vus = 0, places = 0, tus = 0;
+  for (let k = 0; k < 400; k++) {
+    const noms = [..."abcdefg"], coups = Array.from({ length: 6 + h(30) }, () => { const jours = 0.0503 + (h(2) ? h(700) / 100 : h(9000) / 100); if (h(3)) return [jours, noms[h(7)], (h(2) ? 1 : -1) * (5 + h(20))]; const q = [...noms]; return [jours, Array.from({ length: 4 }, () => q.splice(h(q.length), 1)[0]).join(""), 3 + h(30)]; });
+    const s = saisonJouee(noms, coups), l = nat(joues(s)), il7 = T - 7 * JOUR;
+    // Le vrai classement d'il y a 7 jours : ceux qui avaient déjà joué un match ou quitté 1 000.
+    const avant = noms.filter((j) => s.le(j, il7) !== 1000 || s.mouvements.some((m) => m.joueur_id === j && m.date <= il7)).filter((j) => l.some((x) => x.id === j)).sort((x, y) => s.le(y, il7) - s.le(x, il7) || (x < y ? -1 : 1));
+    l.forEach((j) => {
+      const vrai = s.score[j.id] - s.le(j.id, il7);
+      if (j.semaine !== null) { vus++; assert.equal(j.semaine, vrai, `saison ${k}, ${j.id}`); assert.equal(sept(s, j.id, { posts: s.posts.filter((p) => p.date > T - FENETRE) }).variation, vrai, `courbe, saison ${k}, ${j.id}`); } else if (vrai) tus++;
+      if (j.places !== null) { places++; assert.equal(j.places, avant.indexOf(j.id) + 1 - j.rang, `place, saison ${k}, ${j.id}`); }
+    });
+  }
+  // Se taire reste rare : seulement quand une vieille carte, plus lue, brouille le compte.
+  assert.ok(vus > 1000 && places > 1000 && tus < vus / 50, `${vus} écarts, ${places} places, ${tus} tus`);
 });
 test("première semaine de saison : « En feu », « Chasseurs » et la progression se remplissent, sans place comparée", () => {
   const t = faire([J("a", 1050), J("b", 1016), J("c", 990)], [M("a", 2, 50), M("b", 1, 16), M("c", 1, -10)], { debut: T - 4 * JOUR });

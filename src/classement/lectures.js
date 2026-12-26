@@ -1,11 +1,12 @@
 // ── LECTURES DU CLASSEMENT ─────────────────────────────────────────────────────
 // Ce fichier ne fait QUE lire. Une panne remonte toujours : jamais de faux « 0 classé ».
 import { parPaquets, sb, sbToutes } from "../base.js";
-import { SEMAINE, composer, doublettes, estClasse, joueursAvecMatch, ordonner, visible } from "./calculs.js";
+import { composer, estClasse, joueursAvecMatch, ordonner, visible } from "./calculs.js";
+import { FENETRE, cartesDoublettes } from "./doublettes.js";
 import { DRIX_DEPART } from "./grades.js";
 
 const JOUEURS = "joueurs?order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,bar_slug,asso_slug,anonymise";   // sans photo : 40 Ko chacune
-const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id";
+const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id,drix_avant";
 const HORS_SAISON = "or=(resultat.is.null,resultat.neq.saison)";   // la remise à 1 000 n'est pas un résultat
 const RECOUVREMENT = 86400000;   // une ligne porte l'heure du téléphone qui l'écrit : on relit toujours la dernière journée
 
@@ -14,7 +15,7 @@ const lireDebut = () => sb("drix_mouvements?resultat=eq.saison&order=date.desc&l
 
 // Les mouvements de la saison pèsent ~350 Ko : lus une fois, puis seulement les nouveaux.
 let garde = null;   // { debut, par: Map(id → mouvement), jusqua }
-export const oublierClassement = () => { garde = null; };
+export const oublierClassement = () => { garde = null; tiroir = null; };
 const lireMouvementsSaison = async (debut) => {
   const suite = garde?.debut === debut ? garde : null, depuis = suite ? Math.max(debut, suite.jusqua - RECOUVREMENT) : debut;
   const l = await sbToutes(`drix_mouvements?${HORS_SAISON}${depuis ? `&date=gte.${depuis}` : ""}&order=date.desc,id.desc&${COLONNES}`);
@@ -24,14 +25,21 @@ const lireMouvementsSaison = async (debut) => {
   return [...par.values()];
 };
 
-// Les doublettes de la semaine (0 à quelques cartes). En panne : sans elles, le classement reste juste,
-// seuls les écarts en 7 jours de leurs joueurs les ignorent.
-const lireDoublettes = () => sb(`wall_posts?date=gte.${Date.now() - SEMAINE}&contenu=like.${encodeURIComponent("👥 Doublette 2v2")}*&order=date.desc,id.desc&limit=500&select=date,contenu`).then((l) => l || []).catch(() => []);
+// Les cartes des doublettes du mois (0 à quelques-unes). En panne : null, et personne n'invente de place.
+let tiroir = null;
+export const lireCartes = () => {
+  if (!tiroir || Date.now() - tiroir.t > 15000) {
+    const depuis = Date.now() - FENETRE;
+    const p = sbToutes(`wall_posts?date=gte.${depuis}&contenu=like.${encodeURIComponent("👥 Doublette 2v2")}*&order=date.desc,id.desc&select=id,date,contenu`)
+      .then((l) => ({ cartes: cartesDoublettes(l), luDepuis: depuis }), () => { tiroir = null; return { cartes: null, luDepuis: depuis }; });
+    tiroir = { t: Date.now(), p };
+  }
+  return tiroir.p;
+};
 
 export const lireClassement = async () => {
-  const [joueurs, [debut, suivis], posts] = await Promise.all([sbToutes(JOUEURS), lireDebut().then(async (d) => [d, await lireMouvementsSaison(d)]), lireDoublettes()]);
-  const mouvements = [...suivis, ...doublettes(posts, joueurs)];
-  return { ...composer({ joueurs, mouvements, debut }), mouvements, luA: Date.now() };
+  const [joueurs, [debut, mouvements], lues] = await Promise.all([sbToutes(JOUEURS), lireDebut().then(async (d) => [d, await lireMouvementsSaison(d)]), lireCartes()]);
+  return { ...composer({ joueurs, mouvements, debut, ...lues }), mouvements, luA: Date.now() };
 };
 
 export const lireAmis = (id) => sb(`amis?or=(joueur_id.eq.${id},ami_id.eq.${id})&statut=eq.accepte&select=joueur_id,ami_id`)

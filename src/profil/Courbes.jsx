@@ -3,7 +3,7 @@
 // lui-même, son choix est gardé (même s'il est vide) et retrouvé au retour sur l'écran.
 import { useMemo } from "react";
 import { Segments } from "./Composants";
-import { courbeDrix, courbeMoyenne, periodeDrix, periodeMoyenne } from "./courbe.js";
+import { courbeDrix, courbeMoyenne, estRemise, periodeDrix, periodeMoyenne } from "./courbe.js";
 import { PERIODES } from "./statsJoueur.js";
 import { accord, compte, nombre, signe } from "./formats.js";
 import { useEtatEcran } from "./memoire.js";
@@ -49,7 +49,7 @@ export const CourbeDrix = ({ mouvements, actuel, page }) => {
   const trace = useMemo(() => (p) => { const c = courbeDrix(mouvements, actuel, p); return c?.nb ? c : null; }, [mouvements, actuel]);
   return <Cadre titre="Évolution du DRIX" page={page} cle="drix" auto={auto} trace={trace} unite={() => "DRIX"}
     sous={(c) => (c.saison ? "Le DRIX est revenu à 1 000 au début de la saison : ce retour n'est pas compté dans l'écart." : null)}
-    vide={(p) => (mouvements.length ? `Aucun mouvement de DRIX ${NOMS[p]}.` : "La courbe commencera au premier match classé.")}/>;
+    vide={(p) => (mouvements.some((m) => !estRemise(m)) ? `Aucun mouvement de DRIX ${NOMS[p]}.` : "La courbe commencera au premier match classé.")}/>;
 };
 export const CourbeMoyenne = ({ matchs, page }) => {
   const auto = useMemo(() => periodeMoyenne(matchs), [matchs]);

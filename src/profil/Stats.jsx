@@ -6,6 +6,7 @@ import { confirmer } from "../uiConfirm";
 import { Attente, Deplier, Indicateurs, Lignes, Panne, Perime, Section, Vide } from "./Composants";
 import { CourbeDrix, CourbeMoyenne } from "./Courbes";
 import { courbeDrix } from "./courbe.js";
+import { parcours } from "../classement/doublettes.js";
 import { cleDe, estRelu, lireBadges, lireBase, lireMouvements, lireSorties, lireVisites, mesBadges, preparer, useLecture } from "./donnees.js";
 import { sortiesFrequentes, statsDrix } from "./statsJoueur.js";
 import { VIDE, accord, compte, dateCourte, dateLongue, duree, nombre, pourcent, signe } from "./formats.js";
@@ -32,8 +33,9 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
   const visites = useLecture(cleDe(moi, id, "visites"), () => lireVisites(id), estMoi);
   const badges = useLecture(cleDe(moi, id, "badges"), () => lireBadges(base), estMoi && relue, base);
   const [ouvert, setOuvert] = useEtatEcran(page, "mouvements", false);
-  const liste = useMemo(() => depuisReset(mvts.valeur || [], base.resetAt), [mvts.valeur, base.resetAt]);
-  const d = useMemo(() => statsDrix(liste, { drix, tous: mvts.valeur || [] }), [liste, mvts.valeur, drix]);
+  const tous = useMemo(() => (mvts.valeur?.mouvements || []).filter((m) => m.resultat !== "saison"), [mvts.valeur]), liste = useMemo(() => depuisReset(tous, base.resetAt), [tous, base.resetAt]);
+  const chemin = useMemo(() => depuisReset(parcours(mvts.valeur?.mouvements, mvts.valeur?.cartes, joueur.pseudo, drix), base.resetAt), [mvts.valeur, joueur.pseudo, drix, base.resetAt]);
+  const d = useMemo(() => statsDrix(liste, { drix, tous }), [liste, tous, drix]);
   const f = s.fermeture, sc = s.scoring, m = s.moyMatch, a = s.activite, r = s.rivaux, sortie = sortiesFrequentes(sorties.valeur);
   const mm = s.moyVolee, joue = s.matchs > 0, nbBadges = estMoi && badges.valeur ? mesBadges(id, badges.valeur.acquis).length : 0;
   const depuis = s.resetAt > 0 || comparer?.resetAt > 0 ? "depuis le premier match ou la dernière remise à zéro de chacun" : "sur l'ensemble des matchs de chacun";
@@ -41,7 +43,7 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
     <div className="pf-sections">
       {mvts.etat === "charge" ? <Attente hauteurs={[240]} texte="Chargement de la courbe…"/>
         : mvts.etat === "erreur" ? <Panne texte="Impossible de charger l'évolution du DRIX." onReessayer={mvts.relire}/>
-          : (joue || liste.length > 0) && <CourbeDrix mouvements={liste} actuel={drix} page={page}/>}
+          : (joue || chemin.length > 0) && <CourbeDrix mouvements={chemin} actuel={drix} page={page}/>}
       {joue && <CourbeMoyenne matchs={s.points30} page={page}/>}
       {joue && comparer?.matchs > 0 && (
         <Section titre={`Toi et ${joueur.pseudo}`} note={`Tes chiffres, puis les siens, ${depuis}`}>
@@ -113,10 +115,10 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
           ["Plus grosse remontée", s.manches.remontee > 0 && compte(s.manches.remontee, "manche"), "retard rattrapé dans un match gagné"],
         ]}/>
       </Section>}
-      {mvts.etat === "ok" && (joue || liste.length > 0) && (
+      {mvts.etat === "ok" && (joue || chemin.length > 0) && (
         <Section titre="DRIX">
           <Lignes lignes={[
-            ["Sur 7 jours", signe(courbeDrix(liste, drix, "7j")?.variation || 0)], ["Record", nombre(d.record), "sur tout l'historique"],
+            ["Sur 7 jours", signe(courbeDrix(chemin, drix, "7j")?.variation || 0)], ["Record", nombre(d.record), "sur tout l'historique"],
             ["Plus gros gain", d.meilleurGain && signe(d.meilleurGain), "en un match"], ["Plus grosse perte", d.pirePerte && signe(d.pirePerte), "en un match"],
             ["Meilleure journée", d.meilleurJour && signe(d.meilleurJour)], ["Pire journée", d.pireJour && signe(d.pireJour)], ["Meilleur mois", d.meilleurMois && signe(d.meilleurMois)],
           ]}/>
