@@ -48,6 +48,7 @@ import { ModifierProfil } from "./profil/ModifierProfil";
 import { estPageProfil, idDePage, pageDeLien, pageJoueur, versMoi } from "./profil/liens";
 import { oublierProfils } from "./profil/donnees";
 import { texteRang } from "./profil/statsJoueur.js";
+import { aLaSuite, creerEnregistrement, nomsEquipes } from "./classement/ecrireDoublette.js";
 import { lireClasses, lireRang } from "./classement/lectures.js";
 import { Classement } from "./classement/Classement";
 import { AideClassement } from "./classement/Aide";
@@ -3157,16 +3158,19 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   const [replayOpen, setReplayOpen] = useState(false);
   const [replayForm, setReplayForm] = useState({ mode:"501", manches:1 });
 
-  const config = (() => {
+  // Lue une seule fois : effacée à la fin du match, elle manquait ensuite à « Rejouer le match ».
+  const [config] = useState(() => {
     try { return JSON.parse(localStorage.getItem("dp_doublette")||"null"); }
     catch { return window.__dpDoublette||null; }
-  })();
+  });
+  // Les scores enregistrés, partie par partie : { 0: { id: drix }, 1: … }. La partie en cours garde les
+  // scores d'AVANT elle, sinon le gain affiché sur l'écran de fin changerait sous les yeux du joueur.
+  const [apres, setApres] = useState({});
 
   if (!config) return <div style={{ textAlign:"center",padding:60,color:C.muted }}>Configuration introuvable.</div>;
 
-  const abbr = (pseudo) => (pseudo||"?").slice(0,3).toUpperCase();
-  const teamAName = `${abbr(config.teamA[0]?.pseudo)} / ${abbr(config.teamA[1]?.pseudo)}`;
-  const teamBName = `${abbr(config.teamB[0]?.pseudo)} / ${abbr(config.teamB[1]?.pseudo)}`;
+  const [teamAName, teamBName] = nomsEquipes(config.teamA, config.teamB);
+  const drixAvant = (p, partie) => { for (let n = partie - 1; n >= 0; n--) if (apres[n]?.[p?.id]) return apres[n][p.id]; return p?.drix || 1000; };
 
   const fakeDuel = {
     challenger_pseudo: teamAName,
@@ -3176,8 +3180,8 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
   };
 
   // Pre-compute drixData so Scoreur can show gain/loss on the final screen
-  const teamADrix = Math.round(((config.teamA[0]?.drix||1000) + (config.teamA[1]?.drix||1000)) / 2);
-  const teamBDrix = Math.round(((config.teamB[0]?.drix||1000) + (config.teamB[1]?.drix||1000)) / 2);
+  const teamADrix = Math.round((drixAvant(config.teamA[0], gameKey) + drixAvant(config.teamA[1], gameKey)) / 2);
+  const teamBDrix = Math.round((drixAvant(config.teamB[0], gameKey) + drixAvant(config.teamB[1], gameKey)) / 2);
   const K  = 32 * Math.max(1, config.manches || 1);
   const EA = 1 / (1 + Math.pow(10, (teamBDrix - teamADrix) / 400));
   const gainA = Math.round(K * (1 - EA));
@@ -3187,51 +3191,26 @@ const ScoreurDoublette = ({ joueur, setPage }) => {
     defie:      { gain: perteA, perte: gainA },
   };
 
-  // Called by Scoreur when the match is over (onResultat bypasses Supabase write)
-  const handleResultat = async ({ gagnantNom }) => {
-    const teamAWon = gagnantNom === teamAName;
-    const winTeam  = teamAWon ? config.teamA : config.teamB;
-    const loseTeam = teamAWon ? config.teamB : config.teamA;
-    try {
-      const ids = [...config.teamA, ...config.teamB].map(p => p?.id).filter(Boolean);
-      const players = await sb(`joueurs?id=in.(${ids.join(",")})&select=id,drix`).catch(() => []);
-      const getDrix = (id) => players?.find(p => p.id === id)?.drix || 1000;
-      const dA1 = getDrix(config.teamA[0]?.id), dA2 = getDrix(config.teamA[1]?.id);
-      const dB1 = getDrix(config.teamB[0]?.id), dB2 = getDrix(config.teamB[1]?.id);
-      const tAD = Math.round((dA1 + dA2) / 2), tBD = Math.round((dB1 + dB2) / 2);
-      const Kf  = 32 * Math.max(1, config.manches || 1);
-      const EAf = 1 / (1 + Math.pow(10, (tBD - tAD) / 400));
-      const varA = teamAWon ?  Math.round(Kf * (1 - EAf)) : -Math.round(Kf * EAf);
-      const varB = teamAWon ? -Math.round(Kf * (1 - EAf)) :  Math.round(Kf * EAf);
-      const winVar  = teamAWon ? varA : varB;
-      const loseVar = teamAWon ? varB : varA;
-      await Promise.all([
-        sb(`joueurs?id=eq.${config.teamA[0]?.id}`, { method:"PATCH", body:JSON.stringify({ drix: Math.max(100, dA1 + varA) }), prefer:"return=minimal" }),
-        sb(`joueurs?id=eq.${config.teamA[1]?.id}`, { method:"PATCH", body:JSON.stringify({ drix: Math.max(100, dA2 + varA) }), prefer:"return=minimal" }),
-        sb(`joueurs?id=eq.${config.teamB[0]?.id}`, { method:"PATCH", body:JSON.stringify({ drix: Math.max(100, dB1 + varB) }), prefer:"return=minimal" }),
-        sb(`joueurs?id=eq.${config.teamB[1]?.id}`, { method:"PATCH", body:JSON.stringify({ drix: Math.max(100, dB2 + varB) }), prefer:"return=minimal" }),
-      ]);
-      // Publier sur le Comptoir
-      const contenu =
-        `👥 Doublette 2v2 — ${config.mode} · ${config.manches} manche${config.manches > 1 ? "s" : ""}\n` +
-        `🏆 ${winTeam.map(p => p.pseudo).join(" & ")} remportent la partie !\n` +
-        `💀 ${loseTeam.map(p => p.pseudo).join(" & ")} s'inclinent\n` +
-        `📈 +${winVar} DRIX / ${loseVar} DRIX`;
-      await sb("wall_posts", {
-        method: "POST",
-        body: JSON.stringify({
-          joueur_id:    joueur.id,
-          joueur_pseudo: joueur.pseudo,
-          joueur_photo:  joueur.photo || null,
-          contenu,
-          date: Date.now(),
-        }),
-      }).catch(e => console.error("Comptoir doublette:", e));
-    } catch(e) { console.error("DRIX doublette:", e); }
-    try { localStorage.removeItem("dp_doublette"); } catch {}
+  // Scores, historique et carte du Comptoir : classement/ecrireDoublette.js. L'équipe A est toujours la
+  // première du scoreur : on lit le vainqueur dans les manches, jamais dans le nom des équipes.
+  const handleResultat = async ({ scoreC, scoreD }) => {
+    try { localStorage.removeItem("dp_doublette"); } catch { /* stockage indisponible */ }
+    const enregistrer = creerEnregistrement({ ...config, mode: config.mode || "501", manches: config.manches || 1, gagneA: scoreC > scoreD, auteur: joueur }, {
+      auScore: (id, drix) => setApres((v) => ({ ...v, [gameKey]: { ...v[gameKey], [id]: drix } })),
+    });
+    await aLaSuite(async () => { for (;;) {
+      try { await enregistrer(); return; }
+      catch (e) {
+        console.error("DRIX doublette:", e);
+        // Fermer la fenêtre sans répondre (null) relance l'enregistrement : seul « Abandonner » abandonne.
+        if (await confirmer("Cette doublette n'est pas encore entièrement enregistrée.\nVérifie ta connexion, puis réessaie.", { ok: "Réessayer", annuler: "Abandonner" }) === false) return;
+      }
+    } });
   };
 
   const handleRejouer = () => {
+    const aJour = (equipe) => equipe.map((p) => ({ ...p, drix: drixAvant(p, gameKey + 1) }));
+    try { localStorage.setItem("dp_doublette", JSON.stringify({ ...config, teamA: aJour(config.teamA), teamB: aJour(config.teamB) })); } catch { /* stockage indisponible */ }
     setGameKey(k => k + 1);
   };
 
@@ -8674,13 +8653,14 @@ const ScoreurLibreWrapper = ({ config, onResultat, onBack, onRejouer }) => {
     statut: "en_cours",
   };
   // onDuelTermine est volontairement null pour ne pas déclencher onBack après onResultat
-  // setPage intercepte "mon-profil" (bouton quitter) pour revenir à la config
+  // onQuitter : « Quitter » et « Annuler » reviennent aux réglages du match libre
   return (
     <Scoreur
       duel={fakeDuel}
       drixData={null}
       onDuelTermine={null}
       setPage={p => { if (p === "mon-profil") onBack(); }}
+      onQuitter={onBack}
       onResultat={onResultat}
       onRejouer={onRejouer}
     />

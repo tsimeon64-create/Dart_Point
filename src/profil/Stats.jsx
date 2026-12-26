@@ -117,7 +117,7 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
         ]}/>
       </Section>}
       {mvts.etat === "ok" && (joue || chemin.length > 0) && (
-        <Section titre="DRIX" note={trajet.horsHistorique ? "Record, journées et mois : sans les doublettes, qui n'ont pas de ligne dans l'historique." : null}>
+        <Section titre="DRIX" note={trajet.horsHistorique ? "Record, journées et mois : sans les anciennes doublettes, qui n'ont pas de ligne dans l'historique." : null}>
           <Lignes lignes={[
             ["Sur 7 jours", sept?.variation !== null && signe(sept?.variation || 0)], ["Record", nombre(d.record), "sur tout l'historique"],
             ["Plus gros gain", d.meilleurGain && signe(d.meilleurGain), "en un match"], ["Plus grosse perte", d.pirePerte && signe(d.pirePerte), "en un match"],

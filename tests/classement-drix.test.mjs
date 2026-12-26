@@ -110,14 +110,15 @@ test("exactement 7 jours : le mouvement est d'avant, pas de la semaine", () => {
 });
 // Une saison jouée par de faux joueurs, écrite comme la vraie base : un match laisse une ligne à chacun,
 // une doublette change quatre scores sans ligne et laisse seulement sa carte. `vrai` : le score à chaque date.
-const saisonJouee = (joueurs, coups) => {
+// ecrites : les doublettes des N derniers jours écrivent aussi leurs quatre lignes (depuis la version 157).
+const saisonJouee = (joueurs, coups, { ecrites = -1 } = {}) => {
   const score = Object.fromEntries(joueurs.map((j) => [j, 1000])), mouvements = [], posts = [], vrai = joueurs.map((j) => ({ t: -Infinity, j, v: 1000 }));
   const bouger = (j, v, date) => { score[j] += v; vrai.push({ t: date, j, v: score[j] }); };
   [...coups].sort((a, b) => b[0] - a[0]).forEach(([jours, qui, v]) => {
     const date = T - jours * JOUR;
     if (qui.length === 1) { mouvements.push(M(qui, jours, v, { drix_avant: score[qui], drix_apres: score[qui] + v })); return bouger(qui, v, date); }
     posts.push({ date, contenu: `👥 Doublette 2v2 — 501 · 2 manches\n🏆 ${qui[0].toUpperCase()} & ${qui[1].toUpperCase()} remportent la partie !\n💀 ${qui[2].toUpperCase()} & ${qui[3].toUpperCase()} s'inclinent\n📈 +${v} DRIX / ${-v} DRIX` });
-    [...qui].forEach((j, k) => bouger(j, k < 2 ? v : -v, date));
+    [...qui].forEach((j, k) => { const x = k < 2 ? v : -v; if (jours <= ecrites) mouvements.push(M(j, jours, x, { drix_avant: score[j], drix_apres: score[j] + x, resultat: null, duel_id: null, date })); bouger(j, x, date); });
   });
   const le = (j, date) => vrai.filter((x) => x.j === j && x.t <= date).at(-1).v;
   return { mouvements, posts, score, le, joueurs: joueurs.map((j) => J(j, score[j])).sort((a, b) => b.drix - a.drix || (a.id < b.id ? -1 : 1)) };
@@ -176,10 +177,10 @@ test("400 saisons tirées au hasard : tout écart et toute place affichés sont 
     const noms = [..."abcdefg"], coups = Array.from({ length: 6 + h(30) }, () => { const jours = 0.0503 + (h(2) ? h(700) / 100 : h(9000) / 100); if (h(3)) return [jours, noms[h(7)], (h(2) ? 1 : -1) * (5 + h(20))]; const q = [...noms]; return [jours, Array.from({ length: 4 }, () => q.splice(h(q.length), 1)[0]).join(""), 3 + h(30)]; });
     // Une saison sur quatre, une carte est supprimée : chacun a alors un match dans le mois (sinon rien ne trahit le saut).
     if (k % 4 === 0) noms.forEach((j) => coups.push([25.0503 + h(500) / 100, j, 5 + h(20)]));
-    const s = saisonJouee(noms, coups), il7 = T - 7 * JOUR, lues = s.posts.filter((p) => p.date > T - FENETRE), perdue = k % 4 ? -1 : h(lues.length + 1), posts = lues.filter((_, i) => i !== perdue);
+    const s = saisonJouee(noms, coups, { ecrites: k % 3 ? -1 : h(45) }), il7 = T - 7 * JOUR, lues = s.posts.filter((p) => p.date > T - FENETRE), perdue = k % 4 ? -1 : h(lues.length + 1), posts = lues.filter((_, i) => i !== perdue);
     const l = nat(joues(s, { posts }));
     // Le vrai classement d'il y a 7 jours : ceux qui avaient déjà joué un match ou quitté 1 000.
-    const avant = noms.filter((j) => s.le(j, il7) !== 1000 || s.mouvements.some((m) => m.joueur_id === j && m.date <= il7)).filter((j) => l.some((x) => x.id === j)).sort((x, y) => s.le(y, il7) - s.le(x, il7) || (x < y ? -1 : 1));
+    const avant = noms.filter((j) => s.le(j, il7) !== 1000 || s.mouvements.some((m) => m.joueur_id === j && m.duel_id !== null && m.date <= il7)).filter((j) => l.some((x) => x.id === j)).sort((x, y) => s.le(y, il7) - s.le(x, il7) || (x < y ? -1 : 1));
     // « Dans 7 jours » : la même semaine refaite par tous, avec les vrais écarts.
     const apres = l.map((j) => ({ id: j.id, v: 2 * j.drix - s.le(j.id, il7) })).sort((x, y) => y.v - x.v || (x.id < y.id ? -1 : 1)).map((j) => j.id), t = joues(s, { posts }), pal = palmares(t, s.mouvements).progression;
     if (pal) assert.equal(pal.valeur, Math.max(...l.map((j) => j.drix - s.le(j.id, il7))), `progression, saison ${k}`);

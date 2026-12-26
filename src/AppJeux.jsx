@@ -1708,13 +1708,15 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
 
   const quitterPartie = async () => {
     setShowConfirmQuitter(false);
-    if (modeDuel && duel?.id && setPage) {
+    // Une doublette ou un match libre n'ont pas de numéro : il n'y a rien à annuler en base, mais on quitte
+    // quand même. Sinon « Valider le match » menait à un « Mode libre » qui rejouait la doublette pour de vrai.
+    if (modeDuel && setPage) {
       await closeLiveSession();
       // ⚠ Ne JAMAIS marquer abandonne si le match est déjà terminé !
       // Sinon clic 'Valider' sur l'écran de fin écrasait statut=termine → abandonne
       // (ce qui créait des duels avec gagnant_id set + statut=abandonne en base)
       const matchDejaTermine = resultEnregistre || etape === "fin";
-      if (!matchDejaTermine) {
+      if (duel.id && !matchDejaTermine) {
         try {
           await fetch(`${SB_URL}/rest/v1/duels?id=eq.${duel.id}`, {
             method: "PATCH",

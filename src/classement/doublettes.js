@@ -1,7 +1,9 @@
 // ── LES DOUBLETTES 2V2, REMISES DANS L'HISTORIQUE D'UN JOUEUR ──────────────────
-// Une doublette change le score de quatre joueurs SANS écrire de ligne dans drix_mouvements. Sa seule
-// trace datée est sa carte du Comptoir (« A & B remportent… », « +28 DRIX / -28 DRIX »), avec des
-// pseudos et pas d'identifiants. Le Classement, la courbe et les statistiques passent tous par ici.
+// Jusqu'à la version 156, une doublette changeait le score de quatre joueurs SANS écrire de ligne dans
+// drix_mouvements. Sa seule trace datée est sa carte du Comptoir (« A & B remportent… », « +28 DRIX /
+// -28 DRIX »), avec des pseudos et pas d'identifiants. Depuis, elle écrit ses quatre lignes à la même
+// heure que sa carte (ecrireDoublette.js) : la carte ne sert plus qu'aux anciennes, et aux lignes
+// perdues. Le Classement, la courbe et les statistiques passent tous par ici.
 import { lireCarte } from "../comptoir/modeles.js";
 import { DRIX_DEPART } from "./grades.js";
 
@@ -15,13 +17,15 @@ export const cartesDoublettes = (posts) => (posts || []).flatMap((p) => {
 });
 // Un pseudo peut contenir « & » : on regarde le début ou la fin de l'équipe, on ne coupe pas.
 const dans = (noms, pseudo) => noms.startsWith(`${pseudo.trimStart()} & `) || noms.endsWith(` & ${pseudo.trimEnd()}`);
-export const doublettesDe = (cartes, pseudo) => (pseudo ? (cartes || []).flatMap((carte) => carte.equipes.filter(([noms]) => dans(noms, String(pseudo))).map(([, variation]) => ({ carte, date: carte.date, variation }))) : []);
+const trouver = (cartes, pseudo) => (pseudo ? cartes.flatMap((carte) => carte.equipes.filter(([noms]) => dans(noms, String(pseudo))).map(([, variation]) => ({ carte, date: carte.date, variation }))) : []);
+// La même heure, à la milliseconde, et aucun match à deux : c'est la ligne de cette carte.
+export const heuresEcrites = (lignes) => (lignes || []).filter((m) => m.duel_id === null || m.duel_id === undefined).map((m) => num(m.date));
+export const doublettesDe = (cartes, pseudo, lignes) => { const deja = new Set(heuresEcrites(lignes)); return trouver((cartes || []).filter((c) => !deja.has(c.date)), pseudo); };
 
 // Rend les lignes de la plus vieille à la plus neuve, doublettes comprises, chacune avec son score
 // d'avant et d'après. Une doublette n'est ajoutée que si elle explique un SAUT de score entre deux
 // lignes : un pseudo repris par quelqu'un d'autre ne lui donne donc pas de points. `trous` : les
 // moments où le score a bougé de `ecart` sans que les `cartes` trouvées suffisent à le dire.
-// ⚠️ Si un jour la doublette écrit sa ligne dans drix_mouvements : écarter ici les cartes d'après ce jour.
 export const completer = (mouvements, doublettes, drix, { debut = 0, luDepuis = Date.now() - FENETRE } = {}) => {
   const lignes = [], trous = [];
   let niveau = DRIX_DEPART, de = debut;
@@ -46,8 +50,8 @@ export const completer = (mouvements, doublettes, drix, { debut = 0, luDepuis = 
 };
 // Tout le parcours d'un joueur, remises à 1 000 comprises : pour la courbe et « Sur 7 jours ».
 // doute(t) : son score a sauté autour de l'instant t et rien ne dit si c'était avant ou après.
-// horsHistorique : il a joué des doublettes, donc ses records tirés des seules lignes sont incomplets.
+// horsHistorique : il a joué des doublettes sans ligne, donc ses records tirés des seules lignes sont incomplets.
 export const parcours = (mouvements, cartes, pseudo, drix, maintenant = Date.now()) => {
-  const luDepuis = maintenant - FENETRE, { lignes, trous } = completer(mouvements || [], doublettesDe(cartes, pseudo), drix, { luDepuis });
+  const luDepuis = maintenant - FENETRE, { lignes, trous } = completer(mouvements || [], doublettesDe(cartes, pseudo, mouvements), drix, { luDepuis });
   return { lignes, doute: (t) => trous.some((x) => x.de < t && x.a > t && (!cartes || x.de >= luDepuis)), horsHistorique: trous.length > 0 || lignes.some((l) => l.carte) };
 };

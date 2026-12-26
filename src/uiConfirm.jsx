@@ -27,7 +27,8 @@ let _ouvrir = null;
  * @param {object} [options] { danger:true } → bouton rouge (action destructrice)
  *                           { ok:"…" } / { annuler:"…" } → libellés des boutons
  *                           { titre:"…" } → titre explicite (le message reste entier)
- * @returns {Promise<boolean>} true si l'utilisateur confirme, false sinon.
+ * @returns {Promise<boolean|null>} true si l'utilisateur confirme, false s'il touche l'autre bouton,
+ *          null s'il ferme la fenêtre sans répondre (« Retour », appui à côté, Échap).
  */
 export function confirmer(message, options = {}) {
   if (typeof _ouvrir !== "function") return Promise.resolve(window.confirm(String(message)));
@@ -68,8 +69,8 @@ export function ConfirmHost() {
   useEffect(() => {
     _ouvrir = (message, options) =>
       new Promise((resolve) => {
-        // Si une question était déjà ouverte, on y répond « non » avant d'empiler.
-        if (repondreRef.current) { const p = repondreRef.current; repondreRef.current = null; p(false); }
+        // Si une question était déjà ouverte, on la ferme sans réponse avant d'empiler.
+        if (repondreRef.current) { const p = repondreRef.current; repondreRef.current = null; p(null); }
         repondreRef.current = resolve;
         ouvertARef.current = (typeof performance !== "undefined" ? performance.now() : Date.now());
         setDemande({ message, options: options || {} });
@@ -103,13 +104,13 @@ export function ConfirmHost() {
   useEffect(() => {
     if (!demande) return undefined;
     const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); repondre(false); return; }
+      if (e.key === "Escape") { e.preventDefault(); repondre(null); return; }
       if (e.key !== "Tab") return;   // le clavier reste sur les boutons de la question
       const l = [...document.querySelectorAll("[role=alertdialog] button")], i = l.indexOf(document.activeElement);
       e.preventDefault(); l[(i + (e.shiftKey ? l.length - (i < 0 ? 0 : 1) : 1)) % l.length]?.focus();
     };
     window.addEventListener("keydown", onKey);
-    const sortir = inscrireFenetre(() => repondre(false));   // « Retour » du téléphone = Annuler
+    const sortir = inscrireFenetre(() => repondre(null));   // « Retour » du téléphone = fermer
     return () => { sortir(); window.removeEventListener("keydown", onKey); };
   }, [demande, repondre]);
 
@@ -129,7 +130,7 @@ export function ConfirmHost() {
   return (
     <div
       role="alertdialog" aria-modal="true" aria-labelledby="dp-confirm-titre"
-      onClick={(e) => { if (e.target === e.currentTarget) repondreClic(false); }}
+      onClick={(e) => { if (e.target === e.currentTarget) repondreClic(null); }}
       style={{
         position: "fixed", inset: 0, zIndex: 100001,
         background: "rgba(0,0,0,0.72)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",

@@ -1,6 +1,6 @@
 // ── LE CLASSEMENT DRIX : QUI EST CLASSÉ, À QUELLE PLACE, ET CE QUI A BOUGÉ ─────
 // Que du calcul : aucune lecture ici (voir lectures.js), pour que les tests tournent sans réseau.
-import { FENETRE, completer, doublettesDe } from "./doublettes.js";
+import { FENETRE, completer, doublettesDe, heuresEcrites } from "./doublettes.js";
 import { DRIX_DEPART } from "./grades.js";
 
 export const SEMAINE = 7 * 86400000;
@@ -42,11 +42,14 @@ const parOrdre = (a, b) => b.drix - a.drix || a.pseudo.localeCompare(b.pseudo, "
 // cartes : les doublettes lues au Comptoir depuis `luDepuis` ; null si la lecture a échoué.
 export const composer = ({ joueurs, mouvements, cartes = [], debut = 0, maintenant = Date.now(), luDepuis = maintenant - FENETRE }) => {
   const limite = maintenant - SEMAINE, repere = debut <= limite;   // saison trop jeune : rien à comparer
-  const saison = mouvements.filter((m) => m.resultat !== "saison" && num(m.date) >= debut), jouees = (cartes || []).filter((c) => c.date >= debut);
-  const lignes = {}, retrouvees = [], trous = {}, compte = new Map();
+  const saison = mouvements.filter((m) => m.resultat !== "saison" && num(m.date) >= debut);
+  // Une carte dont les quatre joueurs ont déjà leur ligne n'apprend plus rien, même si l'un a changé de pseudo.
+  const ecrites = new Map(); heuresEcrites(saison).forEach((t) => ecrites.set(t, (ecrites.get(t) || 0) + 1));
+  const jouees = (cartes || []).filter((c) => c.date >= debut && !(ecrites.get(c.date) >= 4));
+  const lignes = {}, retrouvees = [], trous = {}, compte = new Map(jouees.map((c) => [c, ecrites.get(c.date) || 0]));
   saison.forEach((m) => (lignes[m.joueur_id] ||= []).push(m));
   joueurs.forEach((j) => {
-    const r = completer(lignes[j.id] || [], doublettesDe(jouees, j.pseudo), num(j.drix ?? DRIX_DEPART), { debut, luDepuis });
+    const r = completer(lignes[j.id] || [], doublettesDe(jouees, j.pseudo, lignes[j.id]), num(j.drix ?? DRIX_DEPART), { debut, luDepuis });
     trous[j.id] = r.trous;
     r.lignes.forEach((l) => { if (l.carte) { compte.set(l.carte, (compte.get(l.carte) || 0) + 1); retrouvees.push({ ...l, joueur_id: j.id }); } });
   });
