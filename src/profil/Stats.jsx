@@ -1,15 +1,15 @@
-// ── STATISTIQUES : LA PAGE « STATS » ET L'ONGLET « STATISTIQUES » D'UNE FICHE ──
-// Mêmes sections, mêmes calculs ; seul le joueur change. Une mesure sans donnée n'apparaît pas.
-import { useMemo, useState } from "react";
-import { dbJ, depuisReset } from "../AppJoueurs";
-import { confirmer } from "../uiConfirm";
-import { Attente, Deplier, Indicateurs, Lignes, Panne, Perime, Section, Vide } from "./Composants";
+// ── L'ONGLET « STATISTIQUES » DE LA FICHE D'UN JOUEUR ───────────────────────────
+// Ma page « Mes statistiques » est dans src/stats ; les deux lisent calculerStats. Une mesure sans donnée
+// n'apparaît pas.
+import { useMemo } from "react";
+import { depuisReset } from "../AppJoueurs";
+import { Attente, Deplier, Lignes, Panne, Section } from "./Composants";
 import { CourbeDrix, CourbeMoyenne } from "./Courbes";
 import { courbeDrix } from "./courbe.js";
 import { parcours } from "../classement/doublettes.js";
-import { cleDe, estRelu, lireBadges, lireBase, lireMouvements, lireSorties, lireVisites, mesBadges, preparer, useLecture } from "./donnees.js";
+import { cleDe, lireMouvements, lireSorties, useLecture } from "./donnees.js";
 import { sortiesFrequentes, statsDrix } from "./statsJoueur.js";
-import { VIDE, accord, compte, dateCourte, dateLongue, duree, nombre, pourcent, signe } from "./formats.js";
+import { VIDE, compte, dateCourte, dateLongue, duree, nombre, pourcent, signe } from "./formats.js";
 import { useEtatEcran } from "./memoire.js";
 import { pageJoueur } from "./liens.js";
 
@@ -18,27 +18,25 @@ const Lien = ({ r, setPage }) => (r.id ? <button type="button" className="pf-lie
 const positif = (n) => (n > 0 ? nombre(n) : null);
 
 const RESULTAT = { victoire: "Victoire", defaite: "Défaite", annule: "Match annulé, DRIX rendus" };
-const Mouvements = ({ liste }) => (
+export const Mouvements = ({ liste }) => (
   <Lignes lignes={liste.map((m) => [`${m.resultat === "annule" ? "" : `${m.adversaire_pseudo || "Joueur"} · `}${dateCourte(m.date)}`, `${signe(m.variation)}`,
     // Sans match lié (Speedrun, geste de l'administrateur) : ni victoire ni défaite.
     `${m.duel_id == null ? "" : `${RESULTAT[m.resultat] || "Autre mouvement"} · `}${nombre(m.drix_avant)} puis ${nombre(m.drix_apres)} DRIX`])}/>
 );
 
 // Sans aucun match, les sections tirées des matchs ne s'affichent pas ; le reste (DRIX, doubles de
-// sortie, bars, tournois, badges) existe quand même : partie libre, bot, Speedrun, tournoi.
-export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi, setPage, comparer = null }) => {
+// sortie) existe quand même : partie libre, bot, Speedrun.
+export const SectionsStats = ({ page, moi, joueur, base, s, setPage, comparer = null }) => {
   const id = joueur.id, drix = joueur.drix ?? 1000;
   const mvts = useLecture(cleDe(moi, id, "mouvements"), () => lireMouvements(id));
   const sorties = useLecture(cleDe(moi, id, "sorties"), () => lireSorties(id), true, base.resetAt);   // relu après une remise à zéro
-  const visites = useLecture(cleDe(moi, id, "visites"), () => lireVisites(id), estMoi);
-  const badges = useLecture(cleDe(moi, id, "badges"), () => lireBadges(base), estMoi && relue, base);
   const [ouvert, setOuvert] = useEtatEcran(page, "mouvements", false);
   const tous = useMemo(() => (mvts.valeur?.mouvements || []).filter((m) => m.resultat !== "saison"), [mvts.valeur]), liste = useMemo(() => depuisReset(tous, base.resetAt), [tous, base.resetAt]);
   const trajet = useMemo(() => parcours(mvts.valeur?.mouvements, mvts.valeur?.cartes, joueur.pseudo, drix), [mvts.valeur, joueur.pseudo, drix]), chemin = useMemo(() => depuisReset(trajet.lignes, base.resetAt), [trajet, base.resetAt]);
   const sept = useMemo(() => courbeDrix(chemin, drix, "7j", Date.now(), trajet.doute), [chemin, drix, trajet]);
   const d = useMemo(() => statsDrix(liste, { drix, tous }), [liste, tous, drix]);
   const f = s.fermeture, sc = s.scoring, m = s.moyMatch, a = s.activite, r = s.rivaux, sortie = sortiesFrequentes(sorties.valeur);
-  const mm = s.moyVolee, joue = s.matchs > 0, nbBadges = estMoi && badges.valeur ? mesBadges(id, badges.valeur.acquis).length : 0;
+  const mm = s.moyVolee, joue = s.matchs > 0;
   const depuis = s.resetAt > 0 || comparer?.resetAt > 0 ? "depuis le premier match ou la dernière remise à zéro de chacun" : "sur l'ensemble des matchs de chacun";
   return (
     <div className="pf-sections">
@@ -78,6 +76,7 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
           ["Meilleur match", pts(m.meilleurMatch)], ["Meilleure manche", pts(m.meilleureManche)], ["Meilleure journée", pts(m.meilleurJour)],
           ["Meilleur mois", pts(m.meilleurMois?.valeur), m.meilleurMois && new Date(m.meilleurMois.date).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })],
           ...m.paliers.map(([p, n]) => [`Matchs à ${nombre(p)} de moyenne ou plus`, nombre(n)]),
+          ["Manches écartées", positif(s.ecartees.length), "nombre de fléchettes impossible : ni record, ni moyenne par match"],
         ]}/>
       </Section>}
       {sc.volees > 0 && (
@@ -130,66 +129,19 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
         <Lignes lignes={[
           ["Rival principal", r.principal && <Lien r={r.principal} setPage={setPage}/>, r.principal && compte(r.principal.matchs, "match")],
           ["Le plus battu", r.prefere && <Lien r={r.prefere} setPage={setPage}/>, r.prefere && compte(r.prefere.victoires, "victoire")],
-          [`Gagne le plus contre ${estMoi ? "toi" : joueur.pseudo}`, r.bourreau && <Lien r={r.bourreau} setPage={setPage}/>, r.bourreau && compte(r.bourreau.defaites, "défaite")],
+          [`Gagne le plus contre ${joueur.pseudo}`, r.bourreau && <Lien r={r.bourreau} setPage={setPage}/>, r.bourreau && compte(r.bourreau.defaites, "défaite")],
           ["Adversaires rencontrés", nombre(r.affrontes)], ["Adversaires battus", nombre(r.battus)],
           ["Jamais perdu contre", r.jamaisPerdu > 0 && compte(r.jamaisPerdu, "joueur"), "au moins 5 matchs ensemble"],
         ]}/>
       </Section>}
-      {(joue || visites.valeur > 0 || badges.valeur?.tournois > 0 || nbBadges > 0) && <Section titre="Activité">
+      {joue && <Section titre="Activité">
         <Lignes lignes={[
-          ["Dernier match", joue && dateLongue(s.dernier.date)],
+          ["Dernier match", dateLongue(s.dernier.date)],
           ["Temps de jeu", a.tempsMin > 0 && duree(a.tempsMin), "estimé, environ 22 secondes par volée"],
           ["Jour préféré", a.jour], ["Heure préférée", a.heure != null && `${nombre(a.heure)} h`],
           ["Plus longue session", a.sessionMin > 0 && duree(a.sessionMin)], ["Jours de suite", a.joursDeSuite > 0 && compte(a.joursDeSuite, "jour")],
-          ["Bars visités", visites.valeur > 0 && nombre(visites.valeur)], [accord(badges.valeur?.tournois, "Tournoi joué", "Tournois joués"), positif(badges.valeur?.tournois)],
-          ["Badges acquis", positif(nbBadges)],
         ]}/>
       </Section>}
-    </div>
-  );
-};
-
-// ── Remise à zéro : rien n'est effacé en base, on repart d'une date (dbJ.resetStats) ──
-const RemiseAZero = ({ joueur, base, onFait }) => {
-  const [enCours, setEnCours] = useState(false);
-  const lancer = async () => {
-    if (enCours) return;
-    if (!(await confirmer("Repartir à 0 ?\nEs-tu sûr de vouloir repartir à 0 ?\nTes matchs, victoires, défaites, moyennes et séries seront remis à zéro.", { danger: true, ok: "Oui, continuer", annuler: "Annuler" }))) return;
-    if (!(await confirmer("Vraiment sûr ?\nEs-tu vraiment sûr ? C'est définitif : tes statistiques repartent de zéro.\nTes DRIX, ton XP et tes badges sont conservés.", { danger: true, ok: "Oui, je remets à zéro", annuler: "Non, je garde tout" }))) return;
-    setEnCours(true);
-    try {
-      await dbJ.resetStats(joueur.id, await dbJ.getStats(joueur.id));   // compteurs relus : un match joué depuis serait perdu
-      window.dpToast?.("C'est fait : tes stats repartent de zéro", "success");
-    } catch {
-      // Deux écritures (la date, puis les compteurs) : la première a pu passer. On le dit.
-      const t = await dbJ.getStatsResetAt(joueur.id).catch(() => 0);
-      window.dpToast?.(t > 0 && t !== base.resetAt ? "Remise à zéro faite à moitié (réseau ?) : appuie encore une fois pour finir" : "Impossible de remettre à zéro pour l'instant. Réessaie plus tard.", "error");
-    }
-    setEnCours(false); onFait();
-  };
-  return (
-    <Section titre="Repartir à zéro" note={base.resetAt > 0 ? `Dernière remise à zéro : ${dateLongue(base.resetAt)}` : null}>
-      <p className="pf-leg" style={{ marginBottom: 10 }}>Remet tes matchs, victoires, défaites, moyennes et séries à zéro. Tes DRIX, ton XP et tes badges restent.</p>
-      <button type="button" className="rf-bouton contour danger" disabled={enCours} onClick={lancer}>{enCours ? "Remise à zéro…" : "Réinitialiser mes stats"}</button>
-    </Section>
-  );
-};
-
-export const PageStats = ({ joueur, setPage, page = "profil-stats" }) => {
-  const base = useLecture(cleDe(joueur, joueur.id, "base"), () => lireBase(joueur.id));
-  const prep = useMemo(() => (base.valeur?.joueur ? preparer(base.valeur) : null), [base.valeur]);
-  return (
-    <div className="rf pf">
-      <div className="pf-barre"><h1 className="pf-barre-titre">Mes statistiques</h1><button type="button" className="pf-lien" style={{ marginRight: 10 }} onClick={() => setPage("mon-profil")}>Mon profil</button></div>
-      {base.etat === "charge" ? <Attente/> : !prep ? <Panne texte="Impossible de charger tes statistiques." onReessayer={base.relire}/> : (<>
-        <Perime lecture={base}/>
-        <Indicateurs s={prep.stats}/>
-        {!prep.stats.matchs && (base.valeur.resetAt > 0
-          ? <Vide titre="Aucun match depuis ta remise à zéro" texte="Tes courbes et tes chiffres repartiront à ta prochaine partie."><button type="button" className="rf-bouton" onClick={() => setPage("jeux")}>Jouer une partie</button></Vide>
-          : <Vide titre="Pas encore de match" texte="Tes courbes et tes chiffres arriveront dès ta première partie."><button type="button" className="rf-bouton" onClick={() => setPage("jeux")}>Jouer ma première partie</button></Vide>)}
-        <SectionsStats page={page} moi={joueur} joueur={base.valeur.joueur} base={base.valeur} relue={estRelu(base)} s={prep.stats} estMoi setPage={setPage}/>
-        {(prep.stats.matchs > 0 || base.valeur.resetAt > 0) && <RemiseAZero joueur={joueur} base={base.valeur} onFait={base.relire}/>}
-      </>)}
     </div>
   );
 };

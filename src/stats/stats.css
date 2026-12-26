@@ -1,0 +1,186 @@
+/* ── MES STATISTIQUES (V6.3). Préfixe st-, toujours dans .rf.pf ──────────────────
+   Bases reprises : profil.css (cartes, onglets, lignes) et duel/commun.css (laiton, boutons). */
+.rf.st { --st-bord: var(--du-laiton-doux); }
+.rf.st .pf-carte { border-color: var(--st-bord); }
+.rf .st-orange { flex: none; color: var(--rf-action); }
+.rf.st small { display: block; color: var(--rf-second); font-size: 13px; font-weight: 500; line-height: 1.35; }
+
+/* ── Haut ── */
+.rf .st-haut { display: flex; align-items: center; gap: 4px; min-height: 46px; margin: 0 -12px -4px; }
+.rf .st-haut h1 { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; margin: 0; font-size: clamp(20px, 6.2vw, 26px); font-weight: 800; letter-spacing: -.01em; line-height: 1.15; outline-offset: 4px; }
+
+/* Les cinq onglets dans un cadre de laiton. Collants, comme sur les profils (`contents` : la barre reste
+   accrochée à la page, pas à ce petit cadre). */
+.rf .st-onglets { display: contents; }
+.rf .st-onglets .pf-onglets { margin: 0 -16px; padding: 4px 16px; border: 0; }
+.rf .st-onglets .pf-onglets button { flex: 1 0 auto; min-height: 44px; padding: 0 9px; border: solid var(--st-bord); border-width: 1px 0; background: #111116; font-size: 15px; }
+.rf .st-onglets .pf-onglets button:first-child { border-left-width: 1px; border-radius: 13px 0 0 13px; }
+.rf .st-onglets .pf-onglets button:last-child { border-right-width: 1px; border-radius: 0 13px 13px 0; }
+.rf .st-onglets .pf-onglets button[aria-selected="true"] { border: 1px solid #FFB067; border-radius: 12px; background: linear-gradient(#C75A12, #8E3B07); color: #FFF; }
+.rf .st-onglets .pf-onglets button[aria-selected="true"]::after { content: none; }
+
+.rf .st-periode { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 7px 14px; border: 1px solid var(--st-bord); border-radius: 14px; background: #111116; text-align: left; cursor: pointer; touch-action: manipulation; }
+.rf .st-periode > svg { flex: none; }
+.rf .st-periode b { font-size: 16px; font-weight: 700; }
+.rf .st-qui { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.rf .st-qui b { display: block; }
+.rf .st-fin { flex: none; text-align: right; }
+.rf .st-fin b { display: block; white-space: nowrap; }
+
+.rf .st-options { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rf .st-options legend { margin-bottom: 6px; padding: 0; font-weight: 800; }
+.rf .st-options.en-ligne { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.rf .st-option { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 14px; border: 1px solid #5a5a68; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+.rf .st-option small { display: block; color: var(--rf-second); font-size: 13px; line-height: 1.35; }
+.rf .st-option:has(input:checked) { border-color: var(--rf-action); background: rgba(255, 133, 27, .14); }
+.rf .st-option:has(input:checked) .st-qui b::after { content: " ✓"; color: var(--rf-action); }
+.rf .st-option:has(input:focus-visible) { outline: 3px solid var(--rf-texte); outline-offset: 2px; }
+.rf .st-option:has(input:disabled) { border-style: dashed; color: var(--rf-second); cursor: default; }
+
+/* ── Cartes ── */
+.rf .st-cols { display: grid; gap: var(--pf-ecart); }
+.rf .st-carte { display: grid; gap: 10px; align-content: start; }
+.rf .st-tete { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rf .st-tete h2 { flex: 1; min-width: 0; font-size: 19px; }
+.rf .st-tete .rf-illu { flex: none; width: 48px; height: 48px; margin: -6px 0; }
+.rf .st-tete:has(.st-mesure) { flex-wrap: wrap; } .rf .st-tete:has(.st-mesure) h2 { flex: 1 0 auto; }
+.rf .st-grand { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.rf .st-grand strong { font-size: 42px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.rf.st .st-ecart { display: inline-block; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.rf.st .st-ecart.plus { color: #6FD79A; } .rf.st .st-ecart.moins { color: #FF9A91; }
+.rf .st-sous { margin-top: 8px; }
+.rf .st-rien { padding: 28px 0; text-align: center; }
+.rf .st-info { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--rf-bord); border-radius: 12px; background: var(--rf-fond); font-size: 14px; line-height: 1.4; }
+.rf .st-info > svg { flex: none; margin-top: 1px; color: var(--rf-dore); }
+.rf .st-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.rf .st-duo svg { flex: none; }
+
+/* ── DRIX d'aujourd'hui ── */
+.rf .st-drix { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; width: 100%; text-align: left; cursor: pointer; touch-action: manipulation; }
+.rf .st-drix > span { min-width: 0; }
+.rf .st-blason { grid-row: 1 / span 3; }
+.rf .st-nom b { display: block; font-size: 22px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.rf .st-nom b.long { font-size: 17px; }
+.rf .st-nom > span { color: var(--rf-dore); font-weight: 700; }
+.rf .st-total { padding-left: 14px; border-left: 1px solid var(--du-laiton); text-align: center; line-height: 1.1; }
+.rf .st-total b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.rf .st-total span { font-weight: 800; }
+.rf .st-jauge { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.rf .st-jauge b { color: var(--rf-action); font-size: 17px; }
+.rf .st-jauge > i { flex: 1; height: 13px; border-radius: 7px; background: #4A3A2E; overflow: hidden; }
+.rf .st-jauge > i > i { display: block; height: 100%; border-radius: 7px; background: var(--rf-action); }
+.rf .st-avant { grid-column: 2 / -1; font-size: 15px; text-align: right; }
+.rf .st-place { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rf-bord); }
+.rf .st-place small { flex: 1; }
+.rf .st-place svg { flex: none; }
+
+/* ── Quatre chiffres ── */
+.rf .st-quatre { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rf .st-chiffre { display: flex; align-items: center; gap: 9px; padding: 10px; text-align: left; line-height: 1.25; cursor: pointer; touch-action: manipulation; }
+.rf .st-chiffre > span { min-width: 0; }
+.rf .st-valeurs + span { display: block; font-size: 15px; letter-spacing: -.01em; }
+.rf .st-valeurs { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; }
+.rf .st-valeurs b { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+@media (hover: hover) { .rf :is(.st-chiffre, .st-drix, .st-periode):hover { border-color: var(--du-laiton); } }
+
+/* ── Progression ── */
+.rf .st-mesure { flex: 0 1 164px; width: 164px; min-width: 140px; min-height: 44px; padding: 4px 8px; border-color: var(--st-bord); font-size: 15px; text-overflow: ellipsis; }
+.rf .st-courbe { border-radius: 10px; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.rf .st-courbe svg { display: block; max-width: 100%; }
+.st-courbe text { fill: var(--rf-second); -webkit-text-fill-color: initial; font-size: 13px; font-weight: 600; }
+.st-courbe .grille { stroke: var(--rf-bord); stroke-width: 1; }
+.st-courbe .aire { fill: var(--rf-action); opacity: .13; }
+.st-courbe .trait { fill: none; stroke: var(--rf-action); stroke-width: 2.4; stroke-linecap: round; }
+.st-courbe .trait.trou { stroke-dasharray: 2 6; }
+.st-courbe .saison { stroke: var(--rf-violet); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.st-courbe .repere { stroke: var(--rf-texte); stroke-width: 1; opacity: .55; }
+.st-courbe .point { fill: var(--rf-texte); stroke: var(--rf-action); stroke-width: 2.5; }
+.rf .st-point { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
+.rf .st-point p { flex: 1; min-width: 0; min-height: 86px; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
+.rf .st-point p > * { display: block; }
+.rf .st-point p b { font-size: 20px; font-weight: 800; }
+.rf .st-tableau { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.35; }
+.rf .st-tableau :is(th, td) { padding: 7px 6px 7px 0; border-bottom: 1px solid var(--rf-bord); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.rf .st-tableau :is(th, td):last-child { padding-right: 0; text-align: right; white-space: nowrap; font-weight: 800; }
+.rf .st-tableau tbody th { white-space: nowrap; }
+
+/* ── Coach ── */
+.rf .st-coach { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px 16px; align-items: center; }
+.rf .st-coach-image { align-self: stretch; display: flex; align-items: center; padding-right: 14px; border-right: 1px solid var(--st-bord); }
+.rf .st-coach-image .rf-illu { width: 100%; height: auto; }
+.rf .st-coach-texte h2 { display: flex; align-items: center; gap: 10px; font-size: 21px; }
+.rf .st-coach-mot { margin-top: 4px; font-size: 17px; font-style: italic; line-height: 1.3; }
+.rf .st-coach-suite { grid-column: 1 / -1; display: grid; gap: 10px; }
+.rf .st-action { min-height: 52px; font-size: 18px; }
+.rf .st-objectif { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 12px; border: 1px solid var(--rf-bord); border-radius: 12px; background: var(--rf-fond); }
+.rf .st-objectif p { flex: 1; min-width: 0; line-height: 1.3; }
+
+/* ── Listes de matchs et de records : toute la ligne se touche ── */
+.rf .st-liste { display: grid; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.rf .st-liste > li + li { border-top: 1px solid var(--rf-bord); }
+.rf .st-ligne { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 0; background: none; border: 0; text-align: left; line-height: 1.3; }
+.rf button.st-ligne { cursor: pointer; touch-action: manipulation; }
+.rf .st-ligne > svg { flex: none; margin-left: -4px; color: var(--rf-second); }
+.rf .st-ligne .st-valeur { font-size: 18px; font-weight: 800; }
+.rf.st .pf-variation { color: var(--rf-second); font-weight: 800; }
+.rf.st .pf-variation.plus, .pf-fenetre .st-match .plus { color: #6FD79A; } .rf.st .pf-variation.moins, .pf-fenetre .st-match .moins { color: #FF9A91; }
+
+/* ── Tranches de scores ── */
+.rf .st-tranches { display: grid; gap: 4px; margin: 0; }
+.rf .st-tranches > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; }
+.rf .st-tranches dt { font-weight: 700; white-space: nowrap; }
+.rf .st-tranches dd { display: grid; grid-template-columns: minmax(0, 1fr) 40px 44px; align-items: center; gap: 8px; margin: 0; text-align: right; }
+.rf .st-barre { display: block; height: 14px; border-radius: 7px; background: #2A2A33; overflow: hidden; }
+.rf .st-barre > span { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #F26A0B, #FF9A3D); }
+
+/* ── Finitions ── */
+.rf .st-reussite { display: flex; align-items: center; gap: 14px; }
+.rf .st-reussite .rf-illu { flex: none; width: 72px; height: 72px; }
+.rf .st-reussite .st-grand strong { font-size: 38px; } .rf .st-reussite p > b { white-space: nowrap; }
+/* La cible est posée sur le pub ; le fondu évite toute coupure nette. Elle garde toute la largeur : chaque quartier reste assez grand pour un doigt. */
+.rf .st-cible { position: relative; isolation: isolate; display: flex; justify-content: center; margin: 0 -16px; padding: 6px 8px; overflow: hidden; }
+.rf .st-decor { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.rf .st-cible .du-cible { max-width: 440px; }
+.rf .st-double { display: grid; grid-template-columns: 46px minmax(0, 1fr) 34px; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 46px; margin: 0 -8px; padding: 0 8px; background: none; border: 1.5px solid transparent; border-radius: 12px; text-align: left; cursor: pointer; touch-action: manipulation; }
+.rf .st-double b { font-size: 17px; font-weight: 800; }
+.rf .st-double > :last-child { text-align: right; }
+.rf .st-double[aria-pressed="true"] { border-color: var(--rf-action); background: rgba(255, 133, 27, .12); }
+.rf .st-doubles .st-liste > li + li { border-top-color: transparent; }
+.rf .st-travail { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.rf .st-travail p { flex: 1 1 130px; min-width: 0; }
+.rf .st-travail p > * { display: block; }
+.rf .st-travail b { font-size: 21px; font-weight: 800; line-height: 1.2; }
+.rf .st-travail .st-action { flex: 1 1 190px; width: auto; }
+
+/* ── Duels ── */
+.rf .st-rivaux { gap: 8px; }
+.rf .st-rivaux > li + li { border-top: 1px solid var(--st-bord); }
+.rf .st-rival { padding: 4px 14px; }
+.rf .st-rival-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; flex: 1; min-width: 0; padding: 6px 0; }
+.rf .st-rival-tete .st-qui { flex: 1 1 130px; }
+.rf .st-rival .pf-suite { gap: 4px; } .rf .st-rival .st-rival-tete .pf-vd { width: 24px; height: 24px; font-size: 13px; }
+.rf .st-rival details > div { display: grid; gap: 10px; padding-bottom: 10px; }
+
+/* ── Détail d'un match (dans une fenêtre, donc hors de .st) ── */
+.pf-fenetre .st-match { display: flex; align-items: center; gap: 12px; }
+.pf-fenetre .st-match > b { font-size: 34px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.pf-fenetre .st-match small { display: block; font-size: 14px; }
+
+.rf .st-ancre { scroll-margin-top: calc(var(--pf-haut) + 60px); outline: none; }
+
+/* ── Largeurs ── */
+@media (max-width: 359px) {
+  .rf .st-chiffre { gap: 8px; padding: 12px 8px; } .rf .st-chiffre > svg { width: 24px; } .rf .st-valeurs b { font-size: 25px; }
+  .rf .st-blason { width: 66px !important; height: 66px !important; } .rf .st-drix { column-gap: 10px; } .rf .st-total { padding-left: 10px; } .rf .st-total b { font-size: 25px; } .rf .st-nom b { font-size: 19px; }
+  .rf .st-coach { grid-template-columns: 84px minmax(0, 1fr); }
+  .rf .st-tranches > div { grid-template-columns: 80px minmax(0, 1fr); } .rf .st-tranches dt { font-size: 15px; letter-spacing: -.02em; } .rf .st-tranches dd { grid-template-columns: minmax(0, 1fr) 34px 40px; gap: 6px; }
+}
+@media (min-width: 768px) { .rf .st-rival { padding: 6px 18px; } }
+@media (min-width: 900px) {
+  .rf .st-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .rf .st-cible { margin: 0; border-radius: var(--rf-rayon); }
+  .rf .st-onglets .pf-onglets { max-width: 640px; }
+  .rf .st-periode { width: calc(50% - var(--pf-ecart) / 2); }
+  .rf .st-cols.bilan { grid-template-rows: auto 1fr; } .rf .st-cols.bilan > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  .rf .st-cols:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 560px); }
+}

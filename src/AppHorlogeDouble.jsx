@@ -25,7 +25,10 @@ const fmtMs = (ms) => {
 };
 
 // ── Composant principal ───────────────────────────────────────────────────────
-export const HorlogeDouble = ({ setPage, joueur = null }) => {
+// `cible` : 1 à 20, 25 (bull) ou 50 (double bull) = un seul double, autant de fois qu'on veut (ouvert
+// depuis Stats). Sans cible, ou avec un numéro inconnu : l'horloge complète, inchangée.
+export const HorlogeDouble = ({ setPage, joueur = null, cible = null }) => {
+  const seule = TARGETS.find((t) => t.zone === cible) || null;
   const [phase, setPhase]         = useState("intro");      // intro|running|confirming|between|results
   const [targetIdx, setTargetIdx] = useState(0);
   const [chronoStart, setChronoStart] = useState(null);
@@ -36,8 +39,11 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
   const [currentDarts, setCurrentDarts] = useState(0);     // fléchettes déjà lancées sur la cible en cours
   const [missFlash, setMissFlash]   = useState(false);      // flash rouge après un miss
   const timerRef = useRef(null);
+  // « Terminer » apparaît là où l'on vient de toucher 1, 2 ou 3 : un double appui ne doit pas finir la série.
+  const affiche = useRef(0);
+  useEffect(() => { affiche.current = Date.now(); }, [phase]);
 
-  const target = TARGETS[targetIdx];
+  const target = seule || TARGETS[targetIdx];
 
   // ── Tick chrono ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -73,6 +79,7 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
     setResults(newResults);
     setLastResult(res);
     setCurrentDarts(0);
+    if (seule) { setPhase("between"); return; }
     if (targetIdx === TARGETS.length - 1) { setPhase("results"); return; }
     setTargetIdx(i => i + 1);
     setPhase("between");
@@ -122,12 +129,42 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
   const wrap = (children) => (
     <div style={{ maxWidth: 480, margin: "0 auto", padding: "24px 16px", paddingBottom: 80 }}>
       <button onClick={() => setPage("jeux-flechettes")}
-        style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", marginBottom:16, fontSize:13, display:"flex", alignItems:"center", gap:6, padding:0 }}>
+        style={{ background:"none", border:"none", color:C.muted, cursor:"pointer", marginBottom:16, fontSize:13, display:"flex", alignItems:"center", gap:6, padding:0, ...(seule && { minHeight:44, marginTop:-14, marginBottom:2 }) }}>
         <ArrowLeft size={16}/> Retour
       </button>
       {children}
     </div>
   );
+
+  // ── UN SEUL DOUBLE : l'entrée, puis le bilan après chaque réussite ────────────
+  if (seule && (phase === "intro" || phase === "between")) {
+    const { totalDarts, totalMisses } = calcStats(), nb = results.length, meilleur = nb ? Math.min(...results.map((r) => r.darts)) : 0;
+    const fl = (n) => `${n} fléchette${n > 1 ? "s" : ""}`;
+    return wrap(
+      <>
+        <h1 style={{ fontWeight:900, fontSize:24, marginBottom:4, display:"flex", alignItems:"center", gap:8 }}>
+          <Clock size={24} color="#a78bfa"/> {seule.label}
+        </h1>
+        <p style={{ color:C.muted, fontSize:14, marginBottom:20, lineHeight:1.6 }}>
+          {nb ? `Touché en ${fl(lastResult.darts)} et ${fmtMs(lastResult.timeMs).replace(".", ",").replace(/s$/, " s")}.` : "Vise toujours le même double, autant de fois que tu veux. Quand tu le touches, appuie sur « Je l'ai !!! ». Trois fléchettes ratées : appuie sur « Miss »."}
+        </p>
+        <div style={{ background:`linear-gradient(135deg,${seule.color}22,${seule.color}08)`, border:`2px solid ${seule.color}66`, borderRadius:20, padding:"26px 20px", textAlign:"center", marginBottom:20 }}>
+          <div style={{ fontWeight:900, fontSize:56, color:seule.color, lineHeight:1, marginBottom:8 }}>{seule.short}</div>
+          <div style={{ fontSize:15, color:"#cbd5e1", lineHeight:1.6 }}>{nb
+            ? <><b>{nb} réussite{nb > 1 ? "s" : ""} en {fl(totalDarts)}</b><br/>{totalMisses} volée{totalMisses > 1 ? "s" : ""} ratée{totalMisses > 1 ? "s" : ""} · au mieux {fl(meilleur)}</>
+            : "Cet entraînement ne change ni tes DRIX ni tes statistiques."}</div>
+        </div>
+        <button onClick={handleStart}
+          style={{ width:"100%", background:"linear-gradient(135deg,#a78bfa,#7c3aed)", border:"none", color:"#fff", borderRadius:16, padding:"18px", fontSize:18, fontWeight:900, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:10, touchAction:"manipulation" }}>
+          <Timer size={22}/> {nb ? "Encore une fois" : "Commencer"}
+        </button>
+        {nb > 0 && <button onClick={() => { if (Date.now() - affiche.current > 400) setPage("jeux-flechettes"); }}
+          style={{ width:"100%", marginTop:12, background:"#1a1a1a", border:`1px solid ${C.border}`, color:"#cbd5e1", borderRadius:14, padding:"16px", fontSize:16, fontWeight:700, cursor:"pointer", touchAction:"manipulation" }}>
+          Terminer
+        </button>}
+      </>
+    );
+  }
 
   // ── INTRO ────────────────────────────────────────────────────────────────────
   if (phase === "intro") return wrap(
@@ -183,9 +220,9 @@ export const HorlogeDouble = ({ setPage, joueur = null }) => {
 
       {/* Progression */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
-        <span style={{ fontSize:13, color:C.muted }}>{targetIdx + 1} / {TARGETS.length}</span>
+        <span style={{ fontSize:13, color:C.muted }}>{seule ? `${results.length} réussite${results.length > 1 ? "s" : ""}` : `${targetIdx + 1} / ${TARGETS.length}`}</span>
         <div style={{ display:"flex", gap:3 }}>
-          {TARGETS.map((t, i) => (
+          {!seule && TARGETS.map((t, i) => (
             <div key={i} style={{ width:6, height:6, borderRadius:"50%",
               background: i < targetIdx ? "#22c55e" : i === targetIdx ? target.color : "#2a2a2a" }}/>
           ))}
