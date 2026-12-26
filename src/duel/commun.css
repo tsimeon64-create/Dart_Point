@@ -18,7 +18,7 @@
 .rf :is(.du-action, .du-contour):active:not(:disabled) { transform: scale(.985); }
 
 .du-rond { display: inline-block; flex: none; }
-.du-rond .rf-avatar { width: var(--du-t); height: var(--du-t); }
+.du-rond .rf-avatar { display: block; width: var(--du-t); height: var(--du-t); }
 .du-rond .rf-avatar > span:first-child { border: 3px solid var(--du-j); font-size: calc(var(--du-t) * .34); }
 .du-plaque { display: inline-flex; max-width: 100%; min-width: 0; padding: 4px 12px; border: 2px solid var(--du-j); border-radius: 10px; background: color-mix(in srgb, var(--du-j) 16%, #0B0B0F); color: var(--rf-texte); font-weight: 800; }
 .du-plaque > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

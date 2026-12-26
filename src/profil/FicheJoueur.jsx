@@ -1,5 +1,5 @@
 // ── FICHE D'UN AUTRE JOUEUR : « quel est son niveau, comment joue-t-il, comment le défier ? » ──
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Bot, Check, Clock, MessageCircle, Swords, UserPlus, UserRoundCheck, Wifi, X } from "lucide-react";
 import { dbAmis, sbJ } from "../AppJoueurs";
 import { demanderConnexion } from "../refonte/destination";
@@ -10,7 +10,8 @@ import { PanneauBadges } from "./Badges";
 import { PanneauHistorique } from "./Historique";
 import { InfosJoueur } from "./Infos";
 import { SectionsStats } from "./Stats";
-import { FenetreDefi, MatchOuvert } from "./FenetreDefi";
+import { MatchOuvert } from "../duel/MatchOuvert";
+import { pageDuel } from "../duel/pages.js";
 import { cleDe, estRelu, lireBadges, lireBase, lireCarto, lireDuelsCommuns, lireMonDrix, lireRang, lireRelation, lireVariations, preparer, useLecture } from "./donnees.js";
 import { defisEnCours, faceAFace, texteEcart, variationsParDuel } from "./statsJoueur.js";
 import { useEtatEcran } from "./memoire.js";
@@ -55,7 +56,7 @@ const DemandeRecue = ({ moi, joueur, relation }) => {
 
 export const FicheJoueur = ({ id, moi, bars, associations, setPage, ouvrirBar, ouvrirAsso }) => {
   const page = pageJoueur(id), cle = (quoi) => cleDe(moi, id, quoi), membre = !!moi;
-  const [onglet, setOnglet] = useEtatEcran(page, "onglet", "analyse"), [defi, setDefi] = useState(false);
+  const [onglet, setOnglet] = useEtatEcran(page, "onglet", "analyse");
   const base = useLecture(cle("base"), () => lireBase(id)), b = base.valeur?.joueur && !base.valeur.joueur.anonymise ? base.valeur : null;
   const prep = useMemo(() => (b ? preparer(b) : null), [b]);
   const carto = useLecture(cle("carto"), () => lireCarto(id), !!b), rang = useLecture(cle("rang"), () => lireRang(id), !!b);
@@ -77,7 +78,7 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, ouvrirBar, o
   // Seulement une liste qu'on vient de relire : un match tout juste terminé y serait encore « ouvert ».
   const ouverts = membre && communs.frais ? defisEnCours(communs.valeur, moi.id, id) : [];
   // Un visiteur se connecte d'abord, puis revient ICI. Rien n'est lancé à sa place.
-  const connexion = () => demanderConnexion(page), agir = (f) => (membre ? f() : connexion()), defier = () => agir(() => setDefi(true));
+  const connexion = () => demanderConnexion(page), agir = (f) => (membre ? f() : connexion()), defier = () => agir(() => setPage(pageDuel(id)));
   const asso = associations.find((a) => a.slug === j.asso_slug), bar = bars.find((x) => x.slug === j.bar_slug);
   return (
     <div className="rf pf deux">
@@ -110,7 +111,6 @@ export const FicheJoueur = ({ id, moi, bars, associations, setPage, ouvrirBar, o
         </div>
       </div>
       <div className="pf-col pf-suite-gauche"><DerniersResultats s={s} carte/><InfosJoueur joueur={j} carto={carto.valeur} bar={bar} asso={asso} ouvrirBar={ouvrirBar} ouvrirAsso={ouvrirAsso}/></div>
-      {defi && membre && <FenetreDefi moi={moi} monDrix={monDrix ?? 1000} joueur={j} setPage={setPage} onFermer={() => setDefi(false)}/>}
     </div>
   );
 };

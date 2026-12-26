@@ -11,7 +11,7 @@ import { useEtatEcran } from "./memoire.js";
 import { pageJoueur } from "./liens.js";
 
 const PAR_PAGE = 30;
-const TRIS = { nom: "Nom", drix: "DRIX", matchs: "Matchs joués ensemble", victoires: "Mes victoires contre eux", defaites: "Mes défaites contre eux" };
+export const TRIS = { nom: "Nom", drix: "DRIX", matchs: "Matchs joués ensemble", victoires: "Mes victoires contre eux", defaites: "Mes défaites contre eux" };
 
 const lireAmis = async (id) => {
   const [amis, demandes, envoyees] = await Promise.all([dbAmis.getAmis(id), dbAmis.getDemandesRecues(id), sbJ(`amis?joueur_id=eq.${id}&statut=eq.en_attente&select=*`).catch(() => [])]);
@@ -21,6 +21,34 @@ const lireAmis = async (id) => {
   return { amis: amis || [], demandes: demandes || [], envoyees: envoyees || [], profils };
 };
 export const useAmis = (joueur, actif = true) => useLecture(cleDe(joueur, joueur.id, "amis"), () => lireAmis(joueur.id), actif);
+
+// La liste d'amis, ses favoris et son tri : les mêmes ici et dans « Nouveau duel » (src/duel/NouveauDuel.jsx).
+// `rivaux` = bilansContre(…) ; un favori passe toujours devant.
+export const useListeAmis = (page, joueur, valeur, rivaux) => {
+  const [tri, setTri] = useEtatEcran(page, "amis-tri", "drix");
+  const [favoris, setFavoris] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`dp_favamis_${joueur.id}`) || "[]").map(String)); } catch { return new Set(); } });
+  const liste = useMemo(() => {
+    const { amis = [], profils = {} } = valeur || {}, contre = new Map((rivaux || []).map((r) => [String(r.id), r]));
+    const l = amis.map((a) => {
+      const moiDemandeur = String(a.joueur_id) === String(joueur.id), id = moiDemandeur ? a.ami_id : a.joueur_id, p = profils[id] || {};
+      return { cle: a.id, id, pseudo: p.pseudo || (moiDemandeur ? a.ami_pseudo : a.joueur_pseudo) || "Joueur", photo: p.photo || null, drix: p.drix ?? 1000, c: contre.get(String(id)) || { matchs: 0, victoires: 0, defaites: 0 }, fav: favoris.has(String(id)) };
+    });
+    const parDrix = (a, b) => b.drix - a.drix || a.pseudo.localeCompare(b.pseudo, "fr");
+    const cmp = tri === "nom" ? (a, b) => a.pseudo.localeCompare(b.pseudo, "fr", { sensitivity: "base" }) : tri === "drix" ? parDrix : (a, b) => b.c[tri] - a.c[tri] || parDrix(a, b);
+    return l.sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || cmp(a, b));
+  }, [valeur, rivaux, favoris, tri, joueur.id]);
+  const favori = (id) => setFavoris((avant) => {
+    const s = new Set(avant), k = String(id);
+    if (!s.delete(k)) s.add(k);
+    try { localStorage.setItem(`dp_favamis_${joueur.id}`, JSON.stringify([...s])); } catch { /* stockage plein */ }
+    return s;
+  });
+  const rival = liste.reduce((r, a) => (a.c.matchs >= 3 && a.c.matchs > (r?.c.matchs || 0) ? a : r), null);
+  return { liste, tri, setTri, favori, rival };
+};
+export const Etoile = ({ ami, favori }) => (
+  <button type="button" className="rf-icone" aria-pressed={ami.fav} aria-label={`${ami.fav ? "Retirer" : "Mettre"} ${ami.pseudo} ${ami.fav ? "des" : "en"} favoris`} onClick={() => favori(ami.id)}><Star size={22} aria-hidden="true" style={{ color: ami.fav ? "var(--rf-dore)" : "var(--rf-second)" }} fill={ami.fav ? "currentColor" : "none"}/></button>
+);
 
 const Ligne = ({ p, etiquette, texte, droite, setPage, children }) => (
   <li className="rf-carte pf-joueur">
@@ -34,8 +62,8 @@ const Ligne = ({ p, etiquette, texte, droite, setPage, children }) => (
 );
 
 export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
-  const [q, setQ] = useEtatEcran(page, "amis-q", ""), [tri, setTri] = useEtatEcran(page, "amis-tri", "drix"), [n, setN] = useEtatEcran(page, "amis-n", PAR_PAGE);
-  const [favoris, setFavoris] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(`dp_favamis_${joueur.id}`) || "[]").map(String)); } catch { return new Set(); } });
+  const [q, setQ] = useEtatEcran(page, "amis-q", ""), [n, setN] = useEtatEcran(page, "amis-n", PAR_PAGE);
+  const { liste, tri, setTri, favori, rival } = useListeAmis(page, joueur, lecture.valeur, rivaux);
   const [autres, setAutres] = useState(null);   // null = rien cherché ; sinon { q, liste | erreur }
   const [occupe, setOccupe] = useState(null);
   const cherche = q.trim();
@@ -51,28 +79,10 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
     return () => { vivant = false; clearTimeout(t); };
   }, [cherche]);
 
-  const contre = useMemo(() => { const m = new Map(); (rivaux || []).forEach((r) => m.set(String(r.id), r)); return m; }, [rivaux]);
-  const liste = useMemo(() => {
-    const { amis = [], profils = {} } = lecture.valeur || {};
-    const l = amis.map((a) => {
-      const moiDemandeur = String(a.joueur_id) === String(joueur.id), id = moiDemandeur ? a.ami_id : a.joueur_id, p = profils[id] || {};
-      return { cle: a.id, id, pseudo: p.pseudo || (moiDemandeur ? a.ami_pseudo : a.joueur_pseudo) || "Joueur", photo: p.photo || null, drix: p.drix ?? 1000, c: contre.get(String(id)) || { matchs: 0, victoires: 0, defaites: 0 }, fav: favoris.has(String(id)) };
-    });
-    const parDrix = (a, b) => b.drix - a.drix || a.pseudo.localeCompare(b.pseudo, "fr");
-    const cmp = tri === "nom" ? (a, b) => a.pseudo.localeCompare(b.pseudo, "fr", { sensitivity: "base" }) : tri === "drix" ? parDrix : (a, b) => b.c[tri] - a.c[tri] || parDrix(a, b);
-    return l.sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || cmp(a, b));
-  }, [lecture.valeur, contre, favoris, tri, joueur.id]);
-
   if (lecture.etat === "charge") return <Attente hauteurs={[50, 72, 72, 72, 72]} texte="Chargement de tes amis…"/>;
   if (lecture.etat === "erreur") return <Panne texte="Impossible de charger tes amis." onReessayer={lecture.relire}/>;
   const { demandes, envoyees, profils } = lecture.valeur;
 
-  const favori = (id) => setFavoris((avant) => {
-    const s = new Set(avant), k = String(id);
-    if (!s.delete(k)) s.add(k);
-    try { localStorage.setItem(`dp_favamis_${joueur.id}`, JSON.stringify([...s])); } catch { /* stockage plein */ }
-    return s;
-  });
   const repondre = async (d, oui) => {
     if (occupe) return;
     setOccupe(d.id);
@@ -86,7 +96,6 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
 
   const bas = cherche.toLowerCase(), vus = bas ? liste.filter((a) => a.pseudo.toLowerCase().includes(bas)) : liste;
   const amisIds = new Set(liste.map((a) => String(a.id))), monDrix = joueur.drix ?? 1000;
-  const rival = liste.reduce((r, a) => (a.c.matchs >= 3 && a.c.matchs > (r?.c.matchs || 0) ? a : r), null);
   const resultat = cherche.length >= 2 && autres?.q === cherche ? autres : null;
   const inconnus = (resultat?.liste || []).filter((p) => String(p.id) !== String(joueur.id) && !amisIds.has(String(p.id)));
   const moyenne = liste.length ? Math.round(liste.reduce((x, a) => x + a.drix, 0) / liste.length) : 0;
@@ -125,7 +134,7 @@ export const PanneauAmis = ({ page, joueur, lecture, rivaux, setPage }) => {
           <Ligne key={a.cle} p={a} setPage={setPage} etiquette={a === rival ? "Rival" : null}
             texte={<><Blason drix={a.drix} size={18} style={{ verticalAlign: "-4px", marginRight: 5 }}/>{gradeDe(a.drix).titre}{a.c.matchs > 0 && <> · {compte(a.c.matchs, "match")} : {nombre(a.c.victoires)} V, {nombre(a.c.defaites)} D</>}</>}
             droite={<span className="pf-joueur-drix">{nombre(a.drix)}<span className="rf-cache"> DRIX</span><small>{ecart(a.drix)}</small></span>}>
-            <button type="button" className="rf-icone" aria-pressed={a.fav} aria-label={`${a.fav ? "Retirer" : "Mettre"} ${a.pseudo} ${a.fav ? "des" : "en"} favoris`} onClick={() => favori(a.id)}><Star size={22} aria-hidden="true" style={{ color: a.fav ? "var(--rf-dore)" : "var(--rf-second)" }} fill={a.fav ? "currentColor" : "none"}/></button>
+            <Etoile ami={a} favori={favori}/>
           </Ligne>
         ))}
       </ul>
