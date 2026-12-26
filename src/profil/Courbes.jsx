@@ -33,7 +33,7 @@ const Cadre = ({ titre, page, cle, auto, trace, decimales = 0, unite, vide, sous
   const vals = c?.points.map((p) => p.v) || [];
   return (
     <section className="pf-carte" aria-label={titre}>
-      <div className="pf-entre"><h2 className="pf-h2">{titre}</h2>{c && <p style={{ fontWeight: 800 }}>{signe(c.variation, decimales)} {unite(c.variation)} <span className="pf-mini">{NOMS[periode]}</span></p>}</div>
+      <div className="pf-entre"><h2 className="pf-h2">{titre}</h2>{c && c.variation !== null && <p style={{ fontWeight: 800 }}>{signe(c.variation, decimales)} {unite(c.variation)} <span className="pf-mini">{NOMS[periode]}</span></p>}</div>
       {c ? (<>
         {sous?.(c) && <p className="pf-mini">{sous(c)}</p>}
         <Trace c={c} decimales={decimales} resume={`${titre} ${NOMS[periode]} : de ${nombre(vals[0], decimales)} à ${nombre(vals[vals.length - 1], decimales)}. Plus bas ${nombre(Math.min(...vals), decimales)}, plus haut ${nombre(Math.max(...vals), decimales)}.`}/>
@@ -44,9 +44,9 @@ const Cadre = ({ titre, page, cle, auto, trace, decimales = 0, unite, vide, sous
   );
 };
 
-export const CourbeDrix = ({ mouvements, actuel, page }) => {
+export const CourbeDrix = ({ mouvements, doute, actuel, page }) => {
   const auto = useMemo(() => periodeDrix(mouvements), [mouvements]);
-  const trace = useMemo(() => (p) => { const c = courbeDrix(mouvements, actuel, p); return c?.nb ? c : null; }, [mouvements, actuel]);
+  const trace = useMemo(() => (p) => { const c = courbeDrix(mouvements, actuel, p, Date.now(), doute); return c?.nb ? c : null; }, [mouvements, actuel, doute]);
   return <Cadre titre="Évolution du DRIX" page={page} cle="drix" auto={auto} trace={trace} unite={() => "DRIX"}
     sous={(c) => (c.saison ? "Le DRIX est revenu à 1 000 au début de la saison : ce retour n'est pas compté dans l'écart." : null)}
     vide={(p) => (mouvements.some((m) => !estRemise(m)) ? `Aucun mouvement de DRIX ${NOMS[p]}.` : "La courbe commencera au premier match classé.")}/>;

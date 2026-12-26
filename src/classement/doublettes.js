@@ -20,7 +20,7 @@ export const doublettesDe = (cartes, pseudo) => (pseudo ? (cartes || []).flatMap
 // Rend les lignes de la plus vieille à la plus neuve, doublettes comprises, chacune avec son score
 // d'avant et d'après. Une doublette n'est ajoutée que si elle explique un SAUT de score entre deux
 // lignes : un pseudo repris par quelqu'un d'autre ne lui donne donc pas de points. `trous` : les
-// moments où score et cartes ne collent pas, à taire plutôt qu'à deviner.
+// moments où le score a bougé de `ecart` sans que les `cartes` trouvées suffisent à le dire.
 // ⚠️ Si un jour la doublette écrit sa ligne dans drix_mouvements : écarter ici les cartes d'après ce jour.
 export const completer = (mouvements, doublettes, drix, { debut = 0, luDepuis = Date.now() - FENETRE } = {}) => {
   const lignes = [], trous = [];
@@ -30,10 +30,10 @@ export const completer = (mouvements, doublettes, drix, { debut = 0, luDepuis = 
     const ecart = arrivee - niveau, d = doublettes.filter((x) => x.date > de && x.date <= a).sort((x, y) => x.date - y.date), somme = d.reduce((s, x) => s + x.variation, 0);
     // Un saut plus grand que les cartes lues : le reste date d'avant la première carte lue.
     if (d.length && (somme === ecart || (ecart !== 0 && de < luDepuis))) {
-      if (somme !== ecart) trous.push({ de, a: luDepuis });
+      if (somme !== ecart) trous.push({ de, a: luDepuis, ecart: ecart - somme, cartes: [] });
       niveau = arrivee - somme;
       d.forEach(({ carte, date, variation }) => { lignes.push({ date, variation, drix_avant: niveau, drix_apres: niveau + variation, resultat: null, duel_id: null, carte }); niveau += variation; });
-    } else if (ecart || d.length) trous.push({ de, a });
+    } else if (ecart || d.length) trous.push({ de, a, ecart, cartes: d });
   };
   [...mouvements].sort((a, b) => num(a.date) - num(b.date)).forEach((m) => {
     const avant = m.drix_avant ?? null;
@@ -45,4 +45,9 @@ export const completer = (mouvements, doublettes, drix, { debut = 0, luDepuis = 
   return { lignes, trous };
 };
 // Tout le parcours d'un joueur, remises à 1 000 comprises : pour la courbe et « Sur 7 jours ».
-export const parcours = (mouvements, cartes, pseudo, drix, maintenant = Date.now()) => completer(mouvements || [], doublettesDe(cartes, pseudo), drix, { luDepuis: maintenant - FENETRE }).lignes;
+// doute(t) : son score a sauté autour de l'instant t et rien ne dit si c'était avant ou après.
+// horsHistorique : il a joué des doublettes, donc ses records tirés des seules lignes sont incomplets.
+export const parcours = (mouvements, cartes, pseudo, drix, maintenant = Date.now()) => {
+  const luDepuis = maintenant - FENETRE, { lignes, trous } = completer(mouvements || [], doublettesDe(cartes, pseudo), drix, { luDepuis });
+  return { lignes, doute: (t) => trous.some((x) => x.de < t && x.a > t && (!cartes || x.de >= luDepuis)), horsHistorique: trous.length > 0 || lignes.some((l) => l.carte) };
+};

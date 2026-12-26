@@ -30,7 +30,8 @@ const reperesMois = (debut, fin) => {
 // voit sur la courbe, mais n'est pas une perte : avant, un joueur à 1 800 « perdait 784 DRIX ». On le
 // reconnaît à sa ligne « saison », jamais au score : on peut retomber sur 1 000 en jouant.
 export const estRemise = (m) => m.resultat === "saison";
-export const courbeDrix = (mouvements, actuel, periode, maintenant = Date.now()) => {
+// `doute` (voir classement/doublettes.js) : score de départ incertain, l'écart vaut alors null.
+export const courbeDrix = (mouvements, actuel, periode, maintenant = Date.now(), doute = null) => {
   const l = (mouvements || []).filter((m) => m?.date).map((m) => { const v = m.drix_apres ?? m.drix_avant ?? actuel, v0 = m.drix_avant ?? m.drix_apres ?? actuel; return { t: Number(m.date), v, v0, remise: estRemise(m) }; }).sort((a, b) => a.t - b.t);
   if (!l.length) return null;
   const n = jours(periode), debut = n == null ? l[0].t : maintenant - n * JOUR, fin = Math.max(maintenant, l[l.length - 1].t);
@@ -42,7 +43,7 @@ export const courbeDrix = (mouvements, actuel, periode, maintenant = Date.now())
   const reperes = periode === "7j" ? Array.from({ length: 7 }, (_, i) => { const t = debutJour(maintenant) + JOUR / 2 - (6 - i) * JOUR; return { t, nom: ecrire(t, { weekday: "short" }) }; })
     : periode === "365j" ? reperesMois(debut, fin)
       : cinqDates(debut, fin, (t) => ecrire(t, periode === "30j" ? { day: "numeric", month: "numeric" } : fin - debut > 400 * JOUR ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }));
-  return { debut, fin, points, nb: dedans.length - remises.length, reperes, saison: remises.length > 0, variation: dedans.length ? Math.round(actuel - points[0].v - rendu) : 0, ...echelle(points.map((p) => p.v), [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000], 20) };
+  return { debut, fin, points, nb: dedans.length - remises.length, reperes, saison: remises.length > 0, variation: n != null && doute?.(debut) ? null : dedans.length ? Math.round(actuel - points[0].v - rendu) : 0, ...echelle(points.map((p) => p.v), [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000], 20) };
 };
 
 // La moyenne est un ÉCHANTILLON par match : un point par jour joué (semaine, mois) ou par mois

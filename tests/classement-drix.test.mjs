@@ -124,7 +124,7 @@ const saisonJouee = (joueurs, coups) => {
 };
 const joues = (s, o = {}) => faire(o.joueurs || s.joueurs, s.mouvements, { cartes: "cartes" in o ? o.cartes : cartesDoublettes(o.posts || s.posts.filter((p) => p.date > T - FENETRE)), ...(o.debut ? { debut: o.debut } : {}) });
 const vu = (t) => Object.fromEntries(nat(t).map((j) => [j.id, [j.semaine, j.places]]));
-const sept = (s, j, o = {}) => courbeDrix(parcours(s.mouvements.filter((m) => m.joueur_id === j), cartesDoublettes(o.posts || s.posts), o.pseudo || j.toUpperCase(), s.score[j], T), s.score[j], o.periode || "7j", T);
+const sept = (s, j, o = {}) => { const c = parcours(s.mouvements.filter((m) => m.joueur_id === j), "cartes" in o ? o.cartes : cartesDoublettes(o.posts || s.posts), o.pseudo || j.toUpperCase(), s.score[j], T); return courbeDrix(c.lignes, s.score[j], o.periode || "7j", T, c.doute); };
 
 test("doublette seule, avant ou après un match de la semaine : même écart sur la carte et sur la courbe", () => {
   const s = saisonJouee([..."abcdef"], [[30, "a", 100], [30, "b", 80], [30, "c", 120], [30, "e", 90], [5, "abcd", 32], [2, "a", 8], [6, "b", 10]]), t = vu(joues(s));
@@ -147,6 +147,17 @@ test("pseudo changé cette semaine : aucune place comparée, aucun écart faux",
   const voleur = [...l, J("n", 1016, { pseudo: "A" })], v = nat(faire(voleur, [...s.mouvements, M("n", 1, 16, { drix_avant: 1000, drix_apres: 1016 })], { cartes: cartesDoublettes(s.posts) })).find((j) => j.id === "n");
   assert.deepEqual([v.semaine, v.places], [null, null]);
 });
+test("dans le doute, on se tait aussi sur la fiche, dans « Dans 7 jours », le palmarès et les places des voisins", () => {
+  const s = saisonJouee([..."abcdx"], [[20, "a", 100], [20, "x", 120], [20, "b", 80], [20, "c", 60], [2, "abcd", 32], [1, "x", 9]]);
+  assert.deepEqual([sept(s, "a").variation, sept(s, "a", { pseudo: "MAXOU" }).variation, sept(s, "a", { cartes: null }).variation, sept(s, "x", { cartes: null }).variation], [32, null, null, 9]);
+  assert.equal(sept(s, "a", { cartes: null, periode: "tout" }).variation, 132, "depuis le début, le saut est forcément dedans");
+  const t = joues(s, { cartes: null }), l = nat(t); assert.equal(projection(l, "x"), null); assert.equal(palmares(t, s.mouvements).progression, null); assert.ok(l.every((j) => j.places === null));
+  // La carte a été supprimée par son auteur : ses joueurs se taisent, et la voisine n'est pas « à la même place ».
+  const u = joues(s, { posts: [] }); [..."abcx"].forEach((j) => assert.equal(vu(u)[j][1], null, j)); assert.equal(nat(u).find((j) => j.id === "x").semaine, 9);
+  // Mais un joueur loin devant ou loin derrière garde sa place : le doute ne peut pas l'atteindre.
+  const loin = saisonJouee([..."abcdxyz"], [[20, "a", 100], [20, "x", 120], [20, "b", 80], [20, "c", 60], [2, "abcd", 32], [20, "y", 900], [20, "z", -90], [1, "y", 5]]), v = joues(loin, { posts: [] });
+  assert.deepEqual([vu(v).y, vu(v).x, vu(v).a], [[5, 0], [null, null], [null, null]]); assert.equal(projection(nat(v), "y"), 1); assert.equal(palmares(v, loin.mouvements).progression, null);
+});
 test("cartes illisibles ou en panne : aucune place comparée, les écarts sûrs restent", () => {
   const s = saisonJouee([..."abcdx"], [[30, "a", 100], [30, "x", 120], [30, "b", 80], [30, "c", 60], [2, "abcd", 32], [1, "x", 9]]);
   for (const cartes of [null, cartesDoublettes([{ date: T - 2 * JOUR, contenu: "👥 Doublette 2v2 — bizarre" }]).concat(null).filter(Boolean)]) { const t = vu(joues(s, { cartes })); assert.deepEqual([t.a[0], t.a[1], t.x[0]], [null, null, 9]); if (!cartes) assert.equal(t.x[1], null); }
@@ -163,16 +174,23 @@ test("400 saisons tirées au hasard : tout écart et toute place affichés sont 
   let g = 11; const h = (n) => { g = (g * 48271) % 2147483647; return g % n; }; let vus = 0, places = 0, tus = 0;
   for (let k = 0; k < 400; k++) {
     const noms = [..."abcdefg"], coups = Array.from({ length: 6 + h(30) }, () => { const jours = 0.0503 + (h(2) ? h(700) / 100 : h(9000) / 100); if (h(3)) return [jours, noms[h(7)], (h(2) ? 1 : -1) * (5 + h(20))]; const q = [...noms]; return [jours, Array.from({ length: 4 }, () => q.splice(h(q.length), 1)[0]).join(""), 3 + h(30)]; });
-    const s = saisonJouee(noms, coups), l = nat(joues(s)), il7 = T - 7 * JOUR;
+    // Une saison sur quatre, une carte est supprimée : chacun a alors un match dans le mois (sinon rien ne trahit le saut).
+    if (k % 4 === 0) noms.forEach((j) => coups.push([25.0503 + h(500) / 100, j, 5 + h(20)]));
+    const s = saisonJouee(noms, coups), il7 = T - 7 * JOUR, lues = s.posts.filter((p) => p.date > T - FENETRE), perdue = k % 4 ? -1 : h(lues.length + 1), posts = lues.filter((_, i) => i !== perdue);
+    const l = nat(joues(s, { posts }));
     // Le vrai classement d'il y a 7 jours : ceux qui avaient déjà joué un match ou quitté 1 000.
     const avant = noms.filter((j) => s.le(j, il7) !== 1000 || s.mouvements.some((m) => m.joueur_id === j && m.date <= il7)).filter((j) => l.some((x) => x.id === j)).sort((x, y) => s.le(y, il7) - s.le(x, il7) || (x < y ? -1 : 1));
+    // « Dans 7 jours » : la même semaine refaite par tous, avec les vrais écarts.
+    const apres = l.map((j) => ({ id: j.id, v: 2 * j.drix - s.le(j.id, il7) })).sort((x, y) => y.v - x.v || (x.id < y.id ? -1 : 1)).map((j) => j.id), t = joues(s, { posts }), pal = palmares(t, s.mouvements).progression;
+    if (pal) assert.equal(pal.valeur, Math.max(...l.map((j) => j.drix - s.le(j.id, il7))), `progression, saison ${k}`);
     l.forEach((j) => {
+      const dans7 = projection(l, j.id); if (dans7 !== null) assert.equal(dans7, apres.indexOf(j.id) + 1, `dans 7 jours, saison ${k}, ${j.id}`);
       const vrai = s.score[j.id] - s.le(j.id, il7);
-      if (j.semaine !== null) { vus++; assert.equal(j.semaine, vrai, `saison ${k}, ${j.id}`); assert.equal(sept(s, j.id, { posts: s.posts.filter((p) => p.date > T - FENETRE) }).variation, vrai, `courbe, saison ${k}, ${j.id}`); } else if (vrai) tus++;
+      if (j.semaine !== null) { vus++; assert.equal(j.semaine, vrai, `saison ${k}, ${j.id}`); assert.equal(sept(s, j.id, { posts }).variation, vrai, `courbe, saison ${k}, ${j.id}`); } else if (vrai && k % 4) tus++;
       if (j.places !== null) { places++; assert.equal(j.places, avant.indexOf(j.id) + 1 - j.rang, `place, saison ${k}, ${j.id}`); }
     });
   }
-  // Se taire reste rare : seulement quand une vieille carte, plus lue, brouille le compte.
+  // Sans carte supprimée, se taire reste rare : seulement quand une vieille carte, plus lue, brouille le compte.
   assert.ok(vus > 1000 && places > 1000 && tus < vus / 50, `${vus} écarts, ${places} places, ${tus} tus`);
 });
 test("première semaine de saison : « En feu », « Chasseurs » et la progression se remplissent, sans place comparée", () => {

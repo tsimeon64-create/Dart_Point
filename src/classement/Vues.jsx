@@ -66,7 +66,7 @@ export const Evolution = ({ joueur, drix }) => {
   if (!id) return (<>{tete}<Vide titre="Ta courbe t'attend" texte="Connecte-toi pour voir l'évolution de ton DRIX."><button type="button" className="rf-bouton petit" onClick={() => demanderConnexion("drix")}>Me connecter</button></Vide></>);
   return (<>
     {tete}
-    {courbe.etat === "charge" ? <Attente hauteurs={[260]}/> : courbe.etat === "erreur" ? <Panne texte="Impossible de charger ta courbe." onReessayer={courbe.relire}/> : <><Perime lecture={courbe}/><CourbeDrix mouvements={chemin} actuel={drix} page="drix"/></>}
+    {courbe.etat === "charge" ? <Attente hauteurs={[260]}/> : courbe.etat === "erreur" ? <Panne texte="Impossible de charger ta courbe." onReessayer={courbe.relire}/> : <><Perime lecture={courbe}/><CourbeDrix mouvements={chemin.lignes} doute={chemin.doute} actuel={drix} page="drix"/></>}
     {derniers.etat === "charge" ? <Attente hauteurs={[200]}/> : derniers.etat === "erreur" ? <Panne texte="Impossible de charger tes derniers mouvements." onReessayer={derniers.relire}/> : (
       <Section titre="Derniers mouvements">
         {derniers.valeur.length ? <Lignes lignes={derniers.valeur.map((m) => [libelleMouvement(m), m.resultat === "saison" ? "—" : <span className={m.variation > 0 ? "plus" : m.variation < 0 ? "moins" : undefined}>{m.variation ? signe(m.variation) : "0"}</span>,

@@ -53,8 +53,8 @@ export const composer = ({ joueurs, mouvements, cartes = [], debut = 0, maintena
   // Les places d'il y a 7 jours ne sont sûres que si chaque doublette de la semaine a retrouvé ses quatre
   // joueurs (pseudo changé, compte supprimé, lecture en panne…). Sinon on ne compare aucune place.
   const sures = cartes !== null && jouees.every((c) => c.date <= limite || compte.get(c) === 4);
-  // Et l'écart d'un joueur se tait si son score a sauté cette semaine sans qu'on sache pourquoi.
-  const flou = (id) => trous[id].some((t) => t.a > limite && (!sures || t.de >= luDepuis));
+  // Et l'écart d'un joueur se tait si son score a sauté, peut-être cette semaine, sans qu'on sache pourquoi.
+  const flous = (id) => trous[id].filter((t) => t.a > limite && (!sures || t.de >= luDepuis));
   const vrais = sansAnnules([...saison, ...retrouvees]).sort((a, b) => num(b.date) - num(a.date));
   const suivi = {};
   vrais.forEach((m) => {
@@ -70,7 +70,11 @@ export const composer = ({ joueurs, mouvements, cartes = [], debut = 0, maintena
   });
   const avecMatch = new Set(Object.keys(suivi).filter((id) => suivi[id].matchs > 0));
   const fiche = (j) => {
-    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), hier = drix - (s?.semaine || 0), doute = flou(j.id);
+    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), sauts = flous(j.id), semaine = s?.semaine || 0, hier = drix - semaine;
+    const autrefois = (v) => (v !== DRIX_DEPART || s?.avant ? v : -Infinity);   // pas encore classé : derrière tout le monde
+    // Ce qu'il a pu perdre ou gagner cette semaine : rien, tout le saut, les cartes de la semaine, ou elles plus la manquante.
+    const bouts = sauts.map((t) => { const tout = t.cartes.reduce((a, c) => a + c.variation, 0), w = t.cartes.reduce((a, c) => a + (c.date > limite ? c.variation : 0), 0); return [0, t.ecart, w, w + t.ecart - tout]; });
+    const doute = sauts.length ? { bas: bouts.reduce((a, b) => a + Math.min(...b), semaine), haut: bouts.reduce((a, b) => a + Math.max(...b), semaine) } : null;
     return {
       id: j.id, pseudo: String(j.pseudo ?? ""), drix, bar_slug: j.bar_slug || null, asso_slug: j.asso_slug || null,
       matchs: s?.matchs || 0, victoires: s?.victoires || 0, defaites: s?.defaites || 0, serie: s?.serie || null,
@@ -79,7 +83,8 @@ export const composer = ({ joueurs, mouvements, cartes = [], debut = 0, maintena
       // Le gain, connu aussi la première semaine : tout le monde vient de repartir de 1 000.
       gain: !repere ? drix - DRIX_DEPART : doute ? 0 : s?.semaine || 0,
       // Score d'il y a 7 jours, si le joueur était déjà classé ce jour-là. Sinon rien à comparer.
-      hier: repere && (hier !== DRIX_DEPART || s?.avant) ? hier : null, comparable: sures && !doute,
+      hier: repere && (hier !== DRIX_DEPART || s?.avant) ? hier : null,
+      doute, comparable: sures, hiers: doute && [drix - doute.haut, drix - doute.bas].map(autrefois).sort((a, b) => a - b),
     };
   };
   const classes = [], autres = [];
@@ -105,9 +110,11 @@ const enSerie = (j) => !!j.serie?.gagne && j.serie.n >= 2;
 // Combien de places gagnées (+) ou perdues (−) en 7 jours DANS ce groupe : on refait le classement
 // d'il y a 7 jours avec ceux qui étaient classés ce jour-là.
 const placesGagnees = (liste) => {
-  const avant = liste.filter((j) => j.hier !== null).sort((a, b) => parOrdre({ ...a, drix: a.hier }, { ...b, drix: b.hier }));
-  const place = new Map(avant.map((j, i) => [j.id, i + 1]));
-  return liste.map((j) => ({ ...j, places: j.comparable && place.has(j.id) ? place.get(j.id) - j.rang : null }));
+  // Un joueur au score d'avant incertain fausse aussi la place de ses voisins : on refait le classement avec
+  // son plus petit puis son plus grand score possible, et on ne garde que les places qui n'en dépendent pas.
+  const refaire = (bout) => { const l = liste.map((j) => ({ id: j.id, pseudo: j.pseudo, drix: j.doute ? j.hiers[bout] : j.hier })).filter((j) => j.drix !== null).sort(parOrdre); return new Map(l.map((j, i) => [j.id, i + 1])); };
+  const sur = liste.every((j) => j.comparable), bas = sur ? refaire(0) : new Map(), haut = sur && liste.some((j) => j.doute) ? refaire(1) : bas;
+  return liste.map((j) => ({ ...j, places: !j.doute && bas.has(j.id) && bas.get(j.id) === haut.get(j.id) ? bas.get(j.id) - j.rang : null }));
 };
 const numeroter = (liste) => liste.map((j, i) => ({ ...j, national: j.rang, rang: i + 1 }));
 
@@ -156,7 +163,8 @@ export const objectif = (liste, id) => {
 export const projection = (liste, id) => {
   const moi = liste.find((j) => j.id === id);
   if (!moi || moi.semaine === null) return null;
-  return [...liste].sort((a, b) => parOrdre({ ...a, drix: a.drix + num(a.semaine) }, { ...b, drix: b.drix + num(b.semaine) })).findIndex((j) => j.id === id) + 1;
+  const place = (bout) => liste.map((j) => ({ ...j, drix: j.drix + (j.doute ? j.doute[bout] : num(j.semaine)) })).sort(parOrdre).findIndex((j) => j.id === id) + 1;
+  const pire = place("haut"); return pire === place("bas") ? pire : null;   // un voisin à l'écart incertain peut tout changer
 };
 
 // ── Palmarès de la saison en cours ─────────────────────────────────────────────
@@ -165,9 +173,10 @@ export const palmares = ({ classes, debut }, mouvements) => {
   const par = new Map(classes.map((j) => [j.id, j]));
   const gain = sansAnnules(mouvements).filter((m) => estMatch(m) && num(m.date) >= debut && num(m.variation) > 0 && par.has(m.joueur_id))
     .reduce((m, x) => (!m || num(x.variation) > m.valeur ? { joueur: par.get(x.joueur_id), valeur: num(x.variation) } : m), null);
+  const progression = meilleur((j) => j.gain > 0, (j) => j.gain);
   return {
     premier: classes[0] ? { joueur: classes[0], valeur: classes[0].drix } : null,
-    progression: meilleur((j) => j.gain > 0, (j) => j.gain),
+    progression: classes.some((j) => j.doute?.haut > (progression?.valeur || 0)) ? null : progression,   // un écart incertain était peut-être le meilleur
     serie: meilleur(enSerie, (j) => j.serie.n),
     gain, actif: meilleur((j) => j.matchs > 0, (j) => j.matchs),
   };
