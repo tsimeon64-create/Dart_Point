@@ -180,14 +180,13 @@ test("match en ligne : une mesure jamais notée n'est ni un zéro ni un diviseur
 test("records de DRIX : ni match annulé, ni geste de l'administrateur", () => {
   const m = (variation, o = {}) => ({ variation, date: T - 2 * JOUR, drix_avant: 1000, drix_apres: 1000 + variation, resultat: variation > 0 ? "victoire" : "defaite", ...o });
   const d = S.statsDrix([m(-96, { duel_id: 1 }), m(96, { duel_id: 1, resultat: "annule", date: T - JOUR }), m(16, { duel_id: 2 }), m(200, { adversaire_pseudo: "Admin" })], { drix: 1216, maintenant: T });
-  assert.deepEqual([d.meilleurGain, d.pirePerte, d.pireJour], [16, null, null]); assert.equal(d.semaine, 216);
+  assert.deepEqual([d.meilleurGain, d.pirePerte, d.pireJour], [16, null, null]);
 });
 test("nouvelle saison : le retour à 1 000 n'est pas une perte", () => {
   const l = [{ date: T - 120 * JOUR, drix_avant: 1784, drix_apres: 1800, variation: 16 }, { date: T - 2 * JOUR, drix_avant: 1000, drix_apres: 1016, variation: 16 }];
   const semaine = courbeDrix(l, 1016, "7j", T), an = courbeDrix(l, 1016, "365j", T);
   assert.deepEqual([semaine.variation, semaine.saison, semaine.points[0].v], [16, false, 1000]);
   assert.deepEqual([an.variation, an.saison, an.points.map((p) => p.v)], [32, true, [1784, 1800, 1000, 1016, 1016]]);
-  assert.equal(S.statsDrix(l, { drix: 1016, maintenant: T }).semaine, semaine.variation);
 });
 test("inactif depuis 40 jours, tous ses matchs le même mois : sa courbe s'affiche, jour par jour", () => {
   const l = [41, 42, 43, 44].map((j) => ({ t: T - j * JOUR, v: 40 + j / 10 }));
@@ -231,4 +230,9 @@ test("l'accord suit le chiffre affiché : « +2,0 points », « +1,9 point »", 
   assert.deepEqual([1.96, -1.97, 1.94, 0.4].map(ecrit), ["+2,0 points", "−2,0 points", "+1,9 point", "+0,4 point"]);
 });
 
+test("écart de la courbe : une doublette (score changé sans mouvement) compte, la remise à 1 000 non", () => {
+  const t0 = Date.now(), m = (j, avant, v) => ({ date: t0 - j * 86400000, drix_avant: avant, drix_apres: avant + v, variation: v });
+  assert.equal(courbeDrix([m(3, 1100, 10), m(1, 1142, 8)], 1150, "7j", t0).variation, 50); assert.equal(courbeDrix([m(3, 1100, 10)], 1142, "7j", t0).variation, 42);
+  assert.equal(courbeDrix([m(5, 1800, 16), m(2, 1000, 20)], 1020, "7j", t0).variation, 36); assert.equal(courbeDrix([m(20, 1100, 10)], 1110, "7j", t0).variation, 0);
+});
 console.log(`\n${n} contrôles passés`);

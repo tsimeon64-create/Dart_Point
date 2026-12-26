@@ -4902,8 +4902,9 @@ const AssoDetail = ({ slug, associations, setAssociations, bars, setPage, setBar
   useEffect(() => {
     // Tous les membres, dans l'ordre du Classement. « Classé » = la même règle que lui (lireClasses).
     // Si cette lecture échoue : la liste seule, tout le monde affiché « classé ».
+    const lireMembres = () => sbToutes(`joueurs?asso_slug=eq.${encodeURIComponent(slug)}&order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,photo,ville`);
     Promise.all([
-      sbToutes(`joueurs?asso_slug=eq.${encodeURIComponent(slug)}&order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,photo,ville`),
+      lireMembres().catch(lireMembres),   // un second essai : une coupure d'un instant ne vide pas le club
       lireClasses().catch(() => null),
     ])
       .then(([liste, classes]) => { setMembres(Array.isArray(liste) ? liste : []); setAssoClassesIds(classes && new Set(classes)); })

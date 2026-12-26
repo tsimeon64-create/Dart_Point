@@ -36,12 +36,15 @@ export const Attente = ({ hauteurs = [150, 90, 60, 220], texte = "Chargement…"
     {hauteurs.map((h, i) => <div key={i} className="pf-attente" style={{ height: h }} aria-hidden="true"/>)}
   </div>
 );
+// Le bouton « Réessayer » disparaît dès qu'on le touche : le clavier et le lecteur d'écran reprennent sur
+// le titre de la page, s'il est prévu pour (tabindex), au lieu de repartir de tout en haut.
+const auTitre = (f) => (e) => { e.currentTarget.closest(".rf")?.querySelector("h1[tabindex]")?.focus({ preventScroll: true }); f?.(); };
 export const Panne = ({ texte = "Impossible de charger ces informations.", onReessayer }) => (
-  <div className="rf-carte rf-message" role="alert"><span>{texte}</span><button type="button" onClick={onReessayer}>Réessayer</button></div>
+  <div className="rf-carte rf-message" role="alert"><span>{texte}</span><button type="button" onClick={auTitre(onReessayer)}>Réessayer</button></div>
 );
 // La relecture a échoué, mais on a les chiffres de la visite d'avant : on les montre en le disant.
 export const Perime = ({ lecture }) => (lecture.ancien && lecture.etat === "ok"
-  ? <div className="rf-carte rf-message" role="status"><span>Mise à jour impossible : voici les chiffres de ta dernière visite.</span><button type="button" onClick={lecture.relire}>Réessayer</button></div> : null);
+  ? <div className="rf-carte rf-message" role="status"><span>Mise à jour impossible : voici les chiffres de ta dernière visite.</span><button type="button" onClick={auTitre(lecture.relire)}>Réessayer</button></div> : null);
 export const Vide = ({ titre, texte, children }) => (
   <div className="pf-carte pf-col">
     <div><h3 className="pf-h3">{titre}</h3>{texte && <p className="pf-leg" style={{ marginTop: 4 }}>{texte}</p>}</div>

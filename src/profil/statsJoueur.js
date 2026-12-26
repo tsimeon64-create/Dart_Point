@@ -199,7 +199,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
 };
 
 // ── DRIX : mouvements depuis la remise à zéro (hors lignes « saison ») ─────────
-export const statsDrix = (mouvements, { drix = 1000, tous = mouvements, maintenant = Date.now() } = {}) => {
+export const statsDrix = (mouvements, { drix = 1000, tous = mouvements } = {}) => {
   const l = (mouvements || []).filter((m) => m && m.resultat !== "saison");
   // Un match annulé et son remboursement ne sont ni un gain ni une perte. Et « en un match » veut
   // dire en un match : pas un geste de l'administrateur ni une récompense de Speedrun.
@@ -209,7 +209,6 @@ export const statsDrix = (mouvements, { drix = 1000, tous = mouvements, maintena
   const jours = cumul(cleJour), mois = cumul(cleMois), vars = vrais.filter((m) => m.duel_id != null).map((m) => num(m.variation));
   const pos = (x) => (x > 0 ? x : null), neg = (x) => (x < 0 ? x : null);
   return {
-    semaine: l.filter((m) => maintenant - num(m.date) < 7 * JOUR).reduce((a, m) => a + num(m.variation), 0),
     record: Math.max(num(drix), ...(tous || []).filter((m) => m?.resultat !== "saison").map((m) => Math.max(num(m.drix_apres), num(m.drix_avant)))),
     meilleurGain: pos(maxi(vars) ?? 0), pirePerte: neg(vars.length ? Math.min(...vars) : 0),
     meilleurJour: pos(maxi(jours) ?? 0), pireJour: neg(jours.length ? Math.min(...jours) : 0), meilleurMois: pos(maxi(mois) ?? 0),

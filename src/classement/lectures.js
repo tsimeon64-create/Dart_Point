@@ -1,11 +1,11 @@
 // ── LECTURES DU CLASSEMENT ─────────────────────────────────────────────────────
 // Ce fichier ne fait QUE lire. Une panne remonte toujours : jamais de faux « 0 classé ».
 import { parPaquets, sb, sbToutes } from "../base.js";
-import { composer, estClasse, joueursAvecMatch, ordonner, visible } from "./calculs.js";
+import { SEMAINE, composer, doublettes, estClasse, joueursAvecMatch, ordonner, visible } from "./calculs.js";
 import { DRIX_DEPART } from "./grades.js";
 
 const JOUEURS = "joueurs?order=drix.desc,pseudo.asc,id.asc&select=id,pseudo,drix,bar_slug,asso_slug,anonymise";   // sans photo : 40 Ko chacune
-const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id,drix_avant";
+const COLONNES = "select=id,joueur_id,variation,resultat,date,duel_id";
 const HORS_SAISON = "or=(resultat.is.null,resultat.neq.saison)";   // la remise à 1 000 n'est pas un résultat
 const RECOUVREMENT = 86400000;   // une ligne porte l'heure du téléphone qui l'écrit : on relit toujours la dernière journée
 
@@ -24,8 +24,13 @@ const lireMouvementsSaison = async (debut) => {
   return [...par.values()];
 };
 
+// Les doublettes de la semaine (0 à quelques cartes). En panne : sans elles, le classement reste juste,
+// seuls les écarts en 7 jours de leurs joueurs les ignorent.
+const lireDoublettes = () => sb(`wall_posts?date=gte.${Date.now() - SEMAINE}&contenu=like.${encodeURIComponent("👥 Doublette 2v2")}*&order=date.desc,id.desc&limit=500&select=date,contenu`).then((l) => l || []).catch(() => []);
+
 export const lireClassement = async () => {
-  const [joueurs, [debut, mouvements]] = await Promise.all([sbToutes(JOUEURS), lireDebut().then(async (d) => [d, await lireMouvementsSaison(d)])]);
+  const [joueurs, [debut, suivis], posts] = await Promise.all([sbToutes(JOUEURS), lireDebut().then(async (d) => [d, await lireMouvementsSaison(d)]), lireDoublettes()]);
+  const mouvements = [...suivis, ...doublettes(posts, joueurs)];
   return { ...composer({ joueurs, mouvements, debut }), mouvements, luA: Date.now() };
 };
 

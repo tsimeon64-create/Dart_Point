@@ -191,7 +191,7 @@ export const Classement = ({ joueur, associations = [], setPage, onAide }) => {
       <header className="cl-titre">
         <span className="cl-titre-ligne"><Branche/><h1 ref={titre} tabIndex={-1}>Classement DRIX</h1><Branche droite/></span>
         <button type="button" className="rf-icone cl-aide" aria-label="Comment marche le classement ?" aria-haspopup="dialog" onClick={onAide}><CircleHelp size={24} aria-hidden="true"/></button>
-        <p role="status">{tout && <>Saison {libelleSaison(tout.saison)}{tout.finie && " terminée"}{nombreAffiche && <> · {FILTRES.find((f) => f.cle === filtre).nom} · {nombreAffiche}</>}</>}</p>
+        <p role={recherche.trim() ? undefined : "status"}>{tout && <>Saison {libelleSaison(tout.saison)}{tout.finie && " terminée"}{nombreAffiche && <> · {FILTRES.find((f) => f.cle === filtre).nom} · {nombreAffiche}</>}</>}</p>
       </header>
       {vue !== "saison" && <Vues vue={vue} onVue={changerVue}/>}
       {tout?.finie && vue === "saison" && <div className="rf-carte rf-message" role="note"><span>La saison {libelleSaison(tout.saison)} est terminée : voici son classement final. La nouvelle saison s'ouvrira avec la remise à 1 000 DRIX.</span></div>}

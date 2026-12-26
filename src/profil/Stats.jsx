@@ -5,6 +5,7 @@ import { dbJ, depuisReset } from "../AppJoueurs";
 import { confirmer } from "../uiConfirm";
 import { Attente, Deplier, Indicateurs, Lignes, Panne, Perime, Section, Vide } from "./Composants";
 import { CourbeDrix, CourbeMoyenne } from "./Courbes";
+import { courbeDrix } from "./courbe.js";
 import { cleDe, estRelu, lireBadges, lireBase, lireMouvements, lireSorties, lireVisites, mesBadges, preparer, useLecture } from "./donnees.js";
 import { sortiesFrequentes, statsDrix } from "./statsJoueur.js";
 import { VIDE, accord, compte, dateCourte, dateLongue, duree, nombre, pourcent, signe } from "./formats.js";
@@ -115,7 +116,7 @@ export const SectionsStats = ({ page, moi, joueur, base, relue = true, s, estMoi
       {mvts.etat === "ok" && (joue || liste.length > 0) && (
         <Section titre="DRIX">
           <Lignes lignes={[
-            ["Sur 7 jours", signe(d.semaine)], ["Record", nombre(d.record), "sur tout l'historique"],
+            ["Sur 7 jours", signe(courbeDrix(liste, drix, "7j")?.variation || 0)], ["Record", nombre(d.record), "sur tout l'historique"],
             ["Plus gros gain", d.meilleurGain && signe(d.meilleurGain), "en un match"], ["Plus grosse perte", d.pirePerte && signe(d.pirePerte), "en un match"],
             ["Meilleure journée", d.meilleurJour && signe(d.meilleurJour)], ["Pire journée", d.pireJour && signe(d.pireJour)], ["Meilleur mois", d.meilleurMois && signe(d.meilleurMois)],
           ]}/>

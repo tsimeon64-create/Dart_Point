@@ -22,7 +22,7 @@ export const Filtre = ({ joueur, filtre, onFiltre, recherche, onRecherche, combi
         <div className="pf-recherche">
           <Search size={20} aria-hidden="true"/>
           <input id="cl-recherche" className="pf-saisie" type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCapitalize="none" placeholder="Son pseudo" value={recherche} onChange={(e) => onRecherche(e.target.value)}/>
-          {recherche && <button type="button" aria-label="Effacer la recherche" onClick={() => onRecherche("")}><X size={20} aria-hidden="true"/></button>}
+          {recherche && <button type="button" aria-label="Effacer la recherche" onClick={() => { document.getElementById("cl-recherche")?.focus(); onRecherche(""); }}><X size={20} aria-hidden="true"/></button>}
         </div>
       </div>
       {recherche.trim() && <button type="submit" className="rf-bouton plein" disabled={!combien}>{combien ? `Voir ${joueursEcrits(combien)}` : "Aucun joueur trouvé"}</button>}

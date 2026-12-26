@@ -1,5 +1,6 @@
 // ── LE CLASSEMENT DRIX : QUI EST CLASSÉ, À QUELLE PLACE, ET CE QUI A BOUGÉ ─────
 // Que du calcul : aucune lecture ici (voir lectures.js), pour que les tests tournent sans réseau.
+import { lireCarte } from "../comptoir/modeles.js";
 import { DRIX_DEPART } from "./grades.js";
 
 export const SEMAINE = 7 * 86400000;
@@ -35,24 +36,23 @@ export const ordonner = (joueurs) => [...joueurs].sort((a, b) => num(b.drix ?? D
 // Le même ordre, recalculé pour un autre jour. Deux joueurs à égalité ont deux places qui se suivent.
 const parOrdre = (a, b) => b.drix - a.drix || a.pseudo.localeCompare(b.pseudo, "fr") || (a.id < b.id ? -1 : 1);
 
+// Une doublette 2v2 change le score de quatre joueurs SANS écrire de mouvement : sa carte du Comptoir
+// (« A & B remportent… », « +28 DRIX / -28 DRIX ») est la seule trace datée. On en refait des mouvements.
+// ⚠️ Si un jour la doublette écrit dans drix_mouvements, retirer ceci : elle compterait deux fois.
+export const doublettes = (posts, joueurs) => {
+  const par = new Map(joueurs.map((j) => [j.pseudo, j.id]));
+  // Un pseudo peut contenir « & » : on garde la coupure qui donne deux joueurs connus.
+  const equipe = (noms) => { const m = noms.split(" & "), paires = m.slice(1).map((_, i) => [m.slice(0, i + 1).join(" & "), m.slice(i + 1).join(" & ")]); return (paires.find((p) => p.every((x) => par.has(x))) || paires[0] || []).filter((x) => par.has(x)).map((x) => par.get(x)); };
+  return posts.flatMap((p) => {
+    const c = lireCarte(p.contenu);
+    if (c.genre !== "doublette" || !c.drix) return [];
+    return [[c.gagnants, c.drix[0]], [c.perdants, c.drix[1]]].flatMap(([noms, variation]) => equipe(noms).map((joueur_id) => ({ joueur_id, date: p.date, variation, resultat: null, duel_id: null })));
+  });
+};
+
 // ── Le classement complet ──────────────────────────────────────────────────────
 // joueurs : { id, pseudo, drix, bar_slug, asso_slug, anonymise } dans l'ordre du serveur.
 // mouvements : ceux de la saison, dans n'importe quel ordre. debut : début de la saison, 0 si inconnu.
-// Une doublette 2v2 change le score SANS écrire de mouvement. On la voit quand le score d'avant un
-// match n'est plus celui d'après le match précédent. Entre deux matchs de la semaine : elle compte dans
-// l'écart en 7 jours. À cheval sur le repère : on ne sait pas la dater, donc pas de place comparée.
-const traces = (mouvements, debut, limite) => {
-  const par = {};
-  mouvements.forEach((m) => { if (m.resultat !== "saison" && num(m.date) >= debut) (par[m.joueur_id] ||= []).push(m); });
-  return (id, drix) => {
-    const l = (par[id] || []).sort((a, b) => num(a.date) - num(b.date));
-    if (l.some((m) => m.drix_avant === null || m.drix_avant === undefined)) return { cache: 0, flou: false };
-    const i = l.findIndex((m) => num(m.date) > limite), avant = i < 0 ? l : l.slice(0, i), semaine = i < 0 ? [] : l.slice(i), dernier = avant[avant.length - 1];
-    const connu = dernier ? num(dernier.drix_avant) + num(dernier.variation) : DRIX_DEPART;
-    if (!semaine.length) return { cache: 0, flou: drix !== connu };
-    return { cache: drix - semaine.reduce((s, m) => s + num(m.variation), num(semaine[0].drix_avant)), flou: num(semaine[0].drix_avant) !== connu };
-  };
-};
 export const composer = ({ joueurs, mouvements, debut = 0, maintenant = Date.now() }) => {
   const vrais = sansAnnules(mouvements).filter((m) => num(m.date) >= debut).sort((a, b) => num(b.date) - num(a.date));
   const limite = maintenant - SEMAINE, repere = debut <= limite;   // saison trop jeune : rien à comparer
@@ -68,15 +68,16 @@ export const composer = ({ joueurs, mouvements, debut = 0, maintenant = Date.now
     else if (s.serie.gagne === (m.resultat === "victoire")) s.serie.n++;
     else s.finie = true;
   });
-  const trace = traces(mouvements, debut, limite);
   const avecMatch = new Set(Object.keys(suivi).filter((id) => suivi[id].matchs > 0));
   const fiche = (j) => {
-    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), { cache, flou } = trace(j.id, drix), gain = (s?.semaine || 0) + cache, hier = drix - gain;
+    const s = suivi[j.id], drix = num(j.drix ?? DRIX_DEPART), hier = drix - (s?.semaine || 0);
     return {
       id: j.id, pseudo: String(j.pseudo ?? ""), drix, bar_slug: j.bar_slug || null, asso_slug: j.asso_slug || null,
       matchs: s?.matchs || 0, victoires: s?.victoires || 0, defaites: s?.defaites || 0, serie: s?.serie || null,
       // Écart en 7 jours : seulement s'il s'est passé quelque chose, et si la saison a plus de 7 jours.
-      semaine: repere && (s?.bouge || cache) ? gain : null, gain, flou,   // `gain` : le même, connu aussi la première semaine
+      semaine: repere && s?.bouge ? s.semaine : null,
+      // Le gain, connu aussi la première semaine : tout le monde vient de repartir de 1 000.
+      gain: repere ? s?.semaine || 0 : drix - DRIX_DEPART,
       // Score d'il y a 7 jours, si le joueur était déjà classé ce jour-là. Sinon rien à comparer.
       hier: repere && (hier !== DRIX_DEPART || s?.avant) ? hier : null,
     };
@@ -106,7 +107,7 @@ const enSerie = (j) => !!j.serie?.gagne && j.serie.n >= 2;
 const placesGagnees = (liste) => {
   const avant = liste.filter((j) => j.hier !== null).sort((a, b) => parOrdre({ ...a, drix: a.hier }, { ...b, drix: b.hier }));
   const place = new Map(avant.map((j, i) => [j.id, i + 1]));
-  return liste.map((j) => ({ ...j, places: place.has(j.id) && !j.flou ? place.get(j.id) - j.rang : null }));
+  return liste.map((j) => ({ ...j, places: place.has(j.id) ? place.get(j.id) - j.rang : null }));
 };
 const numeroter = (liste) => liste.map((j, i) => ({ ...j, national: j.rang, rang: i + 1 }));
 
