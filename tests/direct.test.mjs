@@ -17,17 +17,18 @@ const T = 1766600000000, H = 3600000;
 const G = "11111111-1111-4111-8111-111111111111", L = "22222222-2222-4222-8222-222222222222";
 const PAIR = "00000000-aaaa-4aaa-8aaa-aaaaaaaaaaaa", IMPAIR = "00000001-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const scoreur = ({ mode = "501", aGagner = 2, premier = 0, enLigne = false, bot = null, id = "S1", noms = ["Gimli64", "Lukanini"] } = {}) => {
-  const depart = parseInt(mode, 10), vide = { moy: 0, volees: 0, total_pts: 0, nb180: 0, reste: depart, max_finish: 0, busts: 0 };
+  const photos = [], depart = parseInt(mode, 10), vide = { moy: 0, volees: 0, total_pts: 0, nb180: 0, reste: depart, max_finish: 0, busts: 0 };
   const m = {
     session: { id, mode, format: `Bo${2 * aGagner - 1}`, joueur1_id: G, joueur2_id: L, joueur1_pseudo: noms[0], joueur2_pseudo: noms[1], joueur1_drix: 1240, joueur2_drix: 1180,
       debut: T, statut: "en_cours", score1: 0, score2: 0, stats_j1: vide, stats_j2: vide, ...(bot === null ? {} : { bot_side: bot + 1 }), ...(enLigne ? { en_ligne: true } : {}) },
     volees: [], t: T, tour: premier, manche: 0, numeros: [0, 0], global: 0,
     j: [0, 1].map(() => ({ reste: depart, manches: 0, pts: 0, flech: 0, tours: [], busts: 0, n180: 0, max: 0 })),
-    // flechettes = nombre réel (fin en 1, 2 ou 3) ; perdue = la ligne n'arrive jamais en base
+    // flechettes = nombre réel (fin en 1, 2 ou 3 ; au scoreur, un zéro ou un bust aussi) ; perdue = la ligne n'arrive jamais en base
     joue(score, { flechettes = 3, perdue = false } = {}) {
+      photos.push(structuredClone({ j: m.j, tour: m.tour, manche: m.manche, numeros: m.numeros, volees: m.volees }));
       const i = m.tour, j = m.j[i], reste = j.reste - score, bust = reste < 0 || reste === 1, fin = reste === 0;
       const avant = j.reste; m.t += 20000;
-      j.flech += fin ? flechettes : 3;
+      j.flech += fin || (!enLigne && (bust || score === 0)) ? flechettes : 3;
       if (bust) { j.busts++; if (enLigne) j.tours.push(0); } else { j.tours.push(score); j.pts += score; j.reste = reste; if (score === 180) j.n180++; }
       if (fin) { j.manches++; j.max = Math.max(j.max, score); }
       m.numeros[i]++;
@@ -40,6 +41,14 @@ const scoreur = ({ mode = "501", aGagner = 2, premier = 0, enLigne = false, bot 
       return m;
     },
     suite(...scores) { scores.forEach((s) => (Array.isArray(s) ? m.joue(s[0], { flechettes: s[1] }) : m.joue(s))); return m; },
+    // « Retour » au scoreur : la ligne est effacée, mais la session garde ses vieux chiffres.
+    retour: () => Object.assign(m, photos.pop()),
+    // Partie coupée puis reprise : une NOUVELLE session, sans les volées d'avant.
+    reprendre: () => {
+      id = `${id}b`; m.volees = []; m.numeros = [0, 0]; m.j.forEach((x) => { x.busts = 0; x.max = 0; });
+      m.session = { ...m.session, id, debut: m.t, score1: 0, score2: 0, stats_j1: vide, stats_j2: vide };
+      return m;
+    },
     etat: (o = {}) => etatDuMatch({ session: m.session, volees: m.volees, maintenant: m.t, ...o }),
   };
   return m;
@@ -462,7 +471,82 @@ test("directs visibles : moi et mes amis, moins de 2 h, sans doublon, bots pour 
 });
 test("accès : visiteur, ami, inconnu, tournoi", () => {
   const s = S("a", "ami", "x"), amis = new Set(["ami"]);
-  assert.deepEqual([peutVoir(s, { moi: null, amis, tournoi: true }), peutVoir(s, { moi: "moi", amis }), peutVoir(s, { moi: "moi", amis: new Set() }), peutVoir(s, { moi: "x", amis: new Set() }), peutVoir(s, { moi: "moi", amis: new Set(), tournoi: true }), peutVoir(null, { moi: "moi" })], [false, true, false, true, true, false]);
+  assert.deepEqual([peutVoir(s, { moi: null, amis }), peutVoir(s, { moi: null, amis, tournoi: true }), peutVoir(s, { moi: "moi", amis }), peutVoir(s, { moi: "moi", amis: new Set() }), peutVoir(s, { moi: "x", amis: new Set() }), peutVoir(s, { moi: "moi", amis: new Set(), tournoi: true }), peutVoir(null, { moi: "moi" })], [false, true, true, false, true, true, false]);
+});
+
+// ── Relecture du 26/12 : un test par défaut trouvé en rejouant des milliers de parties ──
+test("moyenne d'une manche : un zéro ou un bust en moins de 3 fléchettes compte juste, ou ne s'affiche pas", () => {
+  const m = scoreur().suite(180, 60, 180, 60, [0, 1], 60, [141, 3]);   // 10 fléchettes pour 501
+  assert.equal(m.etat().manches[0].moyennes[0], 150.3);
+  m.suite(60, 100, 60, [0, 2]);   // un 2e zéro court : dans quelle manche ? la base ne le dit pas
+  assert.deepEqual([m.etat().manches.map((x) => x.moyennes[0]), m.etat().joueurs[0].stats.moyenne], [[null, null], 120.2]);
+  assert.equal(scoreur({ enLigne: true, id: PAIR }).suite(180, 60, 180, 60, 0, 60, [141, 3]).etat().manches[0].moyennes[0], 125.3);   // en ligne, toujours 3
+});
+test("contre un bot : il gagne après une seule volée de l'humain, qui n'est pas effacée", () => {
+  const e = sain(scoreur({ mode: "301", bot: 1, premier: 1 }).suite(180, 60, 121, 100).etat());
+  assert.deepEqual([lu(e).score, lu(e).manche, e.joueurs[0].reste, e.manches.map((x) => x.gagnant)], ["0–1", "Manche 2", 201, [1, null]]);
+  assert.deepEqual([e.joueurs[0].stats.volees, e.joueurs[0].stats.points], [2, 160]);
+});
+test("contre un bot : « Retour » sur la volée qui avait laissé le bot gagner, puis la bonne", () => {
+  const m = scoreur({ mode: "301", bot: 1 }).suite(100, 100, 101, 100, 60, 101);   // l'humain a tapé 60 au lieu de 100, le bot ferme
+  assert.equal(lu(m.etat()).score, "0–1");
+  m.retour(); m.retour();
+  let e = sain(m.etat());
+  assert.deepEqual([lu(e).score, e.joueurs[0].reste, e.joueurs[1].reste, e.manches.length], ["0–0", 100, null, 1]);   // le reste du bot : inconnu jusqu'à sa volée
+  m.joue(100, { flechettes: 2 }); e = sain(m.etat());
+  assert.deepEqual([lu(e).score, lu(e).manche], ["1–0", "Manche 2"]);
+});
+test("« Retour » jusqu'au départ : le match attend, sans vieux chiffres", () => {
+  const m = scoreur().suite(100, 60); m.retour(); m.retour();
+  const e = sain(m.etat());
+  assert.deepEqual([e.etape, e.partiel, e.joueurs.map((j) => [j.reste, j.manches, j.stats.points])], ["attente", false, [[501, 0, 0], [501, 0, 0]]]);
+});
+test("manche annulée par « Retour » : elle ne revient pas dans le score final", () => {
+  const m = scoreur().suite(180, 60, 180, 60, [141, 3], 180, 180, 180, 180, 100, 100, [41, 2]);   // G a tapé 100 au lieu de fermer à 141, L égalise
+  assert.equal(lu(m.etat()).score, "1–1"); m.retour(); m.retour();
+  assert.deepEqual([lu(m.etat()).score, m.etat().joueurs[0].reste], ["1–0", 141]);
+  const e = sain(m.joue(141).etat());   // la session dit toujours 1 manche pour L
+  assert.deepEqual([m.session.score2, e.resultat, e.manches.length], [1, { gagnant: 0, score: [2, 0], raison: "victoire" }, 2]);
+});
+test("première volée d'une manche jamais arrivée : le match n'est pas dit complet", () => {
+  const m = scoreur().suite(180, 60, 180, 60, [141, 3]);
+  m.joue(100, { perdue: true }).suite(60, 100);   // L devait commencer la manche 2 : sa 1re volée s'est perdue
+  const e = m.etat();
+  assert.deepEqual([e.partiel, e.joueurs[1].stats.complet, e.joueurs[1].reste, e.auTour], [true, false, 301, 0]);
+  const f = scoreur().suite(180, 60, 180, 60, [141, 3]); f.joue(100, { perdue: true }).joue(60);
+  assert.deepEqual([f.etat().joueurs[1].reste, f.etat().partiel], [401, true]);   // la session, elle, connaît son reste
+});
+test("partie coupée puis reprise : ce qui manque est dit, aucun faux zéro", () => {
+  const m = scoreur().suite(100, 60, 100, 60, 20).reprendre().joue(60);   // L relance le premier
+  let e = m.etat();
+  assert.deepEqual([e.partiel, stat(e, "complet"), stat(e, "volees"), stat(e, "points"), e.joueurs[1].reste], [true, [false, false], [null, 3], [null, 180], 321]);
+  assert.deepEqual(stat(e, "busts"), [null, null]);   // le compteur de busts est reparti de zéro : inconnu
+  e = m.joue(100).etat();
+  assert.deepEqual([stat(e, "complet"), stat(e, "volees"), e.joueurs.map((j) => j.reste), e.auTour], [[false, false], [4, 3], [181, 321], 1]);
+});
+test("partie reprise, puis une fermeture annulée par « Retour » : la manche n'est plus comptée", () => {
+  const m = scoreur({ aGagner: 3 }).suite(180, 60, 180, 60).reprendre().joue(141);
+  assert.equal(lu(m.etat()).score, "1–0"); m.retour(); m.suite(100, 60);
+  assert.deepEqual([lu(m.etat()).score, m.etat().joueurs.map((j) => j.reste)], ["0–0", [41, 321]]);
+  m.joue(41); assert.equal(lu(m.etat()).score, "1–0"); m.retour();   // la session garde 1 manche et un reste à 0
+  assert.deepEqual([m.session.score1, m.session.stats_j1.reste, lu(m.etat()).score, m.etat().joueurs[0].reste], [1, 0, "0–0", 41]);
+});
+test("duel abandonné à 0–0 dans la base : le score affiché vient des volées", () => {
+  const m = scoreur({ id: "S1" }).suite(180, 60, 180, 60, [141, 3]);
+  const e = m.etat({ duel: { id: "d", challenger_id: G, defie_id: L, gagnant_id: L, statut: "abandonne", score_manches_challenger: 0, score_manches_defie: 0 } });
+  assert.deepEqual([e.resultat.raison, e.resultat.gagnant, e.joueurs.map((j) => j.manches)], ["abandon", 1, [1, 0]]);
+});
+test("liste (score seul) : le reste de la manche d'avant n'est pas montré comme celui de maintenant", () => {
+  const seul = (m) => etatDuMatch({ session: m.session, volees: null, maintenant: m.t }).joueurs.map((j) => j.reste);
+  const m = scoreur({ mode: "701" }).suite(180, 180, 180, 180, 180, 180, 0, [161, 3]);   // L gagne, G était à 161
+  assert.deepEqual([m.session.stats_j1.reste, seul(m)], [161, [701, 701]]);
+  m.joue(60);   // L relance : la session dit toujours 161 pour G, qui peut avoir rejoué ou non → « — »
+  assert.deepEqual([seul(m), m.etat().joueurs.map((j) => j.reste)], [[null, 641], [701, 641]]);
+  m.joue(100); assert.deepEqual(seul(m), [601, 641]);
+  // En ligne, le reste du gagnant est déjà revenu au départ dans la session.
+  const l = scoreur({ enLigne: true, id: PAIR }).suite(180, 180, 180, 180, [141, 3]); l.session.stats_j1 = { ...l.session.stats_j1, reste: 501 };
+  assert.deepEqual([l.session.stats_j2.reste, seul(l)], [141, [501, 501]]);
+  assert.deepEqual(seul(scoreur().suite(100, 180, 100, 180)), [301, 141]);   // 1re manche : aucun doute, tout s'affiche
 });
 test("filtres et tris, sans toucher à la liste reçue", () => {
   const l = [S("a", "1", "2", { score1: 2, joueur1_drix: 1500 }), S("b", "3", "4", { mode: "301", debut: T, score1: 1, score2: 1 }), S("c", "5", "6", { debut: T - 1 }), S("d", "7", "8", { en_ligne: true, debut: T - 2 })], copie = JSON.stringify(l);

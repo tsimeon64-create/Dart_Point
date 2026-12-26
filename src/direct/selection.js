@@ -12,8 +12,9 @@ const humainFaceAuBot = (s) => (Number(s.bot_side) === 1 ? cle(s.joueur2_id) : N
 // Règle unique d'accès. Un match contre un bot n'est montré qu'à celui qui le joue : l'ami simulé, lui, ne joue pas.
 export const peutVoir = (session, { moi, amis, tournoi = false } = {}) => {
   const id = cle(moi);
-  if (!session || !id) return false;
-  if (tournoi) return true;
+  if (!session) return false;
+  if (tournoi) return true;   // comme la page du tournoi : ouverte à tous, même sans compte
+  if (!id) return false;
   const humain = humainFaceAuBot(session);
   if (humain !== null) return humain === id;
   const cercle = new Set([id, ...[...(amis || [])].map(cle)]);

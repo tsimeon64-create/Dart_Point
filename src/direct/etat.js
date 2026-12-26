@@ -90,7 +90,7 @@ const interpreter = ({ score, reste }, attendu, mancheFinie, depart, enLigne) =>
 // ── 3. Le rejeu, manche par manche ───────────────────────────────────────────────
 // `ecrit` = score de la session : ne sert qu'à lire la toute dernière volée quand celle d'avant
 // manque, et à savoir si le bot vient de gagner une manche.
-const rejouer = (lignes, depart, aGagner, enLigne, ecrit, bot) => {
+const rejouer = (lignes, depart, aGagner, enLigne, ecrit, bot, premier) => {
   const manches = [], gagnees = [0, 0], trous = [false, false];
   let cur = null, restes = [depart, depart];
   const ouvrir = (saut = false) => { cur = { volees: [], gagnant: null, terminee: false, saut, restes: null }; manches.push(cur); restes = [depart, depart]; };
@@ -127,6 +127,9 @@ const rejouer = (lignes, depart, aGagner, enLigne, ecrit, bot) => {
     const veille = cur.volees[cur.volees.length - 1];
     if (bot === null && veille && veille.joueur === p) trous[1 - p] = true;
     cur.volees.push({ id: ligne.id, joueur: p, date: ligne.date === Infinity ? null : ligne.date, trou, score: v.score, marque: v.marque, resteAvant: v.avant, reste: v.reste, bust: v.bust, finition: v.finition, flechettes: v.flechettes });
+    // La manche s'ouvre sur l'autre joueur que celui qui devait lancer : sa 1re volée n'est pas là.
+    const attendu = cur.volees.length > 1 || bot !== null ? null : premier !== null ? (premier + manches.length - 1) % 2 : prochainLanceur(manches.slice(0, -1), depart);
+    if (attendu === 1 - p) { cur.absent = attendu; trous[attendu] = true; }
     restes[p] = v.reste;
     if (v.finition) { gagnees[p]++; fermer(p); }
   });
@@ -150,12 +153,12 @@ const resultatEcrit = (session, duel, rencontre) => {
     const droit = meme(r[a], session.joueur1_id) && meme(r[b], session.joueur2_id);
     if (!droit && !(meme(r[a], session.joueur2_id) && meme(r[b], session.joueur1_id))) continue;   // pas ces deux joueurs
     const score = droit ? [lire(r[sa]), lire(r[sb])] : [lire(r[sb]), lire(r[sa])];
-    const connu = score[0] !== null && score[1] !== null ? score : null;
+    const connu = score[0] !== null && score[1] !== null && score[0] + score[1] > 0 ? score : null;   // 0–0 : jamais rempli (abandon)
     const gagnant = meme(r.gagnant_id, session.joueur1_id) ? 0 : meme(r.gagnant_id, session.joueur2_id) ? 1 : null;
     const statut = String(r.statut || "");
     if (statut.startsWith("annule")) return { gagnant: null, score: connu, raison: "annulation" };
     if (gagnant !== null && ["termine", "conteste", "abandonne"].includes(statut)) return { gagnant, score: connu, raison: statut === "abandonne" ? "abandon" : "victoire" };
-    if (statut === "termine" && connu && connu[0] === connu[1] && connu[0] > 0) return { gagnant: null, score: connu, raison: "egalite" };
+    if (statut === "termine" && connu && connu[0] === connu[1]) return { gagnant: null, score: connu, raison: "egalite" };
   }
   return null;
 };
@@ -189,19 +192,21 @@ const compter = (vs, flechettes, manches, i) => {
     busts: vs.filter((v) => v.bust).length, s180: auMoins(180), s140: auMoins(140), s100: auMoins(100), s60: auMoins(60), meilleure: max(vs),
     finitions: { reussies: fins.length, tentees: vs.filter((v) => sortieConseillee(v.resteAvant)).length, meilleure: max(fins) }, complet: true };
 };
+// Aucun chiffre à montrer : Cricket (ni reste ni volées en direct), ou joueur pas revu depuis une coupure.
+const SANS_STATS = { volees: null, points: null, moyenne: null, first9: null, busts: null, s180: null, s140: null, s100: null, s60: null, meilleure: null,
+  finitions: { reussies: null, tentees: null, meilleure: null }, complet: false };
+
 // Des volées manquent (toutes, pour un bot) : on garde ce que le scoreur a compté, le reste est inconnu.
-const estimer = (vs, st, jouees, gagnees, bot) => {
+const estimer = (vs, st, jouees, gagnees, bot, reprise) => {
+  if (reprise && !bot && !vs.length && !jouees) return SANS_STATS;   // il n'a pas rejoué depuis la coupure : ses zéros n'en sont pas
   const plus = (a, b) => (a === null ? b || null : Math.max(a, b)), fins = vs.filter((v) => v.finition).map((v) => v.marque);
   const vues = Math.max(0, ...fins), finMax = lire(st.max_finish) ?? 0, points = somme(vs, (v) => v.marque);
   const moyenne = lire(st.moy) !== null ? lire(st.moy) : vs.length ? dixieme(points / vs.length) : null, volees = plus(jouees, vs.length);
-  return { volees, points: plus(lire(st.total_pts), points), moyenne: volees > 0 ? moyenne : null, first9: null, busts: plus(lire(st.busts), vs.filter((v) => v.bust).length),
+  return { volees, points: plus(lire(st.total_pts), points), moyenne: volees > 0 ? moyenne : null, first9: null,
+    busts: reprise && !bot ? null : plus(lire(st.busts), vs.filter((v) => v.bust).length),   // compteur reparti de zéro à la reprise
     s180: plus(lire(st.nb180), vs.filter((v) => v.marque === 180).length), s140: null, s100: null, s60: null, meilleure: null,
     finitions: { reussies: gagnees, tentees: null, meilleure: gagnees > 0 && fins.length >= gagnees ? vues : finMax > (bot ? 0 : vues) ? finMax : null }, complet: false };
 };
-
-// Cricket : ni reste ni volées en direct, donc aucun chiffre à montrer.
-const SANS_STATS = { volees: null, points: null, moyenne: null, first9: null, busts: null, s180: null, s140: null, s100: null, s60: null, meilleure: null,
-  finitions: { reussies: null, tentees: null, meilleure: null }, complet: false };
 
 // Moyenne d'un joueur sur UNE manche, ou null si ses fléchettes exactes sont inconnues.
 const moyenneManche = (m, i, vs, lancees, exact, detail, enLigne) => {
@@ -232,16 +237,20 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
   const jouees = deux((i) => (lire(st[i].volees) === null ? null : lire(st[i].volees) + (enLigne ? 0 : lire(st[i].busts) ?? 0)));
 
   const { lignes, illisibles } = preparer(session, depart === null ? [] : volees || [], depart, enLigne);
-  const jeu = rejouer(lignes, depart, n, enLigne, ecrit, bot), { manches, gagnees } = jeu;
+  const jeu = rejouer(lignes, depart, n, enLigne, ecrit, bot, enLigne ? premierEnLigne(session.id) : null), { manches, gagnees } = jeu;
   const siennes = deux((i) => manches.flatMap((m) => m.volees.filter((v) => v.joueur === i)));
 
   // Manches fermées sans volée de fin : le score de la session dit à qui elles sont. Contre un bot,
   // c'est lui : ses volées ne sont jamais enregistrées.
   const orphelines = manches.filter((m) => m.terminee && m.gagnant === null), manque = deux((i) => ecrit[i] - gagnees[i]);
-  const seul = manque[0] > 0 && manque[1] <= 0 ? 0 : manque[1] > 0 && manque[0] <= 0 ? 1 : bot !== null && manque[1 - bot] <= 0 ? bot : null;
+  const pourBot = bot !== null && (manque[bot] >= orphelines.length || manque[1 - bot] <= 0);
+  const seul = pourBot ? bot : manque[0] > 0 && manque[1] <= 0 ? 0 : manque[1] > 0 && manque[0] <= 0 ? 1 : null;
   orphelines.forEach((m) => { m.gagnant = seul; if (seul !== null) gagnees[seul]++; });
-  // Le bot vient de finir la manche en cours : seul son score le dit.
-  if (bot !== null && jeu.ouverte() && ecrit[bot] > gagnees[bot]) jeu.fermer(bot);
+  // Le bot vient de finir la manche en cours : seul son score le dit. Mais si la dernière volée de
+  // l'humain dans CETTE manche a disparu, il a fait « Retour » : celle du bot, jouée juste après, est annulée aussi.
+  const annulee = bot !== null && lignes.length > 0 && !jeu.trous[1 - bot] && !illisibles[1 - bot] && (lire(st[1 - bot].reste) ?? Infinity) <= jeu.restes()[1 - bot]
+    && (lire(st[1 - bot].volees) ?? 0) > siennes[1 - bot].filter((v) => !v.bust).length;
+  if (bot !== null && jeu.ouverte() && ecrit[bot] > gagnees[bot] && !annulee) jeu.fermer(bot);
 
   // La session et les volées en sont-elles au même point pour ce joueur ? Alors ses compteurs sont à
   // jour. (En ligne, son reste est déjà revenu au départ quand il vient de fermer.)
@@ -255,15 +264,21 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
   const complet = deux((i) => i !== bot && depart !== null && !jeu.trous[i] && !illisibles[i] && (lignes.length > 0 || vierge)
     && !orphelines.some((m) => m.gagnant === null || m.gagnant === i)
     && (lire(st[i].volees) ?? 0) - siennes[i].filter((v) => enLigne || !v.bust).length < (enPhase[i] ? 2 : 5));
+  // Partie reprise (1re ligne d'un joueur en pleine manche, ou compteur loin devant ses volées) : il
+  // manque le début du match des DEUX, même si l'autre n'a encore rien qui le trahisse.
+  const reprise = [0, 1].some((i) => i !== bot && (siennes[i][0]?.trou || (enPhase[i] && (lire(st[i].volees) ?? 0) - siennes[i].filter((v) => enLigne || !v.bust).length > 1)));
+  if (reprise) complet.fill(false);
   let partiel = complet.some((c, i) => !c && i !== bot);
 
   // Un vainqueur doit être PROUVÉ : `termine` est aussi écrit quand on ferme l'appli en plein match.
   const officiel = resultatEcrit(session, duel, rencontre);
   // Le score de la session reste trop haut après un « Retour » : il ne sert qu'à prouver la victoire
-  // (dernière volée pas arrivée), à compter les manches du bot, ou quand des volées manquent. Si
-  // l'humain vient de fermer la sienne, celles du bot se lisent dans ses volées.
+  // (dernière volée pas arrivée), à compter les manches du bot, ou quand des volées manquent.
+  // Si l'humain vient de fermer la sienne, celles du bot se lisent dans ses volées à lui.
   const botVu = bot !== null && !partiel && manches.length > 0 && manches[manches.length - 1].gagnant === 1 - bot;
-  const score = officiel?.score ?? deux((i) => (partiel || (i === bot && !botVu) || (n && ecrit[i] >= n) ? Math.max(gagnees[i], ecrit[i]) : gagnees[i]));
+  // Sa dernière volée fermait la manche, dit la session, et elle n'y est plus : annulée, son score est en trop.
+  const enTrop = (i) => (!enLigne && ecrit[i] < n && lire(st[i].reste) === 0 && jeu.ouverte()?.volees.some((v) => v.joueur === i) ? 1 : 0);
+  const score = officiel?.score ?? deux((i) => (partiel || (i === bot && !botVu && !annulee) || (n && ecrit[i] >= n) ? Math.max(gagnees[i], ecrit[i] - enTrop(i)) : gagnees[i]));
   const prouve = n !== null && Math.max(...score) >= n && score[0] !== score[1];
   const resultat = prouve && !["victoire", "annulation"].includes(officiel?.raison) ? { gagnant: score[0] > score[1] ? 0 : 1, score, raison: "victoire" } : officiel && { ...officiel, score };
   const vainqueur = resultat?.raison === "victoire" ? resultat.gagnant : null;
@@ -298,13 +313,18 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
       // Ses dernières volées manquent (l'autre a joué deux fois de suite, ou la manche était déjà
       // commencée quand la session s'est ouverte) : le reste de la session, sinon on ne sait pas.
       const vu = jeu.restes()[i], vs = ouverte?.volees || [], miennes = vs.filter((v) => v.joueur === i), apres = vs.slice(vs.lastIndexOf(miennes[miennes.length - 1]) + 1);
-      if (apres.length > 1 || (apres.length === 1 && !miennes.length && apres[0].trou)) return jouees[i] > 0 && lu > 0 && lu <= vu ? lu : null;
+      if (apres.length > 1 || (apres.length === 1 && !miennes.length && (apres[0].trou || ouverte.absent === i))) return jouees[i] > 0 && lu > 0 && lu <= vu && (ouverte.absent !== i || lu >= depart - 180) ? lu : null;
       return vu;
     }
     if (!joue || lu === null) return lu;
+    if (i === bot && annulee) return null;   // sa dernière volée est annulée : on ne sait plus où il en est, jusqu'à la suivante
     // Le reste écrit dans la session peut dater de la manche d'avant : 0 pour qui l'a gagnée, ou
     // trop bas pour les volées qu'il a pu jouer dans celle-ci.
-    const tours = i === bot && lignes.length ? (ouverte ? ouverte.volees.length : 0) + 1 : lire(st[1 - i].reste) === 0 ? 1 : Infinity;
+    const autre = lire(st[1 - i].reste), marques = depart - lu, enFace = depart - autre;
+    const tours = i === bot && lignes.length ? (ouverte ? ouverte.volees.length : 0) + 1 : autre === 0 || (autre === depart && total > 0) ? 1 : Infinity;
+    // Score seul (liste) : l'autre n'a peut-être lancé qu'une fois dans cette manche, et lui serait déjà
+    // très loin devant. C'est le plus souvent son reste de la manche d'avant : on ne l'affiche pas.
+    if (lu > 0 && !lignes.length && total > 0 && autre > 0 && enFace > 0 && enFace <= 180 && marques > Math.max(180, 3 * enFace)) return null;
     return lu === 0 || lu < depart - 180 * tours ? depart : lu;
   });
 
@@ -334,7 +354,7 @@ export const etatDuMatch = ({ session, volees = null, duel = null, rencontre = n
       id: session[`joueur${i + 1}_id`] ?? null, pseudo: noms[i] || (i === bot ? "Bot" : `Joueur ${i + 1}`),
       drix: enLigne || rencontre ? null : lire(session[`joueur${i + 1}_drix`]),   // 1000 y est écrit par défaut : ce n'est pas son vrai DRIX
       manches: score[i], reste: restes[i], resteConnu: restes[i] !== null, peutFinir: joue && !!sortieConseillee(restes[i]),
-      stats: depart === null ? SANS_STATS : complet[i] ? compter(siennes[i], lancees[i], manches, i) : estimer(siennes[i], st[i], jouees[i], score[i], i === bot),
+      stats: depart === null ? SANS_STATS : complet[i] ? compter(siennes[i], lancees[i], manches, i) : estimer(siennes[i], st[i], jouees[i], score[i], i === bot, reprise),
     })),
     manche: { numero, decisive, texte: n === 1 ? "Une seule manche" : decisive ? "Manche décisive" : `Manche ${numero}` },
     derniere: toutes[toutes.length - 1] || null, volees: toutes, manches: sortie,

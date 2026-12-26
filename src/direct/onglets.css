@@ -61,7 +61,7 @@
 .rf .do-compare .d .rf-avatar > span:first-child { border-color: var(--do-j2); }
 .rf .do-compare tbody tr { border-top: 1px solid var(--rf-bord); }
 .rf .do-compare tbody td { padding: 9px 0 10px; vertical-align: middle; }
-.rf .do-compare tbody th { padding: 9px 8px; color: var(--rf-second); font-size: .9375rem; font-weight: 600; line-height: 1.25; }
+.rf .do-compare tbody th { padding: 9px 8px; color: var(--rf-second); font-size: .9375rem; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
 .rf .do-compare tbody b { display: block; font-size: 1.125rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 /* Les deux barres partent du milieu, à la même échelle. */
 .rf .do-barre { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: #2B2B35; overflow: hidden; }

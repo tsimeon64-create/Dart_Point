@@ -4,16 +4,17 @@ import { pageDirect } from "../comptoir/route.js";
 import { phrase } from "./recit.js";
 import { FaceAFace, Visages, heure } from "./Tableau";
 
-const Boutons = ({ suite, texteSuite, setPage, onRetour, children }) => (
+const Boutons = ({ suite, texteSuite, setPage, onComptoir, children }) => (
   <div className="dl-boutons">
     {suite && <button type="button" className="rf-bouton plein" onClick={() => setPage(pageDirect(suite))}>{texteSuite}</button>}
     {children}
-    <button type="button" className="rf-bouton contour plein" onClick={onRetour}>Retour au Comptoir</button>
+    <button type="button" className="rf-bouton contour plein" onClick={onComptoir}>Retour au Comptoir</button>
   </div>
 );
 
-export const FinMatch = ({ match, session, photos, suite, setPage, repere, onManches, onRetour }) => {
-  const { joueurs: [a, b], format, mode, partiel, bot, derniereActivite: fin } = match;
+export const FinMatch = ({ match, session, photos, suite, setPage, repere, onManches, onComptoir }) => {
+  const { joueurs: [a, b], format, mode, partiel, bot } = match;
+  const fin = match.volees.some((v) => v.date) ? match.derniereActivite : null;   // sans volée datée, ce serait l'heure de début
   const ligne = (nom, lire, decimales) => [nom, nombre(lire(a.stats), decimales), nombre(lire(b.stats), decimales)];
   // L'heure de début repart à zéro quand une partie est reprise : la durée serait fausse.
   const minutes = !partiel && fin && session?.debut ? (fin - session.debut) / 60000 : 0;
@@ -28,7 +29,7 @@ export const FinMatch = ({ match, session, photos, suite, setPage, repere, onMan
       ]}/>}
       {vides && <p className="pf-mini">{bot !== null ? `${VIDE} : les volées du bot ne sont pas transmises.` : `${VIDE} : une partie des volées n'a pas été transmise.`}</p>}
       {/* Le match est gagné : une session plus récente entre eux est un AUTRE match, pas une reprise. */}
-      <Boutons suite={suite} texteSuite="Voir leur nouveau match" setPage={setPage} onRetour={onRetour}>
+      <Boutons suite={suite} texteSuite="Voir leur nouveau match" setPage={setPage} onComptoir={onComptoir}>
         {match.depart !== null && <button type="button" className={`rf-bouton plein${suite ? " contour" : ""}`} onClick={onManches}>Revoir les manches</button>}
       </Boutons>
     </section>
@@ -36,10 +37,10 @@ export const FinMatch = ({ match, session, photos, suite, setPage, repere, onMan
 };
 
 // Fermeture de l'appli, abandon non enregistré, silence de 2 h : on ne sait pas qui a gagné, on le dit.
-export const Interrompu = ({ suite, setPage, onRetour }) => (
+export const Interrompu = ({ suite, setPage, onComptoir }) => (
   <section className="pf-carte dl-coupure" aria-label="Retransmission interrompue">
     <h2 className="pf-h2">Retransmission interrompue</h2>
     <p>{suite ? "La partie a repris dans une nouvelle retransmission. Au-dessus, le dernier score connu ici." : "Au-dessus, le dernier score connu. On ne sait pas comment la partie s'est finie, donc aucun vainqueur n'est annoncé."}</p>
-    <Boutons suite={suite} texteSuite="Suivre la reprise" setPage={setPage} onRetour={onRetour}/>
+    <Boutons suite={suite} texteSuite="Suivre la reprise" setPage={setPage} onComptoir={onComptoir}/>
   </section>
 );

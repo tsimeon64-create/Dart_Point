@@ -10,7 +10,7 @@ import { etatDuMatch } from "./etat.js";
 import { PATIENCE, creerBoucle, lireInscrits, lireMessages, lireReactions, lireResultat, lireSession, lireSuite, lireVolees, mesAmis, retenirVu } from "./lectures.js";
 import { peutVoir } from "./selection.js";
 
-const RAPIDE = 5000, LENT = 30000, MAX_MESSAGE = 200, REPOS_REACTION = 3000;
+const RAPIDE = 5000, LENT = 30000, PERIME = 60000, MAX_MESSAGE = 200, REPOS_REACTION = 3000;
 const DEPART = { etat: "chargement", match: null, session: null, tournoi: false, lien: { coupe: false, maj: null }, messages: [], messagesLus: false, reactions: [], suite: null };
 
 const essai = (p) => p.then((valeur) => ({ valeur }), () => null);   // null = la lecture a échoué
@@ -19,7 +19,7 @@ const joue = (match) => match.etape === "en_cours" || match.etape === "attente";
 const pareil = (a, b) => String(a.id) === String(b.id) || (!!b.date && Number(a.date) === b.date && String(a.joueur_id) === String(b.joueur_id));
 
 export const creerMatch = ({ id, joueur = null, lire = sb }) => {
-  const moi = joueur?.id ?? null, m = creerMagasin(moi === null ? { ...DEPART, etat: "visiteur" } : DEPART);
+  const moi = joueur?.id ?? null, m = creerMagasin(DEPART);
   let ouvert = false, volees = null, resultat = null, inscrits = null, fini = false, passage = 0;
   let listes = { messages: { serveur: [], locaux: [] }, reactions: { serveur: [], locaux: [] } };
   const demandes = {};
@@ -28,7 +28,7 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
     if (!session) return "introuvable";
     if (peutVoir(session, { moi, amis })) return "ok";
     inscrits ??= await lireInscrits([session.joueur1_id, session.joueur2_id], l);
-    return Object.keys(inscrits).length ? "ok" : "interdit";
+    return Object.keys(inscrits).length ? "ok" : moi === null ? "visiteur" : "interdit";
   };
   // Le moteur reconnaît les volées par l'inscription au tournoi ; l'écran, lui, veut le compte
   // (photo, profil), ou null quand l'inscrit n'en a pas.
@@ -42,11 +42,13 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
 
   const passer = async ({ signal, actuel, frais = false }) => {
     const l = (chemin) => lire(chemin, { signal }), n = ++passage;
+    // Retour après une longue absence : ce score est vieux, on le dit sans attendre la réponse.
+    if (Date.now() - (m.lire().lien.maj ?? Infinity) > PERIME) m.poser((e) => ({ ...e, lien: { ...e.lien, coupe: true } }));
     const suivre = () => Promise.all([lireVolees(id, l), lireMessages(id, l), lireReactions(id, l)].map(essai));
     // La première fois, on vérifie d'abord que ce joueur a le droit de regarder. Ensuite tout part
     // ensemble : score, volées, messages et réactions sont ceux du même instant.
     const avance = ouvert ? suivre() : null;
-    const [s, a] = await Promise.all([lireSession(id, l), mesAmis(moi, l, frais)].map(essai));
+    const [s, a] = await Promise.all([lireSession(id, l), moi === null ? Promise.resolve([]) : mesAmis(moi, l, frais)].map(essai));
     const acces = s && a ? (await essai(droit(s.valeur, a.valeur, l)))?.valeur : null;
     if (!actuel()) return null;
     if (acces && acces !== "ok") {   // retiré ou jamais permis : rien ne reste, même en mémoire
@@ -58,8 +60,9 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
     const [v, c, r] = await (avance || suivre());
     if (!actuel()) return null;
     ouvert = true;
-    if (c) recevoir("messages", c.valeur, n);
-    if (r) recevoir("reactions", r.valeur, n);
+    // Rien de neuf, pas même un message, tant que le droit de regarder n'est pas revérifié.
+    if (c && acces) recevoir("messages", c.valeur, n);
+    if (r && acces) recevoir("reactions", r.valeur, n);
 
     // Score et volées vont par deux : si l'un manque, on garde les deux d'avant. Seule exception,
     // des volées jamais lues : le score s'affiche quand même (« Chargement des volées… »).
@@ -81,7 +84,7 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
     m.poser((e) => ({
       ...e, etat: bon || e.match ? "ok" : "erreur", lien: { coupe, maj: bon ? Date.now() : e.lien.maj },
       ...(bon ? { match: garder(e.match, match), session: garder(e.session, s.valeur), tournoi, suite } : {}),
-      messages: garder(e.messages, affichee("messages")), messagesLus: e.messagesLus || !!c, reactions: garder(e.reactions, affichee("reactions")),
+      messages: garder(e.messages, affichee("messages")), messagesLus: e.messagesLus || !!(c && acces), reactions: garder(e.reactions, affichee("reactions")),
     }));
     // Les photos, une fois par joueur. Trois essais : un compte supprimé ne répondra jamais.
     const qui = [...(match?.joueurs || []), ...listes.messages.serveur.map((x) => ({ id: x.joueur_id }))].map((x) => x.id).filter((x) => x && (demandes[x] ?? 0) < 3);
@@ -113,7 +116,7 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
   const enVol = new Map(), rates = new Map(), reposees = {};
   const envoyerMessage = (texte) => {
     const contenu = String(texte ?? "").trim().slice(0, MAX_MESSAGE);
-    if (m.lire().etat !== "ok" || !contenu) return Promise.reject(new Error(contenu ? "ce match n'est pas ouvert" : "message vide"));
+    if (moi === null || m.lire().etat !== "ok" || !contenu) return Promise.reject(new Error(contenu ? "ce match n'est pas ouvert" : "message vide"));
     if (enVol.has(contenu)) return enVol.get(contenu);   // deux appuis = un seul message
     const envoi = (async () => {
       // Le réseau peut couper APRÈS l'enregistrement : au nouvel essai, on regarde d'abord s'il n'est pas déjà parti.
@@ -130,7 +133,7 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
   };
   // Rend true si elle est partie, false si la même vient déjà de partir (une par type toutes les 3 s).
   const reagir = async (type) => {
-    if (m.lire().etat !== "ok") throw new Error("ce match n'est pas ouvert");
+    if (moi === null || m.lire().etat !== "ok") throw new Error("ce match n'est pas ouvert");
     if (Date.now() - (reposees[type] ?? 0) < REPOS_REACTION) return false;
     reposees[type] = Date.now();
     try { await ecrire("reactions", "live_reactions", { session_id: id, joueur_id: moi, type }); return true; }
@@ -139,9 +142,8 @@ export const creerMatch = ({ id, joueur = null, lire = sb }) => {
 
   return {
     lire: m.lire, abonner: m.abonner, envoyerMessage, reagir,
-    demarrer: () => { if (moi !== null) boucle.demarrer(); return boucle.arreter; },
+    demarrer: () => { boucle.demarrer(); return boucle.arreter; },
     relire: () => {
-      if (moi === null) return Promise.resolve();
       if (!m.lire().match) m.poser({ ...DEPART });
       return boucle.lancer({ frais: true });
     },

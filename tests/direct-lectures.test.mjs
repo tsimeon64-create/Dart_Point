@@ -221,6 +221,15 @@ await test("une vieille liste ne revient pas à l'écran comme si elle était en
   await avancer(20 * S); quitter = d.suivre(moi); assert.equal(d.lire().matchs.length, 1, "retour rapide : la liste est encore là"); await calme(); quitter();
   await avancer(5 * MIN); quitter = d.suivre(moi); assert.deepEqual([d.lire().etat, d.lire().matchs.length], ["charge", 0]); await calme(); quitter();
 });
+await test("longue absence, écran resté ouvert : l'ancienne liste disparaît avant même la réponse", async () => {
+  const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")] }), d = creerDirects(b.lire); partie(b, { j1: "ami", j2: "x" });
+  const quitter = d.suivre(moi); await calme(); assert.equal(d.lire().matchs.length, 1);
+  await montrer(false); await avancer(30 * S); const r = retenir(b, () => true);
+  await montrer(true); assert.deepEqual([d.lire().etat, d.lire().matchs.length], ["ok", 1], "30 secondes : rien ne clignote"); r.fini(); await r.lacher();
+  await montrer(false); await avancer(40 * MIN); const t = retenir(b, () => true);
+  await montrer(true); assert.deepEqual([d.lire().etat, d.lire().matchs.length], ["charge", 0]);
+  t.fini(); await t.lacher(); assert.deepEqual([d.lire().etat, d.lire().matchs.length], ["ok", 1]); quitter();
+});
 await test("amical, DRIX, rivalité : lu une fois, et son absence ne gêne pas la liste", async () => {
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami"), amitie(moi, "ami2")], duels: [{ id: "d1", type: "rivalite" }, { id: uuid(2), type: "amical" }] }), d = creerDirects(b.lire);
   partie(b, { id: uuid(1), j1: "ami", j2: "x", duel_id: "d1" }); partie(b, { id: uuid(2), j1: "ami2", j2: "x", en_ligne: true }); partie(b, { id: uuid(3), j1: moi, j2: "zz", bot_side: 2 });
@@ -234,9 +243,11 @@ await test("amical, DRIX, rivalité : lu une fois, et son absence ne gêne pas l
 
 console.log("Un match suivi");
 const suivre = async (b, moi, id = uuid(1)) => { const m = creerMatch({ id, joueur: { id: moi, pseudo: `P-${moi}`, photo: "photo-moi" }, lire: b.lire }); const arreter = m.demarrer(); await calme(); return Object.assign(m, { arreter }); };
-await test("visiteur : aucune demande", async () => {
-  const b = base(), m = creerMatch({ id: uuid(1), joueur: null, lire: b.lire }); m.demarrer(); await m.relire(); await avancer(MIN);
-  assert.equal(m.lire().etat, "visiteur"); assert.deepEqual(b.demandes, []); await assert.rejects(m.envoyerMessage("coucou")); await assert.rejects(m.reagir("feu"));
+await test("visiteur : un match entre amis reste fermé, ni volées ni tchat demandés ; un match de tournoi se regarde, sans écrire", async () => {
+  const b = base(); partie(b, { j1: "ami", j2: "x" }); const m = creerMatch({ id: uuid(1), joueur: null, lire: b.lire }), arreter = m.demarrer(); await calme(); await avancer(MIN);
+  assert.deepEqual([m.lire().etat, m.lire().match, m.lire().session], ["visiteur", null, null]); assert.equal(b.compter("live_volees") + b.compter("live_comments") + b.compter("amis"), 0); await assert.rejects(m.envoyerMessage("coucou")); await assert.rejects(m.reagir("feu")); arreter();
+  const t = base({ tournois_potes_joueurs: [{ id: "i1", joueur_id: "ami" }, { id: "i2", joueur_id: null }] }); partie(t, { j1: "i1", j2: "i2" }).jouer(60); const n = creerMatch({ id: uuid(1), joueur: null, lire: t.lire }), fin = n.demarrer(); await calme();
+  assert.deepEqual([n.lire().etat, n.lire().tournoi, n.lire().match.joueurs.map((j) => j.id)], ["ok", true, ["ami", null]]); await assert.rejects(n.envoyerMessage("coucou")); await assert.rejects(n.reagir("feu")); fin(); assert.deepEqual(t.ecritures, []);
 });
 await test("chargement, puis score, volées, messages et réactions d'un seul coup", async () => {
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")], live_comments: [{ id: 1, session_id: uuid(1), joueur_id: "x", joueur_pseudo: "X", contenu: "Allez", date: 5 }], live_reactions: [{ id: 1, session_id: uuid(1), joueur_id: "x", type: "feu" }] });
@@ -295,6 +306,21 @@ await test("coupure : le dernier état reste, « Reconnexion… », puis tout re
   assert.deepEqual([m.lire().etat, m.lire().match.volees.length, m.lire().lien], ["ok", 1, { coupe: true, maj }]);
   b.panne = () => null; await avancer(5 * S); assert.deepEqual([m.lire().match.volees.length, m.lire().lien.coupe, m.lire().lien.maj > maj], [2, false, true]);
   m.arreter();
+});
+await test("longue absence : le vieux score n'est plus dit « en direct », même avant la réponse", async () => {
+  const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")] }), p = partie(b, { j1: "ami", j2: "x" }).jouer(60), m = await suivre(b, moi), maj = m.lire().lien.maj;
+  await montrer(false); await avancer(30 * S); let r = retenir(b, () => true);
+  await montrer(true); assert.equal(m.lire().lien.coupe, false, "30 secondes : rien ne clignote"); r.fini(); await r.lacher();
+  await montrer(false); await avancer(20 * MIN); p.jouer(100); r = retenir(b, () => true);
+  await montrer(true); assert.deepEqual([m.lire().etat, m.lire().lien.coupe, m.lire().match.volees.length], ["ok", true, 1]); assert.ok(m.lire().lien.maj > maj);
+  r.fini(); await r.lacher(); assert.deepEqual([m.lire().lien.coupe, m.lire().match.volees.length], [false, 2]); m.arreter();
+});
+await test("liste d'amis illisible : rien de neuf ne s'affiche, pas même un message, tant que l'accès n'est pas revérifié", async () => {
+  const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")] }), p = partie(b, { j1: "ami", j2: "x" }).jouer(60), m = await suivre(b, moi);
+  await avancer(115 * S); b.panne = (c) => (c.startsWith("amis") ? 503 : null); await avancer(10 * S);   // au-delà des 2 minutes de mémoire
+  p.jouer(100); b.tables.live_comments.push({ id: 9, session_id: uuid(1), joueur_id: "x", joueur_pseudo: "X", contenu: "Entre nous", date: heure }); b.tables.live_reactions.push({ id: 9, session_id: uuid(1), joueur_id: "x", type: "feu" });
+  await avancer(40 * S); let e = m.lire(); assert.deepEqual([e.match.volees.length, e.messages.length, e.reactions.length, e.lien.coupe], [1, 0, 0, true]);
+  b.panne = () => null; await avancer(40 * S); e = m.lire(); assert.deepEqual([e.match.volees.length, e.messages.length, e.reactions.length, e.lien.coupe], [2, 1, 1, false]); m.arreter();
 });
 await test("panne partielle : jamais un score sans ses volées, jamais une liste vidée", async () => {
   const moi = nouveau(), b = base({ amis: [amitie(moi, "ami")], live_comments: [{ id: 1, session_id: uuid(1), joueur_id: "x", joueur_pseudo: "X", contenu: "Allez", date: 5 }] }), p = partie(b, { j1: "ami", j2: "x" }).jouer(180, 60), m = await suivre(b, moi);

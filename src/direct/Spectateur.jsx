@@ -192,7 +192,8 @@ const Fermee = ({ etat, page, relire, onRetour }) => {
 };
 
 // ── L'ÉCRAN ────────────────────────────────────────────────────────────────────
-export const Spectateur = ({ id, joueur, setPage, onRetour }) => {
+// `onRetour` : l'écran d'avant. `onComptoir` : l'onglet du Comptoir quitté, d'où qu'on vienne.
+export const Spectateur = ({ id, joueur, setPage, onRetour, onComptoir = onRetour }) => {
   const page = pageDirect(id), { etat, match: lu, session, photos, lien, messages, messagesLus = true, reactions, suite, envoyerMessage, reagir, relire } = useMatch(id, joueur);
   // Une panne garde le dernier état connu ; un accès retiré, jamais.
   const match = etat === "ok" || etat === "erreur" ? lu : null, fini = match?.etape === "fini";
@@ -213,14 +214,15 @@ export const Spectateur = ({ id, joueur, setPage, onRetour }) => {
   useEffect(() => { if (match && recus && (vus === null || tchatOuvert || total < vus)) setVus(total); }, [!match, !recus, tchatOuvert, total]); // eslint-disable-line
   const neufs = vus === null || tchatOuvert ? 0 : Math.max(0, total - vus);
 
-  // Lue par les lecteurs d'écran, une fois par volée : ni à chaque relecture, ni toute la page.
+  // Lue par les lecteurs d'écran, une fois par volée ou par manche gagnée (celles d'un bot arrivent
+  // sans volée) : ni à chaque relecture, ni toute la page.
   const annonce = useMemo(() => {
     if (!match) return "";
-    const texte = phrase(match), nom = match.auTour === null || match.chances ? null : nomsDe(match)[match.auTour];
+    const texte = phrase(match), nom = match.auTour === null || match.chances || match.etape === "attente" ? null : nomsDe(match)[match.auTour];
     return nom && !texte.includes(`À ${nom}`) ? `${texte} À la cible : ${nom}.` : texte;
-  }, [match?.etape, match?.derniere?.id, !match]); // eslint-disable-line
+  }, [match?.etape, match?.derniere?.id, match?.joueurs[0].manches, match?.joueurs[1].manches, !match]); // eslint-disable-line
 
-  const retour = () => onRetour();
+  const retour = () => onRetour(), auComptoir = () => onComptoir();
   const tchat = <Tchat messages={recus} reactions={reactions} joueur={joueur} match={match} envoyer={envoyerMessage} reagir={reagir} panneau={large} setPage={setPage} page={page}/>;
   return (
     <div ref={racine} className="rf pf dl" data-defile={defile ? "oui" : undefined} style={{ "--dl-barre": `${hBarre}px`, "--dl-compact": `${hCompact}px` }}>
@@ -234,14 +236,14 @@ export const Spectateur = ({ id, joueur, setPage, onRetour }) => {
         <div className="dl-corps">
           <div className="dl-centre">
             <div className="dl-colle"><Compact match={match} visible={defile} mesure={compact}/></div>
-            {fini ? <FinMatch match={match} session={session} photos={photos} suite={suite} setPage={setPage} repere={repere} onManches={() => vers("manches")} onRetour={retour}/> : (<>
+            {fini ? <FinMatch match={match} session={session} photos={photos} suite={suite} setPage={setPage} repere={repere} onManches={() => vers("manches")} onComptoir={auComptoir}/> : (<>
               <div className="dl-contexte">
                 <p className={match.manche.decisive ? "decisive" : undefined}>{match.manche.texte}</p>
                 {match.etape !== "interrompu" && <p>{dureeEcrite(session?.debut, Date.now())}</p>}
                 <p>{[match.mode, match.format.manches > 1 && match.format.texte, match.enLigne && "à distance", match.bot !== null && "contre un bot"].filter(Boolean).join(" · ")}</p>
               </div>
               <Tableau match={match} photos={photos} setPage={setPage} repere={repere}/>
-              {match.etape === "interrompu" ? <Interrompu suite={suite} setPage={setPage} onRetour={retour}/> : <Enjeu match={match}/>}
+              {match.etape === "interrompu" ? <Interrompu suite={suite} setPage={setPage} onComptoir={auComptoir}/> : <Enjeu match={match}/>}
               <Notes match={match} lien={lien}/>
             </>)}
             <Onglets nom="Suivre le match" panneau={PANNEAU} actif={onglet} onChange={changer} liste={[

@@ -19,7 +19,9 @@ export const creerDirects = (lire = sb) => {
   const typer = (sessions) => sessions.map((s) => ({ ...s, type_duel: types.get(duelDe(s)) ?? null }));
 
   const boucle = creerBoucle(async ({ signal, actuel, frais = false }) => {
-    const l = (chemin) => lire(chemin, { signal }), qui = moi;
+    const l = (chemin) => lire(chemin, { signal }), qui = moi, { etat, relu } = m.lire();
+    // Retour après une longue absence (en marche, « ok » a moins de 10 s) : ces matchs ne sont plus « en direct ».
+    if (etat === "ok" && Date.now() - relu > PERIME) m.poser({ ...VIDE, moi: qui });
     try {
       const amis = await mesAmis(qui, l, frais), lues = await lireDirects([qui, ...amis], Date.now(), l);
       if (!actuel()) return null;
