@@ -30,7 +30,9 @@ const arrondi2 = (v) => Math.round(v * 100) / 100;
 
 // Combien de passages au pas de tir pour ces fléchettes. winner_volees vaut round(fléchettes / 3) : une
 // sortie dès la 1re fléchette de la 6e volée (16 fléchettes) n'en comptait que 5.
-const voleesPour = (flechettes, comptees) => (flechettes > 0 ? Math.ceil(flechettes / 3) : comptees);
+// `passages` (volées et busts de la manche, écrit depuis la V6.3) dit le vrai compte : une volée nulle ou un
+// bust en 1 ou 2 fléchettes ne se retrouve pas en divisant par 3.
+export const voleesPour = (flechettes, comptees, passages = 0) => (passages > 0 ? passages : flechettes > 0 ? Math.ceil(flechettes / 3) : comptees);
 
 // Les volées d'une manche appartenant à un joueur : le détail de manche ne garde que des
 // compteurs, on redécoupe donc `tours` manche par manche avec le nombre de volées de chacune.
@@ -187,7 +189,7 @@ export const statsDepuisManches = (manches, noms = []) => {
         if (m.starter === nom) { commencees++; if (gagnant) commenceesGagnees++; }
         else { recues++; if (gagnant) recuesGagnees++; }
       }
-      flech += fl; poids += poidsManche; volees += voleesPour(fl, p("volees"));
+      flech += fl; poids += poidsManche; volees += voleesPour(fl, p("volees"), p("passages"));
       points += (nb(p("moy")) * poidsManche) / 3;   // moy = 3 × points / fléchettes
       meilleureVolee = Math.max(meilleureVolee, p("max"));
       nb26 += p("26");
@@ -285,7 +287,7 @@ export const statsParMancheDepuisDetail = (manches, noms = []) =>
         nom,
         moyenne: p("moy") ? arrondi2(p("moy")) : 0,
         first9: f9f > 0 ? arrondi2((p("f9_pts") / f9f) * 3) : null,
-        volees: voleesPour(p("flech"), p("volees")),
+        volees: voleesPour(p("flech"), p("volees"), p("passages")),
         flechettes: p("flech"),
         meilleureVolee: p("max"),
         moins30: brut("moins30") !== undefined ? p("moins30") : null,
