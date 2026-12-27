@@ -1,6 +1,7 @@
 // Ce que le scoreur V6.3 écrit à l'écran : node tests/duel-scoreur.test.mjs
 import assert from "node:assert/strict";
-import { COMMUNS, derniereDite, entreDeuxManches, favorisDe, rienJoue } from "../src/duel/scoreur/etat.js";
+import { COMMUNS, derniereDite, entreDeuxManches, favorisDe, passagesDe, rienJoue } from "../src/duel/scoreur/etat.js";
+import { voleesPour } from "../src/statsMatch.js";
 import { previsionReste } from "../src/duel/regles.js";
 import { RACCOURCIS_DEFAUT } from "../src/raccourcisScores.js";
 
@@ -42,6 +43,20 @@ ok("changer celui qui commence : seulement si rien n'est joué", () => {
   assert.equal(rienJoue({ joueurs, mancheEnCours: 0, historique: [] }), true);
   assert.equal(rienJoue({ joueurs, mancheEnCours: 0, historique: [{}] }), false);
   assert.equal(rienJoue({ joueurs: [J("Maéva", { flechettes: 3 }), joueurs[1]], mancheEnCours: 0, historique: [] }), false);
+});
+ok("passages d'une manche : volées nulles et busts comptés, ceux des manches d'avant exclus", () => {
+  // Manche 1 : 0 en 1 fléchette, 180, bust en 3, 121. Manche 2 : 60, bust en 2 fléchettes, 45.
+  const un = J("Maéva", { tours: [0, 180, 121], busts: 1, flechettes: 10 }), deux = J("Maéva", { tours: [0, 180, 121, 60, 45], busts: 2, flechettes: 18 });
+  assert.equal(passagesDe(un, 0, { nbtours: [0, 0], busts: [0, 0] }), 4);
+  assert.equal(passagesDe(deux, 0, { nbtours: [3, 2], busts: [1, 0] }, 1), 3);
+  assert.equal(passagesDe(deux, 1, { nbtours: [3, 2], busts: [1, 0] }, 1), 5, "chacun sa place");
+  assert.equal(voleesPour(5, 2, passagesDe(J("Maéva", { tours: [0, 0, 60], flechettes: 5 }), 0, { nbtours: [0], busts: [0] })), 3, "5 fléchettes en 3 passages, pas 2");
+});
+ok("brouillon d'avant la V6.3 (busts non rangés) : exact à la première manche, rien d'inventé ensuite", () => {
+  const j = J("Maéva", { tours: [60, 60, 60], busts: 2 });
+  assert.equal(passagesDe(j, 0, { nbtours: [0, 0] }, 0), 5);
+  assert.equal(passagesDe(j, 0, { nbtours: [1, 0] }, 1), undefined);
+  assert.equal(voleesPour(9, 3, passagesDe(j, 0, { nbtours: [1, 0] }, 1)), 3, "les chiffres d'avant servent encore");
 });
 ok("159 restants : refusé avec la volée nulle proposée ; 179 : refusé tout court", () => {
   assert.equal(previsionReste(159, "159").nulle, true); assert.match(previsionReste(159, "159").raison, /Sans double, c'est une volée nulle/);

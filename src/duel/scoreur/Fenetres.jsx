@@ -29,7 +29,7 @@ export const Volees = ({ joueurs, ordre, moyenne, onFermer }) => (
       return (
         <section key={i} style={{ "--du-j": couleurPlace(place) }}>
           <h3>{j.nom}</h3>
-          <p className="pf-mini">{compte(j.tours.length, "volée")} · {compte(j.flechettes, "fléchette")} · moyenne {moyenne(j)}</p>
+          <p className="pf-mini">{compte(j.tours.length + (j.busts || 0), "volée")}{j.busts > 0 && ` dont ${compte(j.busts, "bust")}`} · {compte(j.flechettes, "fléchette")} · moyenne {moyenne(j)}</p>
           {j.tours.length ? <ol>{j.tours.map((v, k) => <li key={k} className={v >= 100 ? "forte" : ""}>{v}</li>)}</ol> : <p className="pf-mini">Aucune volée jouée</p>}
         </section>
       );
@@ -60,6 +60,6 @@ export const AnnonceBot = ({ annonce, photo, place }) => (
   </div>
 );
 
-export const XpDirect = ({ texte, xp }) => (
-  <div className="rf sc-xp" role="status"><Star size={18} aria-hidden="true"/><span>{texte}</span><b>+{xp} XP</b></div>
+export const XpDirect = ({ nom, texte, xp }) => (
+  <div className="rf sc-xp" role="status"><Star size={18} aria-hidden="true"/><span className="nom">{nom}</span><span>· {texte}</span><b>+{xp} XP</b></div>
 );

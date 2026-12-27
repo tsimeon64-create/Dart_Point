@@ -10,7 +10,7 @@ import { verserBonusBulleFinDeMatch, bonusDejaVerseCeJour, debutDuJour, nouvelEt
 import { BoutonPartagerComptoir } from "./partageComptoir";
 import { ordrePlaces, vraiDuel } from "./duel/places";
 import { flechettesPossibles, previsionReste, routeEcrite } from "./duel/regles";
-import { derniereDite, entreDeuxManches, favorisDe, rienJoue } from "./duel/scoreur/etat";
+import { derniereDite, entreDeuxManches, favorisDe, passagesDe, rienJoue } from "./duel/scoreur/etat";
 import { Depart, OrdreDePassage } from "./duel/scoreur/Depart";
 import { Jeu } from "./duel/scoreur/Jeu";
 import { SaisieFlechettes, SaisieTotal } from "./duel/scoreur/Saisie";
@@ -19,6 +19,7 @@ import { AnnonceBot, ChangerSaisie, Enjeux, Quitter, Volees, XpDirect } from "./
 import { EcranFin } from "./duel/EcranFin";
 import { cartePartie } from "./duel/bilan.js";
 import { demarrerFin, enregistrerFin, suivreFin } from "./duel/finDuel.js";
+import { lireSorties } from "./profil/donnees.js";
 
 // ── Fiche d'un bot : ce qu'on MONTRE au joueur avant d'affronter ──────────────
 // ⚠️ La moyenne du champion (122) est un RÉGLAGE interne du générateur, pas sa
@@ -363,7 +364,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const [historique, setHistorique] = useState(resume?.historique || []);
   const [manchesHistory, setManchesHistory] = useState(resume?.manchesHistory || []);
   // Valeurs cumulatives au début de la manche courante (tours/flechettes/points sont cumulatifs)
-  const [mancheStart, setMancheStart] = useState(resume?.mancheStart || { vol:[0,0], pts:[0,0], nbtours:[0,0], flechettes:[0,0] }); // redimensionné au démarrage
+  const [mancheStart, setMancheStart] = useState(resume?.mancheStart || { vol:[0,0], pts:[0,0], nbtours:[0,0], flechettes:[0,0], busts:[0,0] }); // redimensionné au démarrage
   // Volée qui attend sa confirmation : { val, type:"finish"|"zero" }, et { nb, dbl } déjà connus en saisie
   // fléchette par fléchette. Gardée dans le brouillon : un rechargement retrouve le panneau ouvert.
   const [pendingVolee, setPendingVolee] = useState(resume?.pendingVolee || null);
@@ -398,12 +399,18 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // doit jamais « suivre » le joueur suivant (qui peut d'ailleurs utiliser l'autre pavé).
   // La main vient de passer : un doigt qui a appuyé deux fois ne doit rien marquer à l'adversaire. Les
   // saisies HUMAINES attendent un tiers de seconde ; le bot, lui, appelle envoyer() sans passer par là.
-  const reposRef = useRef({ saisie: 0, annuler: 0 });
-  useEffect(() => { setVolee([]); setMult(1); reposRef.current.saisie = performance.now() + 350; }, [actifIdx, mancheEnCours]);
+  // Après « OK », le second coup retombe sur « OK », lui aussi refusé : un chiffre y est voulu, il n'attend que
+  // 150 ms (sinon « 60 OK 45 » tapé vite enregistrait 5). `numPartie` : au départ, rejouer le même joueur compte aussi.
+  const reposRef = useRef({ saisie: 0, chiffre: 0, annuler: 0, parOk: false });
+  useEffect(() => {
+    const r = reposRef.current, ici = performance.now();
+    setVolee([]); setMult(1); r.saisie = ici + 350; r.chiffre = ici + (r.parOk ? 150 : 350); r.parOk = false;
+  }, [actifIdx, mancheEnCours, numPartie]);
   const [resultat, setResultat] = useState(null); // fin d'un duel : ce qui est VRAIMENT écrit en base (duel/finDuel.js)
   const finEnvoyee = useRef(false);               // un résultat ne part qu'une fois par partie, même sur un double appui
-  useEffect(() => (etape === "fin" && duel?.id && !onResultat ? suivreFin(duel.id, setResultat) : undefined), [etape, duel?.id, !onResultat]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [liveXpNotif, setLiveXpNotif] = useState(null); // célébration XP live { label, xp }
+  const annonce = useRef(false);   // badges et message de la bulle : une seule fois par match, voir finDeDuel
+  useEffect(() => (etape === "fin" && duel?.id && !onResultat ? suivreFin(duel.id, (r) => { setResultat(r); finDeDuel(r); }) : undefined), [etape, duel?.id, !onResultat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [liveXpNotif, setLiveXpNotif] = useState(null); // célébration XP live { nom, label, xp } : la main est déjà passée, il faut dire à qui vont les points
 
   // ── Live session tracking ──
   const liveIdRef = useRef(null);
@@ -596,7 +603,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     finEnvoyee.current = false;
     setHistorique([]);
     setManchesHistory([]);
-    setMancheStart({ vol:Array(n).fill(0), pts:Array(n).fill(0), nbtours:Array(n).fill(0), flechettes:Array(n).fill(0) });
+    setMancheStart({ vol:Array(n).fill(0), pts:Array(n).fill(0), nbtours:Array(n).fill(0), flechettes:Array(n).fill(0), busts:Array(n).fill(0) });
     botXpRef.current = false; // chaque nouvelle partie bot peut re-créditer l'XP (rejeu contre le même bot)
     // Remise à zéro de la publication : sans ça, la revanche afficherait « Publié au Comptoir »
     // pour le match PRÉCÉDENT, et le bouton refuserait d'envoyer le nouveau.
@@ -644,6 +651,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       winner: w.nom, loser: l.nom,
       winner_volees: Math.round(wFlech/3), loser_volees: Math.round(lFlech/3),
       winner_flech: wFlech, loser_flech: lFlech, // nb EXACT de fléchettes tirées (pour affichage du détail)
+      winner_passages: passagesDe(w, winnerIdx, start, numManche), loser_passages: passagesDe(l, 1-winnerIdx, start, numManche), // vrai nombre de volées, busts compris (voleesPour)
       winner_moy: wFlech > 0 ? Math.round((wPts/wFlech)*3*100)/100 : 0, // moyenne au centième
       loser_moy: lFlech > 0 ? Math.round((lPts/lFlech)*3*100)/100 : 0,
       reste_loser: l.score,
@@ -878,15 +886,18 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   // Une saisie humaine est-elle permise ? Pas pendant le tour du bot, ni juste après un changement de joueur.
   const saisieLibre = () => !estTourBot() && !pendingVolee && !gagnant && performance.now() >= reposRef.current.saisie;
   // Un nombre impossible reste écrit et s'explique (previsionReste) : il n'est plus avalé en silence.
-  const appuyer = (val) => {
-    if (!saisieLibre()) return;
+  // `auClavier` : une touche d'ordinateur ne se frappe pas deux fois sans le vouloir, elle n'attend rien.
+  const appuyer = (val, auClavier = false) => {
+    if (estTourBot() || pendingVolee || gagnant || (!auClavier && performance.now() < reposRef.current.chiffre)) return;
     if (val === "del") { setInput((p) => p.slice(0, -1)); return; }
     setInput((p) => (p === "0" ? val : p.length >= 3 ? p : p + val));
   };
   const valider = () => {
     if (!saisieLibre()) return;
     const p = previsionReste(joueurs[actifIdx].score, input, doubleOut);
-    if (p && p.etat !== "refus") envoyer(p.val);
+    if (!p || p.etat === "refus") return;
+    reposRef.current.parOk = p.val > 0 && p.etat !== "sortie";   // sinon un panneau s'ouvre, et c'est lui qui passe la main
+    envoyer(p.val);
   };
   // Raccourci : la volée part tout de suite, sauf si elle est impossible ici. Elle s'écrit alors avec sa raison.
   const direct = (val) => {
@@ -960,8 +971,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     effacerVoleesLiveApres(prev);   // la volée annulée disparaît aussi de la base
     if (prev.liveMax) liveMaxFinishRef.current = [...prev.liveMax];
     // Une manche gagnée puis annulée avait noté son double sur le profil : il est retiré aussi.
+    // (`prev.dbl` ; dans un brouillon plus ancien, le double n'est que dans le détail de la manche.)
     const annulee = prev.manchesHistory && manchesHistory.length > prev.manchesHistory.length ? manchesHistory[manchesHistory.length - 1] : null;
-    if (annulee?.winner_dbl) enregistrerFinishDouble(annulee.winner_dbl, prev.actifIdx, -1);
+    const dbl = prev.dbl ?? annulee?.winner_dbl;
+    if (dbl) enregistrerFinishDouble(dbl, prev.actifIdx, -1);
     // Rollback TOTAL : scores + joueur actif + manche + starter + historique manches
     setJoueurs(prev.joueurs.map(j => ({ ...j, tours: [...j.tours] })));
     setActifIdx(prev.actifIdx);
@@ -1002,9 +1015,11 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     effacerBrouillon();
     finDeDuel(await envoi);
   };
-  // Les badges et le message de la bulle : une fois, quand le résultat est vraiment enregistré.
+  // Les badges et le message de la bulle : une fois, quand le résultat est vraiment enregistré. Appelé par l'envoi lui-même
+  // (l'écran a pu être quitté) ET par l'abonnement ci-dessus (le retour du réseau a pu tout envoyer sans nous).
   const finDeDuel = (r) => {
-    if (r.etat === "echec") return;
+    if (annonce.current || !["ok", "deja"].includes(r?.etat)) return;
+    annonce.current = true;
     if (r.bulle?.etat === "paye") window.dpToast?.(`+${XP_BULLE} XP pour ${[duel.challenger_pseudo, duel.defie_pseudo][r.bulle.idx]} — gagnant de la bulle`, "success");
     onDuelTermine?.({ gagnantId: [duel.challenger_id, duel.defie_id][r.gagnantIdx] });
   };
@@ -1145,7 +1160,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // Pour « Retour » : la session live et le dernier n° de volée envoyé par joueur à cet instant.
     liveSess: liveIdRef.current, liveNums: [...liveVoleeNumRef.current], liveMax: [...liveMaxFinishRef.current],
     mancheEnCours,
-    mancheStart: { vol:[...mancheStart.vol], pts:[...mancheStart.pts], nbtours:[...mancheStart.nbtours], flechettes:[...mancheStart.flechettes] },
+    mancheStart: { ...mancheStart },   // jamais modifié sur place : la copie garde toutes ses listes, busts compris
     manchesHistory: [...manchesHistory],
   });
 
@@ -1208,7 +1223,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // ⭐ Célébration XP live — grosse volée ≥ 120 (180 → +50, 140-179 → +20, 120-139 → +10)
     if (val >= 120 && modeDuel) {
       const xp = val >= 180 ? 180 : val >= 140 ? 20 : 10;
-      setLiveXpNotif({ label:`Grosse volée : ${val}`, xp });
+      setLiveXpNotif({ nom: joueur.nom, label:`volée de ${val}`, xp });
       setTimeout(() => setLiveXpNotif(null), 2500);
     }
   };
@@ -1242,12 +1257,15 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       if (modeDuel || onResultat) enregistrerResultatDuel(joueur.nom, scoreC, scoreD, moyC, moyD, allManches, updated, actifIdx);
       return;
     }
+    // Pour « Annuler » : à trois joueurs ou plus, aucun détail de manche ne garde ce double.
+    setHistorique((h) => (h.length ? [...h.slice(0, -1), { ...h.at(-1), dbl }] : h));
     if (mancheDetail) setManchesHistory(h => [...h, mancheDetail]);
     setMancheStart({
       vol:      updated.map(j => Math.round(j.flechettes / 3)),
       pts:      updated.map(j => j.totalPoints),
       nbtours:  updated.map(j => j.tours.length),
       flechettes: updated.map(j => j.flechettes),
+      busts:    updated.map(j => j.busts || 0),
     });
     const nextManche = mancheEnCours + 1;
     const nextStart = (bulleStartIdx + nextManche) % updated.length;
@@ -1257,7 +1275,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     // ⭐ Célébration XP live — gros finish ≥ 120 (XP de la volée + 30 du finish)
     if (val >= 120 && modeDuel) {
       const volXp = val >= 180 ? 180 : val >= 140 ? 20 : 10;
-      setLiveXpNotif({ label:`Sortie à ${val}`, xp: volXp + 30 });
+      setLiveXpNotif({ nom: joueur.nom, label:`sortie à ${val}`, xp: volXp + 30 });
       setTimeout(() => setLiveXpNotif(null), 2800);
     }
     setActifIdx(nextStart);
@@ -1295,7 +1313,8 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       try {
         const id = siege.id || (siege.pseudo ? (await dbJ.getJoueurByPseudo(siege.pseudo))?.id : null);
         if (!id) return;                            // bot, équipe ou joueur sans compte
-        const m = { ...(await dbJ.getFinishs(id)) };
+        // Une lecture en panne LÈVE une erreur, et rien n'est écrit : prise pour un compteur vide, elle effaçait tous ses doubles.
+        const m = { ...(await lireSorties(id)) };
         m[dbl] = Math.max(0, (m[dbl] || 0) + pas);
         await dbJ.updateJoueur(id, { finishs_doubles: m });
       } catch { /* stat best-effort */ }
@@ -1763,11 +1782,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
                 ]}
                 onFermer={()=>setPofOuvert(false)}
                 onFini={(g)=>{
-                  // Le gagnant du tirage passe en PREMIER dans la liste, et commence donc
-                  // (`startIdx` 0). Le bot reste reconnu par son nom, pas par sa position.
-                  const noms = [config.noms[0] || joueur?.pseudo || "Moi", botPseudo];
+                  // ⚠️ L'ordre de la liste reste [moi, le bot], même quand le bot commence : la session live
+                  // le retient, et « Changer qui commence » écrivait sinon mes volées au nom de l'ami.
                   setPofOuvert(false);
-                  demarrerAvecBulle(0, g === 0 ? noms : [noms[1], noms[0]]);
+                  demarrerAvecBulle(g);
                 }}/>
             )}
           </>
@@ -1905,13 +1923,13 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       changerDepart={depart ? () => setEtape("bulle") : null} annuler={joues.length && !botJoue ? annuler : null}
       enjeux={drixData ? () => setShowEnjeux(true) : null} volees={() => setShowHistorique(true)} quitter={() => setShowConfirmQuitter(true)}
       mode={{ nom: modeFlech ? "Par fléchette" : "Total", changer: basculerPave }} aide={aidePave && depart} fermerAide={fermerAidePave}
-      clavier={modeFlech ? { effacer: retourFlechette } : { chiffre: appuyer, effacer: () => appuyer("del"), valider }}>
+      clavier={modeFlech ? { effacer: retourFlechette } : { chiffre: (c) => appuyer(c, true), effacer: () => appuyer("del", true), valider }}>
       {modeFlech
         ? <SaisieFlechettes nom={actif.nom} volee={volee} total={cumulVolee} reste={resteVirtuel} mult={mult} fige={saisieFigee} onSecteur={poserFlechette} onMult={(m) => { if (saisieLibre()) setMult(m); }} onEffacer={retourFlechette}/>
         : <SaisieTotal nom={actif.nom} reste={actif.score} doubleOut={doubleOut} saisie={input} favoris={favorisDe(raccourcis[actifIdx])} fige={saisieFigee}
             onChiffre={appuyer} onEffacer={() => appuyer("del")} onValider={valider} onDirect={direct} onNulle={() => direct(0)}/>}
     </Jeu>
-    {liveXpNotif && <XpDirect texte={liveXpNotif.label} xp={liveXpNotif.xp}/>}
+    {liveXpNotif && <XpDirect nom={liveXpNotif.nom} texte={liveXpNotif.label} xp={liveXpNotif.xp}/>}
     {botAnnonce && <AnnonceBot annonce={botAnnonce} photo={botAmi?.photo} place={ordre.indexOf(joueurs.findIndex((j) => j.nom === botPseudo))}/>}
     {pendingVolee && !botJoue && (pendingVolee.type === "finish"
       ? <Sortie joueur={surEcran[actifIdx]} place={place} val={pendingVolee.val} doubleOut={doubleOut} connu={pendingVolee.nb ? pendingVolee : null}

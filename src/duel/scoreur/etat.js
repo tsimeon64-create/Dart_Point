@@ -26,5 +26,11 @@ export const entreDeuxManches = ({ joueurs, mancheStart, mancheEnCours, historiq
   return { gagnant: d.nom, score: autre ? `${joueurs[d.joueur].manchesGagnees} – ${autre.manchesGagnees}` : null, suivant: joueurs[actifIdx].nom, manche: mancheEnCours + 1 };
 };
 
+// Passages au pas de tir d'un joueur dans la manche qui finit : ses volées et ses busts (un bust n'est pas dans `tours`).
+// Écrit dans le détail de la manche, car une volée nulle ou un bust en 1 fléchette ne se retrouve pas en divisant par 3.
+// Un brouillon d'avant la V6.3 ne dit pas combien de busts datent des manches d'avant : on ne dit rien plutôt qu'un faux nombre.
+export const passagesDe = (j, i, depart, numManche = 0) =>
+  (depart.busts || !numManche ? j.tours.length - (depart.nbtours[i] || 0) + (j.busts || 0) - (depart.busts?.[i] || 0) : undefined);
+
 // Personne n'a lancé : on peut encore changer celui qui commence.
 export const rienJoue = ({ joueurs, mancheEnCours, historique }) => mancheEnCours === 0 && !historique.length && joueurs.every((j) => !j.flechettes);

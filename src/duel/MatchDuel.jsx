@@ -49,11 +49,16 @@ export const MatchDuel = ({ duelId, joueur, setPage, onDuelTermine }) => {
     } catch { setEtat("panne"); }
   }, [duelId]);
   useEffect(() => { charger(); }, [charger]);
-  useEffect(() => suivreFin(duelId, setSuivi), [duelId]);
 
-  const envoyer = useCallback(async () => { const r = await enregistrerFin(duelId); if (r.etat !== "echec") onDuelTermine?.({ gagnantId: garde?.duel.ids[r.gagnantIdx] }); }, [duelId, garde, onDuelTermine]);
-  const partir = useRef(envoyer);
-  useEffect(() => { if (garde) partir.current(); }, [garde]);
+  // Résultat resté sur ce téléphone : les badges s'annoncent une seule fois, que l'envoi parte d'ici ou du retour du
+  // réseau. Sans lui (`garde`), c'est le scoreur qui les annonce.
+  const annonce = useRef(false), terminer = useRef(null);
+  useEffect(() => {
+    terminer.current = (r) => { if (!garde || annonce.current || !["ok", "deja"].includes(r?.etat)) return; annonce.current = true; onDuelTermine?.({ gagnantId: garde.duel.ids[r.gagnantIdx] }); };
+  });
+  useEffect(() => suivreFin(duelId, (r) => { setSuivi(r); terminer.current(r); }), [duelId]);
+  const envoyer = useCallback(async () => terminer.current(await enregistrerFin(duelId)), [duelId]);
+  useEffect(() => { if (garde) envoyer(); }, [garde, envoyer]);
 
   // La revanche part des DRIX d'après ce match : relus à l'ouverture, puis dès que le résultat est écrit.
   useEffect(() => {
@@ -62,6 +67,13 @@ export const MatchDuel = ({ duelId, joueur, setPage, onDuelTermine }) => {
     lireMatch(duelId).then((d) => { if (vivant) setFrais(d); }, () => {});
     return () => { vivant = false; };
   }, [panneau, duelId, suivi?.etat]);
+
+  // « Modifier les réglages » a remplacé « Qui commence ? », recréé au retour : son bouton est neuf, le clavier y revient.
+  const parti = useRef(false);
+  useEffect(() => {
+    if (panneau === "reglages") parti.current = true;
+    else if (parti.current) { parti.current = false; document.querySelector(".sc-depart .du-contour")?.focus({ preventScroll: true }); }
+  }, [panneau]);
 
   const montre = garde ? { d: duel || duelGarde(garde), r: suivi } : etat === "ferme" && lu ? { d: duel, r: lu } : null;
   if (!montre) {
