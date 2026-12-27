@@ -778,7 +778,7 @@ export const PageJoueurs = ({ joueur, setPage }) => {
   // liste, pas une par joueur.
   const [carto, setCarto]   = useState({});
 
-  useEffect(() => { dbJ.getJoueurs().then(j=>{setJoueurs(j||[]);setLoading(false);}).catch(()=>setLoading(false)); }, []);
+  useEffect(() => { dbJ.getJoueurs().then(j=>{setJoueurs((j||[]).filter(x=>!x.anonymise));setLoading(false);}).catch(()=>setLoading(false)); }, []);
 
   useEffect(() => {
     sbJ("joueurs?select=id,ligue,departement")
