@@ -17,4 +17,4 @@ export const RetourDefis = ({ auxDefis }) => <Contour icone={ArrowLeft} onClick=
 export const JouerA = ({ cle, aller }) => <button type="button" className={`sr-action sr-${cle}`} onClick={() => aller(JEUX[cle].page)}><Crosshair size={24} aria-hidden="true"/><span>Jouer au {JEUX[cle].court}</span></button>;
 export const VersLibre = ({ aller }) => <Contour icone={Dumbbell} onClick={() => aller("speedrun-libre")}>M'entraîner librement</Contour>;
 
-export const Gain = ({ image, nom, children }) => <div className="sr-gain"><Illustration nom={image} sizes="44px"/><p><span>{nom}</span><b>{children}</b></p></div>;
+export const Gain = ({ image, nom, quand, children }) => <div className="sr-gain"><Illustration nom={image} sizes="44px"/><p><span>{nom}</span><b>{children}</b><small>{quand}</small></p></div>;

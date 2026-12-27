@@ -15,7 +15,7 @@ const Gains = ({ envoi, neuf, inscrit, cle, jour, onReessayer }) => (
   <div className="sr-gains-bilan">
     {envoi === "envoi" ? <p className="sr-envoi" role="status"><LoaderCircle size={22} aria-hidden="true"/><span>Enregistrement en cours…</span></p>
       : envoi === "echec" ? <div className="sr-envoi souci" role="alert"><TriangleAlert size={22} aria-hidden="true"/><span>Pas encore enregistré. Ton temps est gardé sur ce téléphone : il partira tout seul au retour du réseau.</span><button type="button" onClick={onReessayer}>Réessayer</button></div>
-        : <p className={`sr-acquis${neuf ? " neuf" : ""}`} role={neuf ? "status" : undefined}><Check size={22} strokeWidth={3} aria-hidden="true"/><span>Participation</span><b>+5 DRIX</b><small>{inscrit === false ? "pas encore dans ton historique" : neuf ? "viennent d'arriver" : "reçus"}</small></p>}
+        : <p className={`sr-acquis${neuf ? " neuf" : ""}`} role={neuf ? "status" : undefined}><Check size={22} strokeWidth={3} aria-hidden="true"/><span>Participation</span><b>+5 DRIX</b><small>{inscrit === false ? "pas encore dans ton historique" : neuf ? "ajoutés" : "reçus"}</small></p>}
     <p className="sr-potentiel"><Illustration nom="sr-coupe" sizes="30px"/><span>Bonus du vainqueur : <b>+5 DRIX</b> au meilleur temps, versés après la fin du défi, à {heureDeFin(cle, jour)}.</span></p>
   </div>
 );

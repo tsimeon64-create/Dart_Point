@@ -14,7 +14,8 @@ const Sortie = ({ d, lente }) => (
 const Calcul = ({ d, lente }) => (
   <li className={lente ? "lente" : undefined}>
     <span className="sr-d-n">{d.n}</span>
-    <span className="sr-d-corps"><span className="sr-calcul"><b>{d.avant}</b><i>−</i><span>{d.impacts ? <>{d.impacts.join(" · ")}{d.impacts.length > 1 && <small> ({d.score})</small>}</> : d.score}</span><i>=</i><b>{d.apres}</b></span>
+    <span className="sr-d-corps"><span className="sr-calcul"><b>{d.avant}</b><i>−</i><span>{d.score}</span><i>=</i><b>{d.apres}</b></span>
+      {d.impacts && <small>{d.impacts.join(" · ")}</small>}
       {d.reponses.length > 0 && <small>Tapé d'abord : <s>{d.reponses.join(", ")}</s></small>}</span>
     <Temps d={d} lente={lente}/>
   </li>

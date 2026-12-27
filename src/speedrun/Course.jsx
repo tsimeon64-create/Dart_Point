@@ -2,7 +2,7 @@
 // Le même cadre pour les deux jeux, classés ou libres. L'écran est mesuré par lui-même (speedrun.css) :
 // quand la hauteur manque, le logo et l'air partent d'abord, jamais les touches.
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Timer, X } from "lucide-react";
 import { inscrireFenetre } from "../profil/memoire.js";
 import { Logo } from "../refonte/Illustration";
 import { texteDuree } from "../refonte/defisJour.js";
@@ -20,7 +20,7 @@ const demarrerHorloge = () => { const p = performance.now(), d = Date.now(); ret
 const Chrono = ({ lire }) => {
   const [ms, setMs] = useState(0);
   useEffect(() => { const id = setInterval(() => setMs(lire()), 50); return () => clearInterval(id); }, [lire]);
-  return <span className="sr-chrono" role="timer" aria-label="Temps"><img src="/refonte/sr-chrono-128.webp" alt="" width={439} height={464}/>{texteDuree(ms)}</span>;
+  return <span className="sr-chrono" role="timer" aria-label="Temps"><Timer size={22} aria-hidden="true"/>{texteDuree(ms)}</span>;
 };
 
 const QUITTER = "Quitter le défi ?\nLe chrono continue pendant que tu lis ceci.\nTa tentative du jour est déjà utilisée : si tu quittes, elle est perdue, sans les +5 DRIX. Prochain essai au prochain défi.";

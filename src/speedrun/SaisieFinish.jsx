@@ -6,7 +6,7 @@ import { BLOCAGE, PASSAGE, VIDE, estJuste, libelle, saisir, somme, tirsDe } from
 const MULTS = [[1, "Simple"], [2, "Double"], [3, "Triple"]], NOMBRES = Array.from({ length: 20 }, (_, i) => i + 1);
 
 export const SaisieFinish = ({ exercice, pret, lire, enPause, onErreur, onEtape, onFin, chrono }) => {
-  const [i, setI] = useState(0), [s, setS] = useState(VIDE), [avis, setAvis] = useState(null);   // null | "juste" | "faux"
+  const [i, setI] = useState(0), [s, setS] = useState(VIDE), [avis, setAvis] = useState(null), [pourquoi, setPourquoi] = useState("");   // avis : null | "juste" | "faux"
   // Deux appuis très rapprochés arrivent avant le dessin suivant : l'état vivant est ici.
   const vif = useRef({ s: VIDE, i: 0, bloque: false, debut: 0, fautes: 0, etapes: [] }), attente = useRef(null);
   useEffect(() => () => clearTimeout(attente.current), []);
@@ -19,7 +19,7 @@ export const SaisieFinish = ({ exercice, pret, lire, enPause, onErreur, onEtape,
     const t = lire();
     v.bloque = true;
     if (!estJuste(cible, tirs)) {
-      v.fautes++; onErreur(0); setAvis("faux");
+      v.fautes++; onErreur(0); setAvis("faux"); setPourquoi(somme(tirs) === cible ? "finis sur un double" : `total ${somme(tirs)}`);
       attente.current = setTimeout(() => { poser(VIDE); setAvis(null); v.bloque = false; }, BLOCAGE);
       return;
     }
@@ -41,8 +41,8 @@ export const SaisieFinish = ({ exercice, pret, lire, enPause, onErreur, onEtape,
         <div className={`sr-cases${avis ? ` ${avis}` : ""}`} role="group" aria-label="Tes fléchettes">
           {s.cases.map((c, k) => <Touche key={k} className={`sr-case${k === s.actif ? " choisie" : ""}`} aria-pressed={k === s.actif} aria-label={`Fléchette ${k + 1} : ${c ? libelle(c) : "vide"}`} onAppui={() => jouer("case", k)}>{c ? libelle(c) : <i aria-hidden="true"/>}</Touche>)}
         </div>
-        <p className={`sr-ligne${avis ? ` ${avis}` : reste < 0 ? " trop" : ""}`}><span>{avis === "juste" ? <b>Juste !</b> : avis === "faux" ? <b>Raté, on recommence</b> : !pret ? "Reste" : reste < 0 ? <>Dépassé de <b>{-reste}</b></> : <>Reste <b>{reste}</b></>}</span></p>
-        <p className="rf-cache" role="status">{avis === "juste" ? "Juste" : avis === "faux" ? "Raté. Les cases s'effacent, recommence." : ""}</p>
+        <p className={`sr-ligne${avis ? ` ${avis}` : reste < 0 ? " trop" : ""}`}><span>{avis === "juste" ? <b>Juste !</b> : avis === "faux" ? <b>Raté : {pourquoi}</b> : !pret ? "Reste" : reste < 0 ? <>Dépassé de <b>{-reste}</b></> : <>Reste <b>{reste}</b></>}</span></p>
+        <p className="rf-cache" role="status">{avis === "juste" ? "Juste" : avis === "faux" ? `Raté : ${pourquoi}. Les cases s'effacent, recommence.` : ""}</p>
       </div>
       <div className="sr-droite">
         <div className="sr-mults" role="radiogroup" aria-label="Multiplicateur">

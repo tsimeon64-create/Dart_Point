@@ -13,17 +13,17 @@ const REGLES = {
   finish: {
     but: "Termine chaque score sur un double.",
     points: [
-      ["Le jeu", "Un score s'affiche : tape les fléchettes qui le finissent, 3 au maximum. Toute combinaison juste est acceptée, et le bull compte comme un double."],
-      ["Le chrono", "Il part à GO et s'arrête après la 5ᵉ sortie. L'affichage entre deux sorties (0,6 s) compte pour tout le monde."],
-      ["Une erreur", "Aucune seconde ajoutée, mais les touches sont bloquées 0,9 s et le chrono continue."],
+      ["Le jeu", "3 fléchettes au plus. Toute combinaison juste compte, et le bull est un double."],
+      ["Le chrono", "De GO à la 5ᵉ sortie juste, 0,6 s d'affichage après chaque sortie comprises."],
+      ["Une erreur", "Touches bloquées 0,9 s. Le chrono continue."],
     ],
   },
   scoreur: {
-    but: "Une volée s'affiche : tape le score qui reste.",
+    but: "Une volée s'affiche : tape le score restant.",
     points: [
-      ["Le jeu", "Tu pars de 501. À chaque volée, calcule le total des fléchettes, enlève-le, et tape le reste. La dernière volée amène à 0."],
-      ["Le chrono", "Il part à GO et s'arrête quand tu tapes le dernier 0."],
-      ["Une erreur", "3 secondes de plus à chaque fois, et la même question reste affichée."],
+      ["Le jeu", "Pars de 501. Compte les 3 fléchettes, enlève-les, et tape le reste, jusqu'à 0."],
+      ["Le chrono", "De GO jusqu'au dernier 0."],
+      ["Une erreur", "3 secondes de plus, et la même question reste."],
     ],
   },
 };
@@ -42,12 +42,7 @@ export const Preparation = ({ cle, jour, joueur, classement, record, enCours, so
         <p className="sr-pastille">{nb} · 1 tentative par jour</p>
         <p className="sr-but">{R.but}</p>
         <dl className="sr-regles">{R.points.map(([nom, texte]) => <div key={nom}><dt>{nom}</dt><dd>{texte}</dd></div>)}</dl>
-        <div className="sr-gains"><Gain image="defis" nom="Participation">+5 DRIX</Gain><Gain image="sr-coupe" nom="Vainqueur">+5 DRIX</Gain></div>
-        <p className="sr-note">Les 5 de participation arrivent dès que ton temps est enregistré. Les 5 du vainqueur sont versés après la fin du défi, à {fin} : le classement devient alors définitif.</p>
-        <p className="sr-note sr-etat">
-          {classement && (temps.length ? <>À battre aujourd'hui : <b>{texteTemps(temps[0].temps_ms)}</b>, {temps[0].joueur_pseudo}{temps.length > 1 && ` (${compte(temps.length, "temps", "temps")})`}.</> : <>Aucun temps enregistré pour le défi du {dateEcrite(jour)}.</>)}
-          {record > 0 && <> Ton record{cle === "scoreur" && ` en ${nb}`} : <b>{texteTemps(record)}</b>.</>}
-        </p>
+        <div className="sr-gains"><Gain image="defis" nom="Participation" quand="dès l'arrivée">+5 DRIX</Gain><Gain image="sr-coupe" nom="Vainqueur" quand={`versés à ${fin}`}>+5 DRIX</Gain></div>
         {joueur ? <>
           <p className="sr-alerte"><TriangleAlert size={24} aria-hidden="true"/><span>Quitter consomme ta tentative</span></p>
           {souci && <p className="sr-souci" role="alert">{souci}</p>}
@@ -57,6 +52,11 @@ export const Preparation = ({ cle, jour, joueur, classement, record, enCours, so
           <Action fleche onClick={() => demanderConnexion(J.page)}>Se connecter pour jouer</Action>
         </>}
         <div className="sr-suite"><VoirClassement cle={cle} aller={aller}/><VersLibre aller={aller}/></div>
+        <p className="sr-note">
+          {classement && (temps.length ? <>À battre aujourd'hui : <b>{texteTemps(temps[0].temps_ms)}</b>, {temps[0].joueur_pseudo}{temps.length > 1 && ` (${compte(temps.length, "temps", "temps")})`}. </> : <>Aucun temps enregistré pour le défi du {dateEcrite(jour)}. </>)}
+          {record > 0 && <>Ton record{cle === "scoreur" && ` en ${nb}`} : <b>{texteTemps(record)}</b>. </>}
+          Le défi se ferme à {fin} : le classement devient définitif, et le vainqueur reçoit son bonus.
+        </p>
       </div>
     </Ecran>
   );
