@@ -17,7 +17,8 @@
 import { mancheGagneePar, pseudoDansDuel, trierDuelsRecents } from "../moyenneRecente.js";
 import { GRADE_MAX } from "../classement/grades.js";
 import { moyenneMaxi } from "../duel/regles.js";
-import { JOUR, compte, nombre, rangEcrit } from "./formats.js";
+import { voleesPour } from "../statsMatch.js";
+import { JOUR, compte, debutJour, nombre, rangEcrit } from "./formats.js";
 
 const num = (v) => Number(v) || 0;
 const memeId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -84,7 +85,9 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   const vues = matchsTermines(duels).map((d) => vueDuel(d, id, pseudo));
   const matchs = vues.length;
   const victoires = vues.filter((v) => v.gagne).length;
-  const age = (v) => maintenant - (v.date || 0);
+  // « 7 jours », « 30 jours » : en jours entiers, la même règle que la période de « Mes statistiques ».
+  const depuis = (jours) => { const de = debutJour(maintenant, jours - 1); return (v) => (v.date || 0) >= de; };
+  const sept = depuis(7), trente = depuis(30), soixante = depuis(60);
 
   // Une mesure absente d'une manche (match en ligne, vieille manche) n'est pas un zéro : cette
   // manche ne compte alors ni dans le total de la mesure, ni dans les volées qui la divisent.
@@ -103,25 +106,26 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   for (const v of vues) {
     const { duel: d } = v;
     const monP = pseudoDansDuel(d, id, pseudo);
-    const recent = age(v) < 30 * JOUR;
+    const recent = trente(v);
     let d180 = 0, d100 = 0, dFin = 0, mene = 0, subi = 0, deficit = 0;
     v.manches.forEach((m, i) => {
       if (!m) return;
       const g = mancheGagneePar(m, monP, pseudo);
       const lire = (c) => m[`${g ? "winner" : "loser"}_${c}`];
-      const vol = num(lire("volees")), moy = num(lire("moy"));
+      const vol = num(lire("volees")), moy = num(lire("moy")), fl = lire("flech"), credible = !v.ecartees.includes(i);
+      // « N volées » = les passages au pas de tir, comme sur l'écran de fin. `vol`, arrondi, ne sert plus qu'aux poids.
+      const jouees = voleesPour(num(fl), vol, num(lire("passages")));
       detaillees++;
       if (g) { gagnees++; mene++; } else { subi++; deficit = Math.max(deficit, subi - mene); }
       if (i === 0) { premieres++; if (g) premieresGagnees++; }
       // Mêmes poids que analyserJoueur (AppJoueurs.jsx) et que la vue SQL des bots.
-      if (moy > 0) { if (!v.ecartees.includes(i)) moysManche.push(moy); somme += moy * Math.max(1, vol); poids += Math.max(1, vol); }
-      volees += vol; points += moy * vol;
-      for (const [c, champ] of Object.entries(CHAMPS)) if (lire(champ) != null) { s[c] += num(lire(champ)); connues[c]++; base[c] += vol; }
+      if (moy > 0) { if (credible) moysManche.push(moy); somme += moy * Math.max(1, vol); poids += Math.max(1, vol); }
+      volees += jouees; points += credible && num(fl) > 0 ? (moy * num(fl)) / 3 : moy * vol;
+      for (const [c, champ] of Object.entries(CHAMPS)) if (lire(champ) != null) { s[c] += num(lire(champ)); connues[c]++; base[c] += jouees; }
       if (lire("140plus") != null) centQuarante += num(lire("180")) + num(lire("140plus"));
       if (lire("100plus") != null) cent += num(lire("180")) + num(lire("140plus")) + num(lire("100plus"));
       d180 += num(lire("180")); d100 += num(lire("180")) + num(lire("140plus")) + num(lire("100plus"));
       meilleurScore = Math.max(meilleurScore, num(lire("max")));
-      const fl = lire("flech");
       if (fl != null) flechettes += num(fl); else { flechettes += vol * 3; if (vol) flechettesExactes = false; }
       const att = num(lire("checkout_attempts"));
       if (att > 0) { essais += att; if (g) conclues++; if (recent) { essais30 += att; if (g) conclues30++; } }
@@ -156,8 +160,8 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   const ecart = moysManche.length > 1 ? Math.sqrt(moysManche.reduce((a, x) => a + (x - moyM) ** 2, 0) / moysManche.length) : null;
   const dix = vues.slice(0, 10), v10 = dix.filter((v) => v.gagne).length;
   const moy10 = moyenne(dix.map((v) => v.moy)), moyTous = moyenne(moys);
-  const m30 = moyenne(vues.filter((v) => age(v) < 30 * JOUR).map((v) => v.moy));
-  const mAvant = moyenne(vues.filter((v) => age(v) >= 30 * JOUR && age(v) < 60 * JOUR).map((v) => v.moy));
+  const m30 = moyenne(vues.filter(trente).map((v) => v.moy));
+  const mAvant = moyenne(vues.filter((v) => soixante(v) && !trente(v)).map((v) => v.moy));
   const listeRivaux = [...rivaux.values()];
   const plus = (cle) => listeRivaux.filter((r) => r[cle] > 0).sort((a, b) => b[cle] - a[cle] || b.matchs - a.matchs)[0] || null;
   const moisListe = [...parMois.values()].map((m) => ({ date: m.date, valeur: moyenne(m.moys) })).filter((m) => m.valeur != null);
@@ -184,7 +188,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
     manches: { jouees: manches, detaillees, gagnees, revenant, remontee },
     ecartees: vues.flatMap((v) => v.ecartees.map((manche) => ({ vue: v, manche }))),
     moyVolee,
-    moyMatch: { tous: parMatch(() => true), jour: parMatch((v) => v.date && cleJour(v.date) === cleJour(maintenant)), semaine: parMatch((v) => age(v) < 7 * JOUR), mois: parMatch((v) => age(v) < 30 * JOUR),
+    moyMatch: { tous: parMatch(() => true), jour: parMatch((v) => v.date && cleJour(v.date) === cleJour(maintenant)), semaine: parMatch(sept), mois: parMatch(trente),
       meilleurMatch: maxi(moys), meilleureManche: maxi(moysManche),
       meilleurJour: maxi([...parJour.values()].map(moyenne).filter((x) => x != null)),
       meilleurMois: moisListe.sort((a, b) => b.valeur - a.valeur)[0] || null,
@@ -199,7 +203,7 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
       meilleur: gros?.valeur ?? null, meilleurDate: gros?.date ?? null, total: finishs.length,
       moyen: finishs.length ? Math.round(finishs.reduce((a, f) => a + f.valeur, 0) / finishs.length) : null,
       centEtPlus: finishs.filter((f) => f.valeur >= 100).length, recordMatch: recordFinishs,
-      meilleur30: maxi(finishs.filter((f) => maintenant - (f.date || 0) < 30 * JOUR).map((f) => f.valeur)) },
+      meilleur30: maxi(finishs.filter(trente).map((f) => f.valeur)) },
     regularite: { indice: ecart == null ? null : Math.max(0, Math.min(100, Math.round(100 - ecart * 4))), ecart, manches: moysManche.length },
     premiere: { jouees: premieres, gagnees: premieresGagnees, taux: premieres >= 4 ? taux(premieresGagnees, premieres) : null },
     decisive: { jouees: decG + decP, gagnees: decG, perdues: decP, taux: decG + decP >= 3 ? taux(decG, decG + decP) : null },

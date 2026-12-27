@@ -76,7 +76,7 @@ export const SectionsStats = ({ page, moi, joueur, base, s, setPage, comparer = 
           ["Meilleur match", pts(m.meilleurMatch)], ["Meilleure manche", pts(m.meilleureManche)], ["Meilleure journée", pts(m.meilleurJour)],
           ["Meilleur mois", pts(m.meilleurMois?.valeur), m.meilleurMois && new Date(m.meilleurMois.date).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })],
           ...m.paliers.map(([p, n]) => [`Matchs à ${nombre(p)} de moyenne ou plus`, nombre(n)]),
-          ["Manches écartées", positif(s.ecartees.length), "nombre de fléchettes impossible : ni record, ni moyenne par match"],
+          ["Manches écartées", positif(s.ecartees.length), "nombre de fléchettes impossible : ni record de moyenne, ni moyenne par match"],
         ]}/>
       </Section>}
       {sc.volees > 0 && (

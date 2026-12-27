@@ -6,7 +6,8 @@ import { mancheGagneePar } from "../moyenneRecente.js";
 import { matchsTermines, taux } from "../profil/statsJoueur.js";
 import { echelle } from "../profil/courbe.js";
 import { MATCHS_MIN, lireCoach } from "../profil/coach.js";
-import { compte, dateCourte, dateLongue, nombre, pourcent } from "../profil/formats.js";
+import { compte, dateCourte, dateLongue, debutJour, nombre, pourcent } from "../profil/formats.js";
+import { voleesPour } from "../statsMatch.js";
 
 const num = (v) => Number(v) || 0;
 
@@ -27,8 +28,6 @@ export const modeActif = (voulu, choix) => (choix.find(([m]) => m === voulu) || 
 // ── Période ────────────────────────────────────────────────────────────────────
 export const PERIODES = [["10", "10 derniers matchs"], ["30j", "30 jours"], ["saison", "Saison"], ["tout", "Tout"]];
 const TAILLE = 10;
-// Le début du jour, `n` jours avant : « 30 jours » = aujourd'hui et les 29 jours d'avant, en entier.
-const debutJour = (t, n = 0) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d.getTime(); };
 
 // `officiels` : terminés, depuis la remise à zéro. `precedents` : la période d'avant, de même taille, ou
 // null quand elle est incomplète. Le mode est filtré AVANT de couper à 10.
@@ -95,12 +94,12 @@ export const neufPremieres = (vues, pseudo = "") => {
 
 // ── Scores par volée, en tranches qui ne se recouvrent pas ─────────────────────
 const TRANCHES = [["bas", "0 à 59"], ["60plus", "60 à 79"], ["80plus", "80 à 99"], ["100plus", "100 à 139"], ["140plus", "140 à 179"], ["180", "180"]];
-// « 0 à 59 » n'est pas enregistré : c'est ce qui reste, volées nulles comprises. Une manche où une seule des
+// « 0 à 59 » n'est pas enregistré : c'est ce qui reste, volées nulles et busts compris. Une manche où une seule des
 // autres tranches manque (match en ligne) est laissée de côté : son absence serait lue comme des petits scores.
 export const tranches = (vues, pseudo = "") => {
   const n = Object.fromEntries(TRANCHES.map(([c]) => [c, 0])); let volees = 0, mesurees = 0, sans = 0;
   toutes(vues, pseudo).forEach(({ lire }) => {
-    const vol = num(lire("volees")), champs = TRANCHES.slice(1).map(([c]) => c);
+    const vol = voleesPour(num(lire("flech")), num(lire("volees")), num(lire("passages"))), champs = TRANCHES.slice(1).map(([c]) => c);
     if (!vol) return;
     if (champs.some((c) => lire(c) == null)) { sans++; return; }
     const total = champs.reduce((a, c) => { n[c] += num(lire(c)); return a + num(lire(c)); }, 0);
@@ -159,7 +158,7 @@ export const enTete = (liste, valeur, mini = 1) => { const n = Math.max(0, ...li
 export const FENETRE = 5;
 export const MESURES = {
   drix: { nom: "DRIX", decimales: 0, unite: "DRIX", dit: "Ton DRIX juste après chaque match classé." },
-  volee: { nom: "Points par volée", decimales: 1, unite: "points par volée", dit: "Tes points par volée dans chaque match, sans les manches écartées." },
+  volee: { nom: "Points par volée", decimales: 1, unite: "points par volée", dit: "La moyenne de chaque match, comme sur son écran de fin, sans les manches écartées. La carte compte en volées entières : quelques dixièmes d'écart sont possibles." },
   sortie: { nom: "Réussite en finition", decimales: 0, unite: "%", dit: `Sorties réussies sur volées à portée de sortie, calculées sur les ${FENETRE} matchs qui finissent à ce point.` },
   victoires: { nom: "Victoires", decimales: 0, unite: "%", dit: `Pourcentage de victoires sur les ${FENETRE} matchs qui finissent à ce point.` },
   neuf: { nom: "9 premières fléchettes", decimales: 1, unite: "points par volée", dit: "Moyenne à 3 fléchettes sur les 9 premières de chaque manche." },

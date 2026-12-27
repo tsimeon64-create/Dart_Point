@@ -19,6 +19,9 @@
 .rf .st-onglets .pf-onglets button[aria-selected="true"] { border: 1px solid #FFB067; border-radius: 12px; background: linear-gradient(#C75A12, #8E3B07); color: #FFF; }
 .rf .st-onglets .pf-onglets button[aria-selected="true"]::after { content: none; }
 
+/* Au clavier, en remontant : l'élément visé ne se cache pas sous les onglets collants. */
+html:has(.st-onglets) { scroll-padding-top: calc(136px + env(safe-area-inset-top)); }
+
 .rf .st-periode { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 7px 14px; border: 1px solid var(--st-bord); border-radius: 14px; background: #111116; text-align: left; cursor: pointer; touch-action: manipulation; }
 .rf .st-periode > svg { flex: none; }
 .rf .st-periode b { font-size: 16px; font-weight: 700; }
@@ -137,9 +140,9 @@
 .rf .st-reussite { display: flex; align-items: center; gap: 14px; }
 .rf .st-reussite .rf-illu { flex: none; width: 72px; height: 72px; }
 .rf .st-reussite .st-grand strong { font-size: 38px; } .rf .st-reussite p > b { white-space: nowrap; }
-/* La cible est posée sur le pub ; le fondu évite toute coupure nette. Elle garde toute la largeur : chaque quartier reste assez grand pour un doigt. */
+/* La cible est posée sur le pub, côté mur et lampe (à droite, de grosses ailettes dépassent) ; le fondu évite toute coupure nette. Elle garde toute la largeur : chaque quartier reste assez grand pour un doigt. */
 .rf .st-cible { position: relative; isolation: isolate; display: flex; justify-content: center; margin: 0 -16px; padding: 6px 8px; overflow: hidden; }
-.rf .st-decor { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.rf .st-decor { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; opacity: .55; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
 .rf .st-cible .du-cible { max-width: 440px; }
 .rf .st-double { display: grid; grid-template-columns: 46px minmax(0, 1fr) 34px; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 46px; margin: 0 -8px; padding: 0 8px; background: none; border: 1.5px solid transparent; border-radius: 12px; text-align: left; cursor: pointer; touch-action: manipulation; }
 .rf .st-double b { font-size: 17px; font-weight: 800; }

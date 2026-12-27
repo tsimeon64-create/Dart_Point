@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { ChevronRight, Trophy } from "lucide-react";
 import { sbJ, tournoisGagnes } from "../AppJoueurs";
 import { PanneauStatsMatch } from "../StatsMatchPanel";
-import { Attente, Panne, Pastille, Segments, Vide, VoirPlus } from "./Composants";
+import { Attente, Issue, Panne, Segments, Vide, VoirPlus } from "./Composants";
 import { cleDe, lireVariations, useLecture } from "./donnees.js";
 import { formatDuel, variationsParDuel, vueDuel } from "./statsJoueur.js";
 import { VIDE, compte, dateCourte, nombre, signe } from "./formats.js";
@@ -17,13 +17,15 @@ const Cote = ({ nom, m, c }) => {
   return (
     <span><b style={{ overflowWrap: "anywhere" }}>{nom}</b><br/>
       <span className="pf-mini">{fl != null ? compte(fl, "fléchette") : VIDE} · {nombre(m[`${c}_moy`], 1)} de moyenne<br/>
-        {c === "winner" ? (m.winner_finish > 0 ? `finish à ${nombre(m.winner_finish)}` : "manche gagnée") : m.reste_loser > 0 ? `il restait ${nombre(m.reste_loser)}` : "manche perdue"}</span></span>
+        {c === "winner" ? (m.winner_finish > 0 ? `sortie à ${nombre(m.winner_finish)}` : "manche gagnée") : m.reste_loser > 0 ? `il restait ${nombre(m.reste_loser)}` : "manche perdue"}</span></span>
   );
 };
-export const Manches = ({ manches }) => (
+// `gauche` : le pseudo toujours à gauche, comme dans le tableau de stats dessous. S'il a changé de pseudo depuis,
+// on ne le retrouve pas : le gagnant de la manche reste devant.
+export const Manches = ({ manches, gauche }) => (
   <ol className="pf-manches">
     {manches.map((m, i) => m && (
-      <li key={i}><b>Manche {i + 1} : gagnée par {m.winner}</b><div><Cote nom={m.winner} m={m} c="winner"/><Cote nom={m.loser} m={m} c="loser"/></div></li>
+      <li key={i}><b>Manche {i + 1} : gagnée par {m.winner}</b><div>{(m.loser === gauche && m.winner !== gauche ? ["loser", "winner"] : ["winner", "loser"]).map((c) => <Cote key={c} nom={m[c]} m={m} c={c}/>)}</div></li>
     ))}
   </ol>
 );
@@ -34,7 +36,7 @@ export const Match = ({ v, variation, detail, onDetail, setPage }) => {
   return (
     <li className="pf-carte pf-match">
       <div className="pf-match-haut">
-        <Pastille gagne={v.gagne}/>
+        <Issue gagne={v.gagne}/>
         <div className="pf-match-qui"><button type="button" disabled={!v.advId} onClick={() => setPage(pageJoueur(v.advId))}>{v.advPseudo}</button>
           <p className="pf-mini">{formatDuel(d)}<br/>{dateCourte(v.date)}</p></div>
         <div style={{ textAlign: "right" }}>
@@ -47,7 +49,7 @@ export const Match = ({ v, variation, detail, onDetail, setPage }) => {
         <button type="button" className="pf-lien" aria-expanded={ouvert} onClick={() => onDetail(ouvert ? null : "manches")}>{ouvert ? "Masquer le détail" : "Voir le détail"}</button>
       </div>
       {ouvert && (v.manches.length ? (<>
-        <Manches manches={v.manches}/>
+        <Manches manches={v.manches} gauche={v.monPseudo}/>
         <button type="button" className="rf-bouton contour petit plein" style={{ marginTop: 10 }} aria-expanded={detail === "stats"} onClick={() => onDetail(detail === "stats" ? "manches" : "stats")}>{detail === "stats" ? "Masquer les stats" : "Plus de stats"}</button>
         {/* Les pseudos du jour du match : le détail des manches est écrit avec ceux-là. */}
         {detail === "stats" && <PanneauStatsMatch manches={v.manches} nomA={v.monPseudo} nomB={v.advPseudo} profil/>}

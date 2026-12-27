@@ -12,7 +12,7 @@ import { sortiesFrequentes } from "../profil/statsJoueur.js";
 import { Decor, Illustration } from "../refonte/Illustration";
 import { records, sortiesDatees } from "./calculs.js";
 import { Objectif } from "./Coach";
-import { Barre, Carte, Ecart, Grand, LigneRecord, Liste } from "./Pieces";
+import { Avant, Barre, Carte, Ecart, Grand, LigneRecord, Liste } from "./Pieces";
 
 const TOUS = [...ORDRE_CIBLE.map(String).sort((a, b) => a - b), "B"];
 const VISIBLES = 3;
@@ -39,7 +39,8 @@ export const OngletFinitions = ({ ctx, vide }) => {
               <p>sur {compte(f.essais, "volée jouée", "volées jouées")} à portée de sortie · <b>{pourcent(f.taux)}</b> <Ecart v={e?.sortie} unite="pts"/></p></div>
               : <p className="pf-leg">Aucune volée à portée de sortie n'est enregistrée sur ces matchs : pas de pourcentage, plutôt qu'un faux 0 %.</p>}
           </div>
-          <p className="pf-mini">À portée de sortie : il te restait 170 ou moins, avec une sortie possible. On compte des volées, pas des fléchettes, et sans les volées nulles.</p>
+          <Avant precedents={ctx.f.precedents} ecarts={[e?.sortie]}/>
+          <p className="pf-mini">À portée de sortie : il te restait 170 ou moins, avec une sortie possible. On compte des volées, pas des fléchettes. Une volée nulle compte, un bust ne compte pas.</p>
         </section>}
         <div className="st-cible"><Decor className="st-decor" sizes="(min-width: 900px) 700px, 900px"/><CibleDoubles nom="Choisis un double : la liste et l'exercice suivent" choisi={choisi} onChoisir={setVoulu} compte={compteur}/></div>
       </div>

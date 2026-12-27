@@ -7,7 +7,7 @@ import { compte, dateCourte, nombre, pourcent } from "../profil/formats.js";
 import { pageJoueur } from "../profil/liens.js";
 import { useEtatEcran } from "../profil/memoire.js";
 import { bilanRivaux, enTete } from "./calculs.js";
-import { Carte, Ecart, Grand, LigneMatch, Liste } from "./Pieces";
+import { Avant, Carte, Ecart, Grand, LigneMatch, Liste } from "./Pieces";
 
 const PAR_PAGE = 10;
 // Du plus ancien au plus récent, comme sur « Mon profil ».
@@ -33,7 +33,7 @@ const noms = (t, setPage) => (!t ? null : t.liste.length > 3 ? `${nombre(t.liste
   : t.liste.map((r, i) => <span key={r.cle}>{i > 0 && ", "}{r.id ? <button type="button" className="pf-lien soul neutre serre" onClick={() => setPage(pageJoueur(r.id))}>{r.pseudo}</button> : r.pseudo}</span>));
 
 export const OngletDuels = ({ ctx, vide }) => {
-  const { page, s, e, variations, mvts, setPage, ouvrir } = ctx;
+  const { page, s, e, f, variations, mvts, setPage, ouvrir } = ctx;
   const [vue, setVue] = useEtatEcran(page, "duels-vue", "rivaux"), [ouvert, setOuvert] = useEtatEcran(page, "rival", null), [n, setN] = useEtatEcran(page, "duels-n", PAR_PAGE);
   const rivaux = useMemo(() => bilanRivaux(s.vues), [s.vues]);
   if (vide) return vide;
@@ -44,6 +44,7 @@ export const OngletDuels = ({ ctx, vide }) => {
       <div className="pf-col">
         <Carte titre="Mes résultats" image="duels">
           <Grand valeur={pourcent(s.tauxVictoire)} nom="de victoires"><Ecart v={e?.victoires} unite="pts"/></Grand>
+          <Avant precedents={f.precedents} ecarts={[e?.victoires]}/>
           <p>{compte(s.victoires, "victoire")} et {compte(s.defaites, "défaite")}</p>
           <p className="pf-mini">Les matchs abandonnés, contestés ou annulés ne comptent pas.</p>
           <div className="pf-entre"><span className="pf-leg">Forme récente{s.vues[0]?.date ? `, jusqu'au ${dateCourte(s.vues[0].date)}` : ""}</span><Forme vues={s.vues}/></div>

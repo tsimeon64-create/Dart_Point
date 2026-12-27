@@ -3,8 +3,8 @@ import { useId } from "react";
 import { ChevronRight } from "lucide-react";
 import { Illustration } from "../refonte/Illustration";
 import { Pastille } from "../profil/Composants";
-import { dateCourte, nombre, signe } from "../profil/formats.js";
-import { modeDe } from "./calculs.js";
+import { compte, dateCourte, nombre, signe } from "../profil/formats.js";
+import { entre, modeDe } from "./calculs.js";
 
 // `image` : une illustration du dossier refonte, muette. Une seule par carte, jamais autour des chiffres.
 export const Carte = ({ titre, icone: Icone, image, note, coin, classe = "", children }) => {
@@ -27,6 +27,13 @@ export const Ecart = ({ v, decimales = 0, unite = "" }) => {
   if (v == null) return null;
   const n = Number(v.toFixed(decimales));
   return <small className={`st-ecart${n > 0 ? " plus" : n < 0 ? " moins" : ""}`}>{n ? signe(n, decimales) : "="}{n && unite ? ` ${unite}` : ""}<span className="rf-cache"> par rapport à la période d'avant</span></small>;
+};
+
+// Les matchs auxquels ces écarts sont comparés, avec leurs dates : partout où un écart est montré, et là seulement.
+export const Avant = ({ precedents: p, ecarts, classe = "" }) => {
+  const n = ecarts.filter((x) => x != null).length;
+  if (!p || !n) return null;
+  return <p className={`pf-mini ${classe}`}>{n > 1 ? "Écarts comparés" : "Écart comparé"} {p.duels.length > 1 ? `aux ${compte(p.duels.length, "match")}` : "au match"} d'avant, {entre(p.debut, p.fin)}.</p>;
 };
 
 // Une barre : le nom, la longueur, le nombre. Le nombre est écrit : la barre n'est qu'une aide.

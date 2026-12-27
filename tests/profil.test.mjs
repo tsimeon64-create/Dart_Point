@@ -6,6 +6,7 @@ import * as S from "../src/profil/statsJoueur.js";
 import { lireCoach, scoreJoueur, styleDeJeu } from "../src/profil/coach.js";
 import { courbeDrix, courbeMoyenne, periodeDrix, periodeMoyenne } from "../src/profil/courbe.js";
 import { fermerFenetre, inscrireFenetre } from "../src/profil/memoire.js";
+import { filtrerDuels } from "../src/stats/calculs.js";
 import { idDeLien, lienProfil, lireQrProfil, pageDeLien, versMoi } from "../src/profil/liens.js";
 
 let n = 0;
@@ -108,6 +109,14 @@ test("période : la première qui contient quelque chose", () => {
   assert.equal(periodeDrix([mvt(2)], T), "7j"); assert.equal(periodeDrix([mvt(20)], T), "30j"); assert.equal(periodeDrix([mvt(40)], T), "365j"); assert.equal(periodeDrix([mvt(500)], T), "tout"); assert.equal(periodeDrix([], T), "tout");
   const m = (j, v = 40) => ({ t: T - j * JOUR, v });
   assert.equal(periodeMoyenne([m(1), m(2)], T), "7j"); assert.equal(periodeMoyenne([m(1), m(20)], T), "30j"); assert.equal(periodeMoyenne([m(1), m(1)], T), "tout");
+});
+test("« 30 jours » = aujourd'hui et les 29 jours d'avant, en entier, comme la période de « Mes statistiques »", () => {
+  const le = (jour, heure, o = {}) => duel({ mm: 1, lm: 0, date: new Date(2026, 11, 25 - jour, heure).getTime(), ...o }), fin = (x) => [manche("Moi", "Lui", { winner_finish: x })];
+  const l = [le(0, 14, { score_challenger: 60 }), le(6, 0), le(7, 23), le(29, 0, { manches: fin(90) }), le(30, 23, { score_challenger: 40, manches: fin(120) }), le(59, 0, { score_challenger: 20 }), le(60, 23, { score_challenger: 1 })];
+  const s = stats(l), m = s.moyMatch;
+  assert.deepEqual([m.semaine.matchs, m.mois.matchs, filtrerDuels({ officiels: l, periode: "30j", maintenant: T }).duels.length], [2, 4, 4]);   // il y a 30 jours à 23 h : moins de 30 × 24 h, mais le 31e jour
+  assert.deepEqual([s.fermeture.meilleur, s.fermeture.meilleur30, s.fermeture.essais, s.fermeture.essais30], [120, 90, 4, 2]);
+  assert.equal(m.progression30, m.mois.valeur - 30);   // les 30 jours d'avant : 40 et 20, sans le match du 61e jour
 });
 test("courbes : bornes, variation, une seule valeur", () => {
   const c = courbeDrix([{ date: T - 3 * JOUR, drix_avant: 1100, drix_apres: 1120 }, { date: T - JOUR, drix_avant: 1120, drix_apres: 1146 }], 1146, "7j", T);

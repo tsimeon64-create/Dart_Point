@@ -1,10 +1,10 @@
 /* ── ÉCRAN DE FIN D'UN MATCH (maquette 05). Préfixe fi-, toujours dans .rf ── */
 .rf.fi { display: grid; gap: 14px; max-width: 480px; padding: 0 16px 28px; font-variant-numeric: tabular-nums; }
 .rf.fi p { margin: 0; }
-.fi-haut, .fi-bas { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.fi-haut, .fi-bas, .fi-pied { display: grid; gap: 14px; align-content: start; min-width: 0; }
 
 /* La coupe dans son rayon de lumière. */
-.fi-coupe { position: relative; display: flex; justify-content: center; margin: 0 -16px -8px; padding-top: 8px; overflow: hidden; background: radial-gradient(60% 85% at 50% 0, rgba(245, 187, 67, .3), transparent 72%), radial-gradient(38% 22% at 50% 92%, rgba(245, 187, 67, .2), transparent); }
+.fi-coupe { position: relative; display: flex; justify-content: center; margin: 0 -16px -8px; padding-top: 8px; overflow: hidden; background: radial-gradient(60% 85% at 50% 0, rgba(245, 187, 67, .3), transparent 72%), radial-gradient(38% 22% at 50% 74%, rgba(245, 187, 67, .2), transparent); }   /* éteint avant le bord : sinon la lumière est coupée net */
 .fi-coupe .rf-illu { width: 124px; height: 124px; animation: fi-arrive .45s ease-out both; }
 .fi-confettis { position: absolute; inset: 0; pointer-events: none; }
 .fi-confettis i { position: absolute; top: -14px; width: 11px; height: 6px; border-radius: 1.5px; opacity: 0; animation: fi-tombe 1.8s cubic-bezier(.3, .3, .6, 1) both; }
@@ -82,11 +82,31 @@
 .fi-xp-joueur { padding: 6px 0 10px; } .fi-xp-joueur + .fi-xp-joueur { border-top: 1px solid var(--rf-bord); padding-top: 12px; }
 .rf .fi-partage { font-size: .9375rem; min-height: 46px; }
 
-@media (max-width: 359px) {
+/* Téléphone debout : tout le résultat et ses boutons tiennent sur le premier écran dès 800 px de haut, comme sur
+   la maquette. */
+@media (max-width: 759px) {
+  .rf.fi, .fi-haut, .fi-bas, .fi-pied { gap: 10px; }
+  .fi-coupe { margin-bottom: -6px; padding-top: 4px; } .fi-coupe .rf-illu { width: 92px; height: 92px; } .fi-laurier { height: 44px; }
+  /* La place réservée pendant l'attente = la hauteur une fois rempli : rien ne saute à l'arrivée du résultat. */
+  .fi-drix { gap: 4px; min-height: 108px; padding: 4px 8px; } .fi-drix > strong { line-height: 1; }
+  .fi-table thead th { padding: 6px 8px; } .fi-table tbody :is(td, th) { padding: 4px; }
+  .rf .fi-actions { gap: 10px; } .rf .fi-actions > .du-action { min-height: 56px; } .rf .fi-actions > .du-contour { min-height: 48px; }
+}
+/* Un pseudo de 8 à 10 lettres reste entier sous la photo ; les très longs sont coupés. */
+@media (max-width: 429px) { .fi-joueur .du-plaque { padding: 3px 4px; font-size: .875rem; } }
+@media (max-width: 389px) {
+  .fi-coupe .rf-illu { width: 84px; height: 84px; }
   .fi-duo { column-gap: 4px; }
   .fi-duo .du-rond { --du-t: 72px !important; }
-  .fi-joueur .du-plaque { min-width: 72px; padding: 3px 5px; font-size: .875rem; }
+  .fi-joueur .du-plaque { min-width: 72px; }
   .fi-nature > span { padding: 5px 8px; font-size: .8125rem; }
+  .fi-table thead th { padding: 6px 4px; font-size: .9375rem; }
+  .rf .fi-actions > .du-contour { padding: 8px 4px; font-size: .9375rem; }
+}
+/* Les boutons restent sous le pouce quand le contenu dépasse. Pas sur un petit écran, ni avec « Réessayer » : la
+   barre cacherait le tableau. */
+@media (max-width: 759px) and (min-height: 760px) {
+  .fi-pied:not(:has(.fi-attend)) { position: sticky; z-index: 2; bottom: 0; margin: -10px -16px 0; padding: 10px 16px calc(6px + var(--bas-fixe, 0px)); background: linear-gradient(transparent, var(--rf-fond) 10px); }
 }
 /* Ordinateur, tablette et téléphone couché : le résultat à gauche, les chiffres et les boutons à droite. */
 @media (min-width: 760px) {
