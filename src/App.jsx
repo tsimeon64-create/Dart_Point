@@ -63,6 +63,8 @@ import { lireVoleesDe } from "./direct/lectures.js";
 import { fermerFenetre, oublierDefiCricket, ouvrirEcran, positionDe, quitterEcran, remettrePosition } from "./profil/memoire";
 import "./profil/profil.css";
 import { MatchDuel } from "./duel/MatchDuel";
+import { FenetreGagnes } from "./badges/Gagnes";
+import { imageDuBadge } from "./badges/Medaille";
 import { NouveauDuel } from "./duel/NouveauDuel";
 import { PageDuel } from "./duel/PageDuel";
 import { estPageDuel } from "./duel/pages.js";
@@ -6366,32 +6368,6 @@ ${brut.slice(0,200)}`); }
   );
 };
 
-// ── BADGES RECAP MODAL ────────────────────────────────────────────────────────
-const BadgesRecapModal = ({ badges, onClose, setPage }) => (
-  <div style={{ position:"fixed",inset:0,background:"#000c",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:20 }} onClick={onClose}>
-    <div style={{ background:"#1a1a1a",border:"1px solid #fbbf2466",borderRadius:20,padding:28,maxWidth:380,width:"100%",textAlign:"center" }} onClick={e=>e.stopPropagation()}>
-      <div style={{ marginBottom:8,display:"flex",justifyContent:"center" }}><EmoIcon e="🏅" size={40} color={C.yellow}/></div>
-      <h2 style={{ fontWeight:900, fontSize:20, color:"#fbbf24", marginBottom:4 }}>Badge{badges.length>1?"s":""} débloqué{badges.length>1?"s":""}!</h2>
-      <p style={{ color:"#94a3b8", fontSize:13, marginBottom:20 }}>Félicitations !</p>
-      <div style={{ display:"flex", flexDirection:"column", gap:10, marginBottom:24 }}>
-        {badges.map(b=>(
-          <div key={b.id} style={{ background:b.couleur+"18", border:`1px solid ${b.couleur}44`, borderRadius:12, padding:"12px 16px", display:"flex", alignItems:"center", gap:12 }}>
-            <span style={{ fontSize:28 }}>{b.emoji}</span>
-            <div style={{ textAlign:"left" }}>
-              <div style={{ fontWeight:700, fontSize:14, color:b.couleur }}>{b.nom}</div>
-              <div style={{ fontSize:11, color:"#94a3b8" }}>{b.desc}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ display:"flex", gap:10 }}>
-        <button onClick={()=>{onClose();setPage("profil-badges");}} style={{ flex:1,background:"#fbbf2422",border:"1px solid #fbbf2466",color:"#fbbf24",borderRadius:10,padding:"10px",cursor:"pointer",fontWeight:700,fontSize:13 }}>Voir mes badges</button>
-        <button onClick={onClose} style={{ flex:1,background:"#ffffff12",border:"1px solid #ffffff22",color:"#fff",borderRadius:10,padding:"10px",cursor:"pointer",fontWeight:700,fontSize:13 }}>Continuer</button>
-      </div>
-    </div>
-  </div>
-);
-
 // ── SCOREUR LIBRE (sans compte, noms saisis manuellement) ─────────────────────
 const ScoreurLibre = ({ setPage }) => {
   const [phase, setPhase] = useState("config"); // "config" | "jeu" | "stats"
@@ -7298,7 +7274,7 @@ const ScoreurOnline = ({ mode, adversaireId, duelId, joueur, setPage }) =>
 // Le match lui-même (chargement, réglages, scoreur, revanche) est dans src/duel/MatchDuel.jsx.
 // Ici : les badges gagnés, à la fin.
 const ScoreurDuel = ({ duelId, joueur, setPage }) => {
-  const [newBadges, setNewBadges] = useState([]);
+  const [newBadges, setNewBadges] = useState([]), [vus, setVus] = useState(false);   // vus : la fenêtre est refermée, le bilan garde la liste
 
   const handleDuelTermine = async () => {
     if (!joueur) return;
@@ -7337,13 +7313,13 @@ const ScoreurDuel = ({ duelId, joueur, setPage }) => {
         // Notification navigateur pour les nouveaux badges
         if ("Notification" in window && Notification.permission === "granted") {
           try {
-            const cnt = justUnlocked.length;
+            const cnt = justUnlocked.length, icon = cnt === 1 ? imageDuBadge(justUnlocked[0].id) : "/icons/icon-192.png";
             const body = cnt === 1
               ? `Tu as débloqué le badge "${justUnlocked[0].nom}" ! 🏅`
               : `Tu as débloqué ${cnt} nouveaux badges ! 🏅`;
             navigator.serviceWorker?.ready.then(reg => {
-              reg.showNotification("🎯 DartPoint", { body, icon:"/icon-192.png", badge:"/icon-192.png", tag:"new-badge" });
-            }).catch(() => { try { new Notification("🎯 DartPoint", { body, icon:"/icon-192.png" }); } catch {} });
+              reg.showNotification("🎯 DartPoint", { body, icon, badge:"/icons/icon-192.png", tag:"new-badge" });
+            }).catch(() => { try { new Notification("🎯 DartPoint", { body, icon }); } catch {} });
           } catch {}
         }
         // Publier chaque nouveau badge sur le Comptoir
@@ -7364,10 +7340,8 @@ const ScoreurDuel = ({ duelId, joueur, setPage }) => {
 
   return (
     <>
-      <MatchDuel duelId={duelId} joueur={joueur} setPage={setPage} onDuelTermine={handleDuelTermine}/>
-      {newBadges.length > 0 && (
-        <BadgesRecapModal badges={newBadges} onClose={()=>setNewBadges([])} setPage={setPage}/>
-      )}
+      <MatchDuel duelId={duelId} joueur={joueur} setPage={setPage} onDuelTermine={handleDuelTermine} badges={newBadges}/>
+      {newBadges.length > 0 && !vus && <FenetreGagnes badges={newBadges} onFermer={()=>setVus(true)} onVoir={()=>{ setVus(true); setPage("profil-badges"); }}/>}
     </>
   );
 };
@@ -8030,8 +8004,8 @@ export default function App() {
                   body: nouvelles === 1
                     ? "Tu as une nouvelle demande d'ami !"
                     : `Tu as ${nouvelles} nouvelles demandes d'ami !`,
-                  icon: "/icon-192.png",
-                  badge: "/icon-192.png",
+                  icon: "/icons/icon-192.png",
+                  badge: "/icons/icon-192.png",
                   tag: "demande-ami",
                 });
               }).catch(()=>{
@@ -8039,7 +8013,7 @@ export default function App() {
                   body: nouvelles === 1
                     ? "Tu as une nouvelle demande d'ami !"
                     : `Tu as ${nouvelles} nouvelles demandes d'ami !`,
-                  icon: "/icon-192.png",
+                  icon: "/icons/icon-192.png",
                 });
               });
             } catch(e) {}

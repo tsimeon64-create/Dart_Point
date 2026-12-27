@@ -41,7 +41,7 @@ const prevenir = (rival, semaine) => {
   try {
     if (notifications() !== "granted" || localStorage.getItem(cle)) return;
     localStorage.setItem(cle, "1");
-    new Notification("DartPoint : rivalité de la semaine", { body: `Cette semaine, affronte ${rival.pseudo} !`, icon: "/icon-192.png" });
+    new Notification("DartPoint : rivalité de la semaine", { body: `Cette semaine, affronte ${rival.pseudo} !`, icon: "/icons/icon-192.png" });
   } catch { /* Android n'accepte pas ce genre de notification : le bandeau suffit */ }
 };
 

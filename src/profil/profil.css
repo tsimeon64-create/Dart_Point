@@ -177,16 +177,6 @@
 .rf .pf-manches li { padding: 10px 12px; border-radius: 12px; background: var(--rf-fond); font-size: 14px; }
 .rf .pf-manches li > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 
-/* ── Badges ── */
-.rf .pf-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
-.rf .pf-badges li { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px; border: 1px solid var(--rf-bord); border-radius: 14px; background: var(--rf-fond); text-align: center; }
-.rf .pf-badges li.acquis { border-color: #8a6a26; }
-.rf .pf-badges .pf-badge-img { height: 84px; display: flex; align-items: center; justify-content: center; }
-.rf .pf-badges li:not(.acquis) .pf-badge-img { opacity: .45; }
-.rf .pf-badges b { font-size: 15px; line-height: 1.2; }
-.rf .pf-badge-etat { margin-top: auto; padding-top: 4px; font-size: 13px; font-weight: 700; color: var(--rf-second); }
-.rf .acquis .pf-badge-etat { color: var(--rf-dore); }
-
 /* ── Listes de joueurs ── */
 .rf .pf-joueur { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 0; }
 .rf .pf-joueur > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 0 10px 12px; background: none; border: 0; border-radius: var(--rf-rayon); text-align: left; cursor: pointer; }

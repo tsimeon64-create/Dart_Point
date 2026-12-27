@@ -17,6 +17,7 @@ import { SaisieFlechettes, SaisieTotal } from "./duel/scoreur/Saisie";
 import { Sortie, VoleeNulle } from "./duel/scoreur/Sortie";
 import { AnnonceBot, ChangerSaisie, Enjeux, Quitter, Volees, XpDirect } from "./duel/scoreur/Fenetres";
 import { EcranFin } from "./duel/EcranFin";
+import { BilanBadges } from "./badges/Gagnes";
 import { cartePartie } from "./duel/bilan.js";
 import { demarrerFin, enregistrerFin, suivreFin } from "./duel/finDuel.js";
 import { lireSorties } from "./profil/donnees.js";
@@ -264,7 +265,7 @@ const JoueursConfigSection = ({ config, setConfig, modeDuel, joueur }) => {
   );
 };
 
-export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null, onReglages = null, onAnnulerDuel = null, suivi = null }) => {
+export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, setPage = null, onResultat = null, onRejouer = null, joueur = null, setJoueur = null, botStart = false, initBotAmiId = null, onQuitter = null, modeInitial = null, configInitiale = null, onReglages = null, onAnnulerDuel = null, suivi = null, badges = null }) => {
   // Partie libre seulement : `modeInitial` (« 501 » / « 301 ») préréglé par les cartes de jeu,
   // `configInitiale` = réglages de la dernière partie (« Rejouer ») → on ouvre directement la bulle.
   // `suivi` : quand c'est `onResultat` qui enregistre (doublette), où il en est, pour l'écran de fin.
@@ -1827,6 +1828,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
       <EcranFin partie={partie} duel={duel} nature={nature} mode={modeDuel ? duel.mode || "501" : config.mode} aGagner={aGagner}
         resultat={onResultat ? suivi : duel ? resultat || { etat: "envoi" } : null} equipes={suivi?.equipes} onReessayer={onResultat ? suivi?.onReessayer : async () => finDeDuel(await enregistrerFin(duel.id))}
         onRejouer={rejouer} libelleRejouer={modeDuel ? "Revanche" : "Rejouer"} onTerminer={quitterPartie}>
+        <BilanBadges badges={badges}/>
         {/* Contre un bot, rien n'est enregistré ailleurs : la publication est la SEULE trace du match. On peut
             donc encore publier ici, après avoir raté la question de fin de partie ou répondu « Non ». */}
         {postBot && (

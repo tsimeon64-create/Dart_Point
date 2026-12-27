@@ -1,0 +1,58 @@
+/* ── BADGES : la collection, le détail, l'annonce en fin de match ── */
+.rf .bg-collection { display: grid; gap: 16px; min-width: 0; }
+.rf .bg-collection > section { min-width: 0; }
+.rf .bg-compte { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 4px 0 8px; font-size: 17px; }
+.rf .bg-compte strong { font-size: 34px; font-weight: 900; line-height: 1.1; color: var(--rf-dore); }
+.rf .bg-compte b { font-size: 22px; font-weight: 800; white-space: nowrap; }
+.rf .bg-barre { display: block; height: 10px; border-radius: 5px; background: #3A3A44; overflow: hidden; }
+.rf .bg-barre > span { display: block; height: 100%; border-radius: 5px; background: var(--rf-dore); }
+.rf .bg-tete details.pf-plus { margin-top: 12px; border-top: 1px solid var(--rf-bord); }
+.rf .bg-tete details.pf-plus > summary { padding: 6px 0 0; }
+
+.rf .bg-filtres { display: grid; gap: 8px; }
+@media (min-width: 700px) { .rf .bg-filtres { grid-template-columns: minmax(0, 1fr) 240px; } }
+
+.rf .bg-famille { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0 0 8px; font-size: 18px; font-weight: 800; }
+.rf .bg-famille > span { color: var(--rf-second); font-size: 14px; font-weight: 700; }
+
+/* 2 ou 3 colonnes sur téléphone. En rem : un texte agrandi fait passer à 2, puis à 1. */
+.rf .bg-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.4rem), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 700px) { .rf .bg-grille { grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: 12px; } }
+.rf .bg-grille li { display: grid; min-width: 0; }
+.rf .bg-case { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 4px 9px; background: #15151B; border: 1px solid var(--rf-bord); border-radius: 14px; text-align: center; cursor: pointer; touch-action: manipulation; }
+.rf .bg-case.acquis { background: radial-gradient(ellipse at top, #35291E, #19181E 75%); border-color: #8a6a26; }
+.rf .bg-case:focus-visible, .rf .bg-proches button:focus-visible { outline: 3px solid var(--rf-texte); outline-offset: 2px; }
+.rf .bg-image { position: relative; display: block; width: min(100%, 104px); padding: 0 4px; }
+.rf .bg-cadenas { position: absolute; right: 2px; bottom: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #0B0B0F; border: 1px solid #6f6f7c; color: var(--rf-texte); }
+.rf .bg-case b { margin-top: 2px; max-width: 100%; font-size: 14px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
+.rf .bg-etat { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; margin-top: auto; color: var(--rf-second); font-size: 13px; font-weight: 600; }
+.rf .acquis .bg-etat { color: var(--rf-dore); }
+
+.rf .bg-proches { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 700px) { .rf .bg-proches { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); } }
+.rf .bg-proches button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 8px 14px 8px 10px; background: var(--rf-carte); border: 1px solid var(--rf-bord); border-radius: 14px; text-align: left; cursor: pointer; touch-action: manipulation; }
+.rf .bg-proches img { flex: none; }
+.rf .bg-proche { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.rf .bg-proche b { font-size: 15px; line-height: 1.2; }
+.rf .bg-proche > span:last-child { color: var(--rf-second); font-size: 13px; }
+.rf .bg-rien { padding: 20px 0; text-align: center; }
+
+/* Le détail */
+.rf.bg-detail { max-width: 380px; text-align: center; }
+.rf.bg-detail .pf-h2 { overflow-wrap: anywhere; text-align: left; }
+.rf .bg-grande { display: block; width: min(210px, 62vw, 44vh); margin: 0 auto; }
+.rf .bg-statut { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 17px; font-weight: 800; }
+.rf .bg-statut.acquis { color: var(--rf-dore); }
+.rf .bg-date { margin-top: -8px; color: var(--rf-second); font-size: 14px; }
+.rf .bg-condition { display: grid; gap: 4px; padding: 12px; background: var(--rf-fond); border-radius: 12px; }
+.rf .bg-avance p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 8px; font-size: 15px; }
+.rf .bg-avance p span { color: var(--rf-second); }
+
+/* Badges gagnés pendant le match : la fenêtre, puis la ligne dans le bilan */
+.rf .bg-gagnes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rf .bg-gagnes li { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: radial-gradient(ellipse at left, #35291E, #19181E 75%); border: 1px solid #8a6a26; border-radius: 14px; text-align: left; }
+.rf .bg-gagnes img { flex: none; }
+.rf .bg-gagnes b { display: block; font-size: 16px; line-height: 1.25; }
+.rf .bg-gagnes span span { color: var(--rf-second); font-size: 14px; }
+.rf .bg-gagnes.seul li { flex-direction: column; text-align: center; background: none; border: 0; padding: 0; }
+.rf .bg-actions { display: grid; gap: 8px; }

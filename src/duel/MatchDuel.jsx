@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "../base.js";
 import { Scoreur } from "../AppJeux";
+import { BilanBadges } from "../badges/Gagnes";
 import { Attente, Panne } from "../profil/Composants";
 import { enjeuDrix } from "../profil/statsJoueur.js";
 import { pageJoueur } from "../profil/liens.js";
@@ -36,7 +37,8 @@ const joueurDe = (d, cote) => ({ id: d[`${cote}_id`], pseudo: d[`${cote}_pseudo`
 // De quoi montrer un résultat gardé sur ce téléphone, même quand la base ne répond pas.
 const duelGarde = ({ duel: { ids, noms, ...d } }) => ({ ...d, challenger_id: ids[0], defie_id: ids[1], challenger_pseudo: noms[0], defie_pseudo: noms[1] });
 
-export const MatchDuel = ({ duelId, joueur, setPage, onDuelTermine }) => {
+// badges : ceux que ce match vient de débloquer, annoncés par ScoreurDuel (App.jsx).
+export const MatchDuel = ({ duelId, joueur, setPage, onDuelTermine, badges = null }) => {
   const [duel, setDuel] = useState(null), [etat, setEtat] = useState("lecture"), [panneau, setPanneau] = useState(null), [version, setVersion] = useState(0);
   const [garde] = useState(() => lireFin(duelId)), [suivi, setSuivi] = useState(null), [lu, setLu] = useState(null), [frais, setFrais] = useState(null);
   const charger = useCallback(async () => {
@@ -106,8 +108,8 @@ export const MatchDuel = ({ duelId, joueur, setPage, onDuelTermine }) => {
         {montre ? (
           <EcranFin duel={montre.d} mode={reglages.mode} aGagner={reglages.manches} resultat={montre.r || { etat: "envoi" }} fete={false}
             partie={{ noms: [montre.d.challenger_pseudo, montre.d.defie_pseudo], photos: [montre.d.challenger_photo, montre.d.defie_photo], gagnantIdx: 0, scores: [0, 0], manches: [], ...(garde && { ...garde, duel: undefined }) }}
-            onReessayer={envoyer} onRejouer={duel ? () => setPanneau("revanche") : null} onTerminer={() => setPage("mon-profil")}/>
-        ) : <Scoreur key={`${duel.id}-${version}`} duel={duel} drixData={enjeuxDe(duel)} setPage={setPage}
+            onReessayer={envoyer} onRejouer={duel ? () => setPanneau("revanche") : null} onTerminer={() => setPage("mon-profil")}><BilanBadges badges={badges}/></EcranFin>
+        ) : <Scoreur key={`${duel.id}-${version}`} duel={duel} badges={badges} drixData={enjeuxDe(duel)} setPage={setPage}
           onDuelTermine={onDuelTermine} onRejouer={() => setPanneau("revanche")} onReglages={() => setPanneau("reglages")} onAnnulerDuel={annuler}/>}
       </div>
       {/* La revanche s'ouvre PAR-DESSUS le résultat : la refermer le retrouve, sans rejouer ni réécrire. */}
