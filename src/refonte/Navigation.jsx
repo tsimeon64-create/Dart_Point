@@ -11,6 +11,7 @@ import { JEU } from "../AppArcade";
 import { estPageProfil, idDePage } from "../profil/liens.js";
 import { estComptoir } from "../comptoir/route.js";
 import { estPageDuel } from "../duel/pages.js";
+import { PAGES_DEFIS, estPageSpeedrun } from "../speedrun/jeux.js";
 
 const Pastille = ({ n, enLigne = false }) => (n > 0
   ? <span className={`rf-pastille${enLigne ? " en-ligne" : ""}`} aria-hidden="true">{n > 9 ? "9+" : n}</span> : null);
@@ -228,7 +229,7 @@ export const EnTete = ({ onRetour = null, onQr = null, aller, joueur, compteurs,
 
 // ── BARRE DU BAS (membres, hors parties) ───────────────────────────────────────
 const ONGLETS = [
-  { page: "home", nom: "Accueil", icone: House, actif: (p) => p === "home" || p.startsWith("jeux") || p === "defis-jour" },
+  { page: "home", nom: "Accueil", icone: House, actif: (p) => p === "home" || p.startsWith("jeux") || p === PAGES_DEFIS || estPageSpeedrun(p) },
   { page: "mon-profil", nom: "Profil", icone: User, compteur: "badges", actif: (p) => p !== "profil-stats" && idDePage(p) == null && estPageProfil(p) },
   { page: "defi", nom: "Rivalité", icone: Swords, compteur: "defis", classe: "rf-violet", actif: (p) => p === "defi" || p === "defi-ami" || estPageDuel(p) },
   { page: "profil-stats", nom: "Stats", icone: BarChart3 },

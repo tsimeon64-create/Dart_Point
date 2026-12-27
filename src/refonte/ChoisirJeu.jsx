@@ -1,21 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CircleHelp, Bot, ChevronRight, Crosshair, Gamepad2, History, Ship, Target, Zap } from "lucide-react";
 import { JEU } from "../AppArcade";
 import { Illustration } from "./Illustration";
 import { useDefisDuJour } from "./useDefisDuJour";
-import { NB_DEFIS, lireRecordsDuJour, texteRestants, texteTemps } from "./defisJour";
+import { NB_DEFIS, texteRestants } from "./defisJour";
 import { lireDernierePartie, libellePartie, pageRejouer } from "./dernierePartie";
 
 // Une page par onglet : le bouton Retour d'un jeu ramène au bon onglet.
 export const ONGLETS_JEUX = { "jeux": "Jeux", "jeux-sans": "Entraînement", "jeux-competition": "Compétition" };
 
-const Large = ({ illu, titre, sous, etat, onClick }) => (
+const Large = ({ illu, titre, sous, onClick }) => (
   <button type="button" className="rf-carte rf-large" onClick={onClick}>
     <Illustration nom={illu} sizes="(min-width: 1024px) 220px, 160px" prioritaire/>
     <span className="rf-large-corps">
       <span className="rf-titre">{titre}</span>
       <span className="rf-sous">{sous}</span>
-      {etat && <span className="rf-etat">{etat}</span>}
     </span>
     <ChevronRight className="rf-chevron" size={28} strokeWidth={2.4} aria-hidden="true"/>
   </button>
@@ -63,6 +62,7 @@ const OngletEntrainement = ({ aller }) => (
     <Large illu="calcul" titre="Calcul mental" sous="Un score à trouver" onClick={() => aller("entrainement-finish")}/>
     <Large illu="finish-speedrun" titre="Finish Speedrun" sous="5 sorties contre la montre" onClick={() => aller("chrono-finish")}/>
     <Large illu="scoreur-speedrun" titre="Scoreur Speedrun" sous="Passe de 501 à 0" onClick={() => aller("chrono-scoreur")}/>
+    <Large illu="sr-calculatrice" titre="Speedruns libres" sous="Autant que tu veux, sans DRIX" onClick={() => aller("speedrun-libre")}/>
   </div>
 );
 
@@ -134,43 +134,3 @@ export const AutresJeux = ({ aller, onAide }) => (
     <button type="button" className="rf-bouton contour" style={{ marginTop: 14 }} onClick={onAide}><CircleHelp size={20} aria-hidden="true"/> Comment ça marche ?</button>
   </div>
 );
-
-// ── DÉFIS DU JOUR ──────────────────────────────────────────────────────────────
-export const DefisDuJour = ({ joueur, aller, lire }) => {
-  const defis = useDefisDuJour(joueur?.id, lire);
-  const [records, setRecords] = useState(null);   // null = en lecture ou illisible : on n'affiche rien
-  useEffect(() => {
-    let vivant = true;
-    lireRecordsDuJour(lire).then((r) => { if (vivant) setRecords(r); }).catch(() => {});
-    return () => { vivant = false; };
-  }, [lire]);
-
-  const sous = (cle, regle) => {
-    const r = records?.[cle];
-    if (!r) return regle;
-    if (!r.record) return `${regle}. Personne n'a encore de temps aujourd'hui`;
-    return `${regle}. À battre : ${texteTemps(r.record.temps_ms)}, ${r.record.joueur_pseudo}`;
-  };
-  const etat = (cle) => {
-    if (defis.etat !== "ok") return null;
-    const m = defis.mes[cle];
-    if (!m) return "À relever";
-    return m.statut === "termine" ? `Fait : ${texteTemps(m.temps_ms)}` : "Tentative du jour utilisée";
-  };
-  return (
-    <div className="rf">
-      <h1 className="rf-h1">Défis du jour</h1>
-      <p className="rf-sous" style={{ marginBottom: 14 }} role="status">
-        {defis.etat === "ok" && `${texteRestants(defis.faits)}. Une tentative par défi, chaque jour.`}
-        {defis.etat === "charge" && "Chargement de tes défis…"}
-        {defis.etat === "erreur" && "Impossible de lire tes défis pour le moment."}
-        {defis.etat === "visiteur" && "Une tentative par défi, chaque jour. Connecte-toi pour entrer au classement."}
-      </p>
-      {defis.etat === "erreur" && <button type="button" className="rf-bouton contour" style={{ marginBottom: 14 }} onClick={defis.recharger}>Réessayer</button>}
-      <div className="rf-larges">
-        <Large illu="finish-speedrun" titre="Finish Speedrun" sous={sous("finish", "5 sorties contre la montre")} etat={etat("finish")} onClick={() => aller("chrono-finish")}/>
-        <Large illu="scoreur-speedrun" titre="Scoreur Speedrun" sous={sous("scoreur", "Passe de 501 à 0")} etat={etat("scoreur")} onClick={() => aller("chrono-scoreur")}/>
-      </div>
-    </div>
-  );
-};

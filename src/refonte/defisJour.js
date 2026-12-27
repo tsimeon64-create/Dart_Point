@@ -3,9 +3,8 @@
 // Le compte vient de la BASE (et pas du téléphone) : juste même en changeant d'appareil. Une
 // tentative abandonnée compte comme faite, puisqu'elle ne peut pas être rejouée.
 //
-// ⚠️ Les deux jeux n'écrivent pas la même date : le Finish en heure UTC (getToday,
-// AppChronoFinish.jsx), le Scoreur en heure du téléphone (todayLocal, AppChronoScoreur.jsx).
-// Entre minuit et 1 h ou 2 h du matin en France, elles diffèrent.
+// ⚠️ Les deux jeux n'écrivent pas la même date : le Finish en heure UTC, le Scoreur en heure du
+// téléphone. Entre minuit et 1 h ou 2 h du matin en France, elles diffèrent (voir speedrun/jeux.js).
 const deux = (n) => String(n).padStart(2, "0");
 export const jourFinish = (d = new Date()) => d.toISOString().split("T")[0];
 export const jourScoreur = (d = new Date()) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
@@ -29,20 +28,6 @@ export const lireMesDefis = async (lire, joueurId, maintenant = new Date()) => {
   return res;
 };
 
-// Le meilleur temps du jour et le nombre de participants, pour chaque défi.
-export const lireRecordsDuJour = async (lire, maintenant = new Date()) => {
-  const res = {};
-  await Promise.all(DEFIS.map(async (d) => {
-    const jour = d.jour(maintenant);
-    const [record, tous] = await Promise.all([
-      lire(`${d.table}?date_jour=eq.${jour}&statut=eq.termine&temps_ms=gt.0&order=temps_ms.asc&limit=1&select=temps_ms,joueur_pseudo`),
-      lire(`${d.table}?date_jour=eq.${jour}&select=id`),
-    ]);
-    res[d.cle] = { record: record?.[0] || null, participants: Array.isArray(tous) ? tous.length : 0 };
-  }));
-  return res;
-};
-
 export const nbFaits = (mes) => (mes ? DEFIS.filter((d) => mes[d.cle]).length : 0);
 
 export const texteRestants = (faits, total = NB_DEFIS) => {
@@ -51,8 +36,10 @@ export const texteRestants = (faits, total = NB_DEFIS) => {
   return `${reste} défi${reste > 1 ? "s" : ""} à relever`;
 };
 
-export const texteTemps = (ms) => {
-  if (!(ms > 0)) return "—";
-  const t = Math.floor(ms / 100), m = Math.floor(t / 600), s = Math.floor(t / 10) % 60;
+// LA seule écriture d'une durée, partout : au dixième, sans arrondir vers le haut (31,691 s se lit « 31,6 s »
+// sur la carte, au bilan et au classement). Le temps exact, au millième, sert seul à classer.
+export const texteDuree = (ms) => {
+  const t = Math.max(0, Math.floor(ms / 100)), m = Math.floor(t / 600), s = Math.floor(t / 10) % 60;
   return m > 0 ? `${m} min ${deux(s)},${t % 10} s` : `${s},${t % 10} s`;
 };
+export const texteTemps = (ms) => (ms > 0 ? texteDuree(ms) : "—");

@@ -7,11 +7,14 @@ const TAILLES = {
   "scoreur-speedrun": [1086, 1059], tournoi: [1040, 1061],
 };
 const LARGEURS = [256, 512, 768];
-// Illustrations du duel et des statistiques (V6.3) : plus petites à l'origine, donc jamais agrandies.
+// Illustrations du duel, des statistiques (V6.3) et des speedruns : plus petites à l'origine, donc jamais agrandies.
 const PETITES = {
   activite: [310, 402], "blason-victoire": [626, 627], bulle: [613, 606], choc: [627, 604], coach: [387, 361],
   coupe: [627, 627], duels: [350, 367], finitions: [369, 373], medaille: [271, 391], progression: [369, 380],
   records: [403, 371], scoring: [364, 378],
+  // Speedruns du jour (V8)
+  "sr-calculatrice": [440, 390], "sr-chrono": [439, 464], "sr-cible": [445, 424], "sr-coupe": [449, 447],
+  "sr-flechettes": [480, 409], "sr-medaille": [326, 458],
 };
 
 // Toujours décorative (alt vide) : le nom est porté par le bouton qui la contient.

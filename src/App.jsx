@@ -27,13 +27,18 @@ import { ConfettiBurst } from "./DPLottie";
 import confettiData from "./lottie/confetti.json";
 import { TournoiPotesPage, TournoiPotesDetail, ScoreurPotesWrapper, TournoiRevoir } from "./AppTournoiPotes";
 import { EntrainementFinish } from "./AppEntrainementFinish";
-import { ChronoFinish, checkYesterdayReward } from "./AppChronoFinish";
-import { ChronoScoreur, checkYesterdayScoreurReward } from "./AppChronoScoreur";
+import { checkYesterdayReward, checkYesterdayScoreurReward } from "./speedrun/veille.js";
+import { speedrunEnCours } from "./speedrun/enCours.js";
+import { PAGES_DEFIS, PAGE_LIBRE, estPageSpeedrun, jeuDeClassement, jeuDePage } from "./speedrun/jeux.js";
+import { ClassementSpeedrun } from "./speedrun/Classement";
+import { Defis } from "./speedrun/Defis";
+import { Libre } from "./speedrun/Libre";
+import { Speedrun } from "./speedrun/Speedrun";
 import { RushMode } from "./AppRushMode";
 import { HorlogeDouble } from "./AppHorlogeDouble";
 import { MessagesPage, dbM, BoutonMessage } from "./AppMessages";
 import { Accueil } from "./refonte/Accueil";
-import { AutresJeux, ChoisirJeu, DefisDuJour, ONGLETS_JEUX } from "./refonte/ChoisirJeu";
+import { AutresJeux, ChoisirJeu, ONGLETS_JEUX } from "./refonte/ChoisirJeu";
 import { BarreBas, EnTete, useZoneSure } from "./refonte/Navigation";
 import { PorteConnexion } from "./refonte/PorteConnexion";
 import { lireDestination, oublierDestination, pageConnexion, pageReservee, retenirDestination } from "./refonte/destination";
@@ -7816,6 +7821,7 @@ export default function App() {
         const local = localStorage.getItem(VERSION_KEY);
         if (!local) { localStorage.setItem(VERSION_KEY, remote); return; }
         if (remote !== local) {
+          if (speedrunEnCours()) return;   // recharger ici ferait perdre la tentative du jour : au prochain passage
           localStorage.setItem(VERSION_KEY, remote);
           // Au démarrage, on recharge le lien d'arrivée (fiche de bar, tournoi) et pas « / »
           if (premiere && ADRESSE_ARRIVEE !== "/") window.history.replaceState(null, "", ADRESSE_ARRIVEE);
@@ -7962,7 +7968,7 @@ export default function App() {
         // Invitation "jouer en ligne" reçue (l'adversaire doit avoir l'appli ouverte).
         // On n'interrompt pas un joueur déjà dans un scoreur.
         const inv = (onlineInv||[])[0];
-        const onScoreur = (pageRef.current||"").startsWith("scoreur");
+        const onScoreur = (pageRef.current||"").startsWith("scoreur") || speedrunEnCours();
         setOnlineInvite(prev => {
           if (inv && (now - (inv.date||0) < 90000) && !onScoreur) return (prev && prev.id===inv.id) ? prev : inv;
           return prev ? null : prev;
@@ -8130,15 +8136,25 @@ export default function App() {
   const [pendingNav, setPendingNav] = useState(null);
   const isGamePage = (p) =>
     p === "jeux-capital" || p === "touche-coule" || p === "double-down" || p === "arcade" || p === "scoreur" || p === "scoreur-bot" || p === "scoreur-libre" || p === "scoreur-doublette" ||
-    p === "cricket-config" || p === "rush-mode" || p === "chrono-finish" || p === "entrainement-finish" ||
-    p === "chrono-scoreur" || p === "horloge-double" || p.startsWith("horloge-double-") ||
+    p === "cricket-config" || p === "rush-mode" || p === "entrainement-finish" || p === "horloge-double" || p.startsWith("horloge-double-") ||
     p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
   const seReprend = (p) => p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-");
 
-  // Fin d'un jeu : on revient à l'écran qui l'a lancé (« Défis du jour » ou « Autres jeux »).
-  const quitterDefi = (p) => sortirDuJeu((p === "jeux" || p === "jeux-sans") && historyRef.current[historyRef.current.length - 2] === "defis-jour" ? "defis-jour" : p === "jeux" ? "jeux-sans" : p);
+  // Une partie est-elle en cours ? Les pages des speedruns n'en sont pas toujours une : règles, bilan et classement s'y
+  // quittent sans question.
+  const enJeu = () => (isGamePage(pageRef.current) && !partieFinie()) || speedrunEnCours();
+  // « Retour aux défis » : les deux cartes, sans repasser par les bilans et les classements ouverts en route.
+  const auxDefis = () => {
+    const h = historyRef.current, i = h.lastIndexOf(PAGES_DEFIS);
+    ouvrirPage(i >= 0 ? h.slice(0, i + 1) : [...h.filter((x) => !estPageSpeedrun(x)), PAGES_DEFIS]);
+  };
+  const noterDrix = (drix) => {
+    const j = joueurRef.current; if (!j || j.drix === drix) return;
+    const n = { ...j, drix }; setJoueur(n);
+    try { localStorage.setItem("dp_joueur", JSON.stringify(n)); } catch { /* relu dans la base au prochain démarrage */ }
+  };
   const quitterArcade = (p) => nav(p === "jeux" ? "jeux-flechettes" : p);
   // Un match ou un exercice lancé depuis un profil y revient, sur le même onglet.
   const horsJeu = () => reculer(historyRef.current, (x) => isGamePage(x) || pageConnexion(x) || x.startsWith("scoreur-online-new-"));
@@ -8151,7 +8167,7 @@ export default function App() {
     ouvrirPage(h);
   };
   const navSafe = (targetPage) => {
-    if (isGamePage(pageRef.current) && !partieFinie()) { setPendingNav(targetPage); }
+    if (enJeu()) { setPendingNav(targetPage); }
     else { nav(targetPage, true); }
   };
 
@@ -8245,7 +8261,7 @@ export default function App() {
       if (!lien) return false;
       window.history.replaceState({ dp: true }, "", window.location.pathname);
       window.history.pushState({ dp: true }, "");
-      if (isGamePage(pageRef.current)) setPendingNav(lien); else { setShowOnboarding(false); suivreLien(lien); }
+      if (isGamePage(pageRef.current) || speedrunEnCours()) setPendingNav(lien); else { setShowOnboarding(false); suivreLien(lien); }
       return true;
     };
 
@@ -8255,7 +8271,7 @@ export default function App() {
   }, []); // [] = monté une seule fois, les refs gèrent la fraîcheur
 
   // Écrans de la refonte : même gabarit, sans le pied de page (ses liens sont dans le menu).
-  const ecranRefonte = page === "home" || !!ONGLETS_JEUX[page] || page === "jeux-flechettes" || page === "defis-jour";
+  const ecranRefonte = page === "home" || !!ONGLETS_JEUX[page] || page === "jeux-flechettes" || page === PAGES_DEFIS || estPageSpeedrun(page);
   // Les deux fiches joueur aussi : flèche de retour et logo au centre. Les autres pages du profil
   // gardent l'en-tête complet, avec leur flèche de retour dans la page.
   const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
@@ -8485,7 +8501,7 @@ export default function App() {
           <div role="alertdialog" aria-modal="true" aria-label="Quitter la partie ?" onClick={e=>e.stopPropagation()} style={{ background:"#17171F",border:"1px solid rgba(222,168,87,.45)",borderRadius:20,padding:"26px 22px 22px",maxWidth:340,width:"100%",textAlign:"center",boxShadow:"0 24px 64px #000000aa" }}>
             <h2 style={{ fontWeight:800,fontSize:20,margin:"0 0 10px" }}>Quitter la partie ?</h2>
             {/* Un duel et un match de tournoi sont gardés sur le téléphone (dp_game_…) : dire « perdue » était faux. */}
-            <p style={{ fontSize:15,margin:"0 0 22px",lineHeight:1.5,opacity:.85 }}>{seReprend(page) ? `Le match reste sur ce téléphone : tu peux le reprendre pendant 6 heures, depuis ${page.startsWith("scoreur-potes-") ? "le tournoi" : "Rivalité"}.` : "Ta partie en cours sera perdue et les scores ne seront pas sauvegardés."}</p>
+            <p style={{ fontSize:15,margin:"0 0 22px",lineHeight:1.5,opacity:.85 }}>{speedrunEnCours() ? "Le chrono continue. Ta tentative du jour est déjà utilisée : si tu quittes, elle est perdue." : seReprend(page) ? `Le match reste sur ce téléphone : tu peux le reprendre pendant 6 heures, depuis ${page.startsWith("scoreur-potes-") ? "le tournoi" : "Rivalité"}.` : "Ta partie en cours sera perdue et les scores ne seront pas sauvegardés."}</p>
             <div style={{ display:"grid",gap:10 }}>
               <button autoFocus className="rf-bouton" onClick={()=>setPendingNav(null)}>Continuer la partie</button>
               <button className="rf-bouton contour" onClick={quitterPartie}>Quitter</button>
@@ -8617,7 +8633,7 @@ export default function App() {
         {page==="scoreur-libre"    && <ScoreurLibre setPage={nav}/>}
         {ONGLETS_JEUX[page]        && <ChoisirJeu page={page} onOnglet={navOnglet} joueur={joueur} aller={nav} lire={sb}/>}
         {page==="jeux-flechettes"       && <AutresJeux aller={nav} onAide={()=>setHelpOpen(true)}/>}
-        {page==="defis-jour"            && <DefisDuJour joueur={joueur} aller={nav} lire={sb}/>}
+        {page===PAGES_DEFIS             && <Defis joueur={joueur} aller={nav} lire={sb}/>}
         {page==="cricket-config"        && <ConfigCricket joueur={joueur} setPage={sortirDuJeu}/>}
         {page==="cricket-rejouer"       && <ConfigCricket joueur={joueur} setPage={nav} configInitiale={lireDernierePartie(joueur?.id)?.config}/>}
         {page==="jeux-capital"          && <JeuCapital setPage={nav} joueur={joueur}/>}
@@ -8626,8 +8642,9 @@ export default function App() {
         {page==="double-down"           && <DoubleDown setPage={sortirDuJeu} joueur={joueur}/>}
         {page==="arcade"                && <Arcade setPage={quitterArcade} joueur={joueur}/>}
         {page==="entrainement-finish"   && <EntrainementFinish setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
-        {page==="chrono-finish"         && <ChronoFinish setPage={quitterDefi} joueur={joueur}/>}
-        {page==="chrono-scoreur"        && <ChronoScoreur setPage={quitterDefi} joueur={joueur}/>}
+        {jeuDePage(page)                && <Speedrun key={`${page}-${joueur?.id}`} cle={jeuDePage(page)} joueur={joueur} aller={nav} auxDefis={auxDefis} onDrix={noterDrix}/>}
+        {jeuDeClassement(page)          && <ClassementSpeedrun key={page} cle={jeuDeClassement(page)} joueur={joueur} aller={nav} onOnglet={navOnglet} auxDefis={auxDefis}/>}
+        {page===PAGE_LIBRE              && <Libre auxDefis={auxDefis}/>}
         {page==="horloge-double"        && <HorlogeDouble setPage={sortirDuJeu} joueur={joueur}/>}
         {/* Un seul double, choisi dans Stats : horloge-double-16. 25 = bull simple, 50 = double bull. */}
         {page.startsWith("horloge-double-") && <HorlogeDouble key={page} setPage={sortirDuJeu} joueur={joueur} cible={Number(page.replace("horloge-double-",""))}/>}

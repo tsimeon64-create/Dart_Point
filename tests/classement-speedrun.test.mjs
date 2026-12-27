@@ -1,6 +1,6 @@
 // Tests de src/classementSpeedrun.js — lancer : node tests/classement-speedrun.test.mjs
 import assert from "node:assert/strict";
-import { dateJourDepuisLabel, fmtTempsSpeedrun, trierClassement } from "../src/classementSpeedrun.js";
+import { dateJourDepuisLabel, trierClassement } from "../src/classementSpeedrun.js";
 
 let ok = 0;
 const test = (nom, f) => { f(); ok++; console.log("  ✓", nom); };
@@ -13,18 +13,12 @@ test("date de la carte → date_jour en base", () => {
   assert.equal(dateJourDepuisLabel("2026-11-05"), null);
 });
 
-test("temps au même format que le grand chrono de la carte", () => {
-  assert.equal(fmtTempsSpeedrun(24400), "24.4s");
-  assert.equal(fmtTempsSpeedrun(65300), "1m 5.3s");
-  assert.equal(fmtTempsSpeedrun(0), "0.0s");
-});
-
-test("classement : terminés par temps puis erreurs, abandons en bas sans rang", () => {
+test("classement : le temps, puis le premier parti (comme la base qui paie), abandons en bas sans rang", () => {
   const c = trierClassement([
-    { joueur_id: "a", joueur_pseudo: "Ana", temps_ms: 30000, erreurs: 1, statut: "termine" },
+    { id: 9, joueur_id: "a", joueur_pseudo: "Ana", temps_ms: 30000, erreurs: 0, statut: "termine" },
     { joueur_id: "b", joueur_pseudo: "Bob", temps_ms: 0, erreurs: 0, statut: "abandonne" },
     { joueur_id: "c", joueur_pseudo: "Cyr", temps_ms: 24400, erreurs: 0, statut: "termine" },
-    { joueur_id: "d", joueur_pseudo: "Dan", temps_ms: 30000, erreurs: 0, statut: "termine" },
+    { id: 4, joueur_id: "d", joueur_pseudo: "Dan", temps_ms: 30000, erreurs: 2, statut: "termine" },
     { joueur_id: "e", joueur_pseudo: "Eve", temps_ms: 41000, erreurs: 2, statut: "abandonne" },
   ]);
   assert.deepEqual(c.map((l) => [l.joueur_pseudo, l.rang]), [["Cyr", 1], ["Dan", 2], ["Ana", 3], ["Bob", null], ["Eve", null]]);

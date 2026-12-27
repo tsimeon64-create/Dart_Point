@@ -55,8 +55,8 @@ export const dejaRendu = ({ actuel, solde, ligne, lignes }) => {
   return sans === !!recul ? null : recul || false;
 };
 
-// Le même numéro sur tous les téléphones, pour la même annulation : la base refuse la seconde trace.
-const numeroDe = (texte) => {
+// Le même numéro sur tous les téléphones, pour la même annulation (ou le même speedrun) : la base refuse la seconde trace.
+export const numeroDe = (texte) => {
   const h = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35].map((g) => { let x = g; for (const c of texte) { x = Math.imul(x ^ c.codePointAt(0), 0x5bd1e995); x ^= x >>> 15; } return (x >>> 0).toString(16).padStart(8, "0"); }).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`;
 };
