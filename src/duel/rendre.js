@@ -50,6 +50,8 @@ export const dejaRendu = ({ actuel, solde, ligne, lignes }) => {
     return false;
   };
   const sans = tient(), recul = [...new Set([bout, ...pas.map(([, a]) => a)])].map((x) => [x, reculer(x, solde)]).find((r) => tient(r));
+  // Un autre match, envoyé en retard avec une vieille date, peut expliquer à lui seul le score : on ne conclut plus.
+  if (recul && remonterPar(actuel, lignes.filter((m) => m.id !== ligne.id && m.drix_avant !== m.drix_apres).map(pasDe), bout)) return null;
   return sans === !!recul ? null : recul || false;
 };
 
@@ -91,12 +93,14 @@ export const rendreA = async (duelId, joueurId, { appel = sb, parQui, memoire: m
     if (tour > 1) await attendre(pause);
     let j, lignes, duel;
     // ⚠️ Le score d'abord, les lignes ensuite : dans l'autre sens, un remboursement glissé entre les deux
-    // passerait inaperçu et serait fait une seconde fois.
+    // passerait inaperçu et serait fait une seconde fois. Puis le score encore : s'il a bougé, une ligne « déjà
+    // vue » pourrait être en avance sur lui, et plus aucune reprise ne s'y retrouverait.
     try {
       j = (await demander(`joueurs?id=eq.${joueurId}&select=drix,pseudo,anonymise`))?.[0];
       if (!j || j.anonymise) return finir({ etat: "absent" });
       lignes = await demander(`drix_mouvements?joueur_id=eq.${joueurId}&select=id,date,drix_avant,drix_apres&order=date.desc,id.desc&limit=${VUES}`) || [];
       duel = await lireDuel();
+      if (((await demander(`joueurs?id=eq.${joueurId}&select=drix`))?.[0]?.drix ?? null) !== (j.drix ?? null)) continue;
     } catch (x) { panne(x); continue; }
 
     const solde = soldeDe(duel), traces = duel.filter((x) => x.resultat === "annule"), actuel = j.drix ?? 1000, pseudo = j.pseudo || "?";

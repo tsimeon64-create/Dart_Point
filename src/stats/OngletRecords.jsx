@@ -98,12 +98,12 @@ export const OngletRecords = ({ ctx, vide }) => {
       </div>
       <div className="pf-col">
         <div id="st-drix" tabIndex={-1} className="pf-col st-ancre"><Historique ctx={ctx}/></div>
-        {(joue || visites.valeur > 0 || badges.valeur?.tournois > 0) && <Carte titre="Mon activité" image="activite" note={depuis}>
+        {(joue || visites.valeur > 0 || badges.valeur?.tournois > 0) && <Carte titre="Mon activité" image="activite" note={joue ? depuis : null}>
           <Lignes lignes={[
             ["Dernier match", joue && dateLongue(tout.dernier.date)], ["Matchs joués aujourd'hui", positif(t.jour.matchs)], ["Matchs joués sur 7 jours", joue && nombre(t.semaine.matchs)], ["Matchs joués sur 30 jours", joue && nombre(t.mois.matchs)],
             ["Temps de jeu estimé", a.tempsMin > 0 && duree(a.tempsMin), "environ 22 secondes par volée"], ["Plus longue session", a.sessionMin > 0 && duree(a.sessionMin)],
             ["Jour préféré", a.jour], ["Heure préférée", a.heure != null && `${nombre(a.heure)} h`],
-            ["Bars visités", visites.valeur > 0 && nombre(visites.valeur)], [accord(badges.valeur?.tournois, "Tournoi joué", "Tournois joués"), positif(badges.valeur?.tournois)],
+            ["Bars visités", visites.valeur > 0 && nombre(visites.valeur), "sur tout ton historique"], [accord(badges.valeur?.tournois, "Tournoi joué", "Tournois joués"), positif(badges.valeur?.tournois), "sur tout ton historique"],
           ]}/>
         </Carte>}
         <Carte titre="Mes badges" image="medaille">

@@ -80,14 +80,15 @@ const rendreLesDrixDuDuel = async (d, ids, parQui, replierSurLeTemps, s, noter, 
   if ((mvts || []).length === 0 && replierSurLeTemps) {
     const t = new Date(d.date).getTime();
     if (!Number.isFinite(t)) return { ok:false, raison:"date du duel illisible" };
-    const bruts = await sb(`drix_mouvements?joueur_id=in.(${ids.join(",")})&duel_id=is.null&date=gte.${t-60*1000}&date=lte.${t+30*60*1000}&select=*`).catch(()=>[]);
+    const bruts = await sb(`drix_mouvements?joueur_id=in.(${ids.join(",")})&duel_id=is.null&date=gte.${t-60*1000}&date=lte.${t+30*60*1000}&select=*`).catch(()=>null);
+    if (!bruts) return { ok:false, raison:"les anciens DRIX n'ont pas pu être lus" };
     // Filtre décisif : on ne garde que les mouvements dont l'adversaire est bien l'un
     // des deux joueurs du duel. Ceux du comptage de finish, du chrono ou d'un
     // ajustement admin portent un autre libellé et sont donc écartés.
     // startsWith et pas égalité stricte : un duel de rivalité hebdo écrit
     // « Beub ⚔️ Rivalité Hebdo » dans adversaire_pseudo (AppJoueurs.jsx:5541).
     const noms = [d.challenger_pseudo, d.defie_pseudo].filter(Boolean);
-    mvts = (bruts || []).filter(m => noms.some(n => String(m.adversaire_pseudo || "").startsWith(n)));
+    mvts = bruts.filter(m => noms.some(n => String(m.adversaire_pseudo || "").startsWith(n)));
     orphelins = mvts.length > 0;
   }
   // aucunMouvement distingue « la base ne contient rien pour ce match » de « on a
@@ -171,8 +172,9 @@ export const annulerDrixDuDuel = async (d, { parQui = "Admin", replierSurLeTemps
   // victoire n'est retirée qu'une fois. ⚠️ C'est la BASE qui le dit, pas `d` : la liste
   // de l'administrateur peut dater d'avant une contestation.
   let statsFaites = false;
-  if (d.statut === "termine" && d.gagnant_id) {
-    if (!suivi) {
+  // `s.pris` : une annulation déjà commencée ici, relancée pour finir les statistiques.
+  if ((d.statut === "termine" || s.pris) && d.gagnant_id) {
+    if (!suivi && !s.pris) {
       let etat = null;
       try { etat = await prendre(s, "annule_admin", noter, r); } catch { return { ok:false, raison:"la connexion a coupé avant la fin. Recommence : rien ne sera rendu deux fois" }; }
       // Un résultat qui finissait de s'enregistrer a pu écrire ses lignes après notre lecture : une fois

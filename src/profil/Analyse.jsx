@@ -77,7 +77,7 @@ export const MonCoach = ({ page, joueur, s, analyse, compteurs, setPage }) => {
 // « En forme » se juge sur les seuls matchs des 30 derniers jours, et s'il y en a assez. Sinon on
 // donne ses derniers résultats, sans mot sur sa forme.
 const forme = (s) => {
-  const recents = s.vues.slice(0, 10).filter((v) => v.date && joursDepuis(v.date) <= 30);
+  const recents = s.vues.slice(0, 10).filter((v) => v.date && joursDepuis(v.date) < 30);
   if (recents.length < MATCHS_MIN) return { nom: "Ses derniers résultats", ...s.dix, sur: s.dix.matchs > 1 ? `ses ${nombre(s.dix.matchs)} derniers matchs` : "son seul match" };
   const victoires = recents.filter((v) => v.gagne).length, t = taux(victoires, recents.length);
   return { nom: t >= 60 ? "En forme" : t < 40 ? "En difficulté" : "Résultats partagés", victoires, defaites: recents.length - victoires, taux: t,

@@ -1,6 +1,6 @@
 // ── GÉOMÉTRIE DES COURBES (sans affichage) ─────────────────────────────────────
 import { JOUR } from "./formats.js";
-import { PERIODES, premierePeriode } from "./statsJoueur.js";
+import { PERIODES, debutPeriode, premierePeriode } from "./statsJoueur.js";
 
 const jours = (cle) => PERIODES.find((p) => p.cle === cle)?.jours ?? null;
 const sansPoint = (s) => s.replace(".", "");
@@ -34,7 +34,7 @@ export const estRemise = (m) => m.resultat === "saison";
 export const courbeDrix = (mouvements, actuel, periode, maintenant = Date.now(), doute = null) => {
   const l = (mouvements || []).filter((m) => m?.date).map((m) => { const v = m.drix_apres ?? m.drix_avant ?? actuel, v0 = m.drix_avant ?? m.drix_apres ?? actuel; return { t: Number(m.date), v, v0, remise: estRemise(m) }; }).sort((a, b) => a.t - b.t);
   if (!l.length) return null;
-  const n = jours(periode), debut = n == null ? l[0].t : maintenant - n * JOUR, fin = Math.max(maintenant, l[l.length - 1].t);
+  const n = jours(periode), debut = n == null ? l[0].t : debutPeriode(n, maintenant), fin = Math.max(maintenant, l[l.length - 1].t);
   const avant = l.filter((p) => p.t < debut), dedans = l.filter((p) => p.t >= debut);
   const points = [{ t: debut, v: dedans.length ? dedans[0].v0 : (avant.at(-1) ?? l[0]).v }];
   dedans.forEach((p) => { if (p.remise) points.push({ t: p.t, v: p.v0 }); points.push(p); });   // la remise tombe d'un coup

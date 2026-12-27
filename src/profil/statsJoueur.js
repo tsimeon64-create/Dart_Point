@@ -85,8 +85,9 @@ export const calculerStats = ({ duels = [], id, pseudo = "", maintenant = Date.n
   const vues = matchsTermines(duels).map((d) => vueDuel(d, id, pseudo));
   const matchs = vues.length;
   const victoires = vues.filter((v) => v.gagne).length;
-  // « 7 jours », « 30 jours » : en jours entiers, la même règle que la période de « Mes statistiques ».
-  const depuis = (jours) => { const de = debutJour(maintenant, jours - 1); return (v) => (v.date || 0) >= de; };
+  // « 30 jours » : en jours entiers, comme la période de « Mes statistiques ». « 7 jours » : sept fois 24 heures,
+  // comme la courbe du DRIX et le Classement, affichés juste à côté.
+  const depuis = (jours) => { const de = jours === 60 ? debutJour(maintenant, 59) : debutPeriode(jours, maintenant); return (v) => (v.date || 0) >= de; };
   const sept = depuis(7), trente = depuis(30), soixante = depuis(60);
 
   // Une mesure absente d'une manche (match en ligne, vieille manche) n'est pas un zéro : cette
@@ -260,9 +261,10 @@ export const PERIODES = [
   { cle: "7j", nom: "7 jours", jours: 7 }, { cle: "30j", nom: "Mois", jours: 30 },
   { cle: "365j", nom: "Année", jours: 365 }, { cle: "tout", nom: "Tout", jours: null },
 ];
+export const debutPeriode = (jours, maintenant) => (jours === 30 ? debutJour(maintenant, 29) : maintenant - jours * JOUR);
 export const premierePeriode = (points, { des = "7j", maintenant = Date.now(), assez = (l) => l.length > 0 } = {}) => {
   const suite = PERIODES.slice(PERIODES.findIndex((p) => p.cle === des));
-  const dans = (p) => (points || []).filter((x) => p.jours == null || maintenant - num(x.t ?? x.date) < p.jours * JOUR);
+  const dans = (p) => (points || []).filter((x) => p.jours == null || num(x.t ?? x.date) >= debutPeriode(p.jours, maintenant));
   return (suite.find((p) => assez(dans(p), p)) || suite.find((p) => dans(p).length > 0) || PERIODES[PERIODES.length - 1]).cle;
 };
 

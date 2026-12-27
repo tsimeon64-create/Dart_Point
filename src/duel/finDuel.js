@@ -167,9 +167,10 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, sur, dire }
 
   // b) Les DRIX : le score, puis sa ligne d'historique.
   const lireScore = async (op) => {
+    // Les lignes d'abord : une ligne s'écrit toujours après son score, donc aucune ligne « vue » n'est en avance sur le score lu.
+    const lignes = await demander(`drix_mouvements?joueur_id=eq.${op.id}&select=id,duel_id,resultat,drix_avant,drix_apres,date&order=date.desc,id.desc&limit=${VUES}`) || [];
     const j = (await demander(`joueurs?id=eq.${op.id}&select=pseudo,drix`))?.[0];
-    if (!j) return null;
-    return { ...j, lignes: await demander(`drix_mouvements?joueur_id=eq.${op.id}&select=id,duel_id,resultat,drix_avant,drix_apres,date&order=date.desc,id.desc&limit=${VUES}`) || [] };
+    return j ? { ...j, lignes } : null;
   };
   const partirDe = (op, { drix, lignes }) => Object.assign(op, {
     avant: drix ?? null, apres: Math.max(PLANCHER_DRIX, (drix || 1000) + op.gain),

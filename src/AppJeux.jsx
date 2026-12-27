@@ -901,9 +901,14 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     envoyer(p.val);
   };
   // Raccourci : la volée part tout de suite, sauf si elle est impossible ici. Elle s'écrit alors avec sa raison.
-  const direct = (val) => {
+  // `bulle` : la bulle des favoris se referme sous le doigt, un second coup tomberait sur un chiffre. Ailleurs, il
+  // retombe sur un raccourci, déjà refusé : un chiffre tapé vite est voulu.
+  const direct = (val, bulle = false) => {
     if (!saisieLibre()) return;
-    if (previsionReste(joueurs[actifIdx].score, val, doubleOut).etat === "refus") setInput(String(val)); else envoyer(val);
+    const { etat } = previsionReste(joueurs[actifIdx].score, val, doubleOut);
+    if (etat === "refus") { setInput(String(val)); return; }
+    reposRef.current.parOk = !bulle && val > 0 && etat !== "sortie";
+    envoyer(val);
   };
 
   const [annulMsg, setAnnulMsg] = useState(null);
@@ -964,8 +969,10 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     const botIdx = botPseudo ? joueurs.findIndex(j => j.nom === botPseudo) : -1;
     if (botIdx >= 0 && !wasFinishPopup && historique.length >= 2
         && historique[historique.length - 1].actifIdx === botIdx) {
-      nbPop = 2; // on retire la volée du bot + la nôtre → on peut ressaisir la nôtre
-      annuleNotreVolee = true;
+      // Jusqu'à NOTRE dernière volée : après une manche gagnée, le bot ouvre la suivante et joue deux fois de suite.
+      let k = historique.length - 1;
+      while (k >= 0 && historique[k].actifIdx === botIdx) k--;
+      if (k >= 0) { nbPop = historique.length - k; annuleNotreVolee = true; }
     }
 
     const prev = historique[historique.length - nbPop];
@@ -983,7 +990,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
     if (prev.mancheStart  !== undefined) setMancheStart(prev.mancheStart);
     if (prev.manchesHistory !== undefined) setManchesHistory(prev.manchesHistory);
     setHistorique(h => h.slice(0, -nbPop));
-    setInput("");
+    setInput(""); setVolee([]); setMult(1);   // contre le bot, la main ne change pas : une fléchette déjà posée resterait
 
     direAnnulation(wasFinishPopup ? "La volée n'est pas comptée. Corrige-la."
       : annuleNotreVolee ? "Ta volée et celle du bot sont annulées." : "Volée annulée.");
@@ -992,6 +999,7 @@ export const Scoreur = ({ duel = null, drixData = null, onDuelTermine = null, se
   const annuler = () => {
     if (estTourBot() || performance.now() < reposRef.current.annuler) return;
     reposRef.current.annuler = performance.now() + 350;
+    reposRef.current.parOk = true;   // le bon score se retape aussitôt
     annulerDernierCoup();
   };
 

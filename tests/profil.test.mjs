@@ -114,7 +114,7 @@ test("« 30 jours » = aujourd'hui et les 29 jours d'avant, en entier, comme la 
   const le = (jour, heure, o = {}) => duel({ mm: 1, lm: 0, date: new Date(2026, 11, 25 - jour, heure).getTime(), ...o }), fin = (x) => [manche("Moi", "Lui", { winner_finish: x })];
   const l = [le(0, 14, { score_challenger: 60 }), le(6, 0), le(7, 23), le(29, 0, { manches: fin(90) }), le(30, 23, { score_challenger: 40, manches: fin(120) }), le(59, 0, { score_challenger: 20 }), le(60, 23, { score_challenger: 1 })];
   const s = stats(l), m = s.moyMatch;
-  assert.deepEqual([m.semaine.matchs, m.mois.matchs, filtrerDuels({ officiels: l, periode: "30j", maintenant: T }).duels.length], [2, 4, 4]);   // il y a 30 jours à 23 h : moins de 30 × 24 h, mais le 31e jour
+  assert.deepEqual([m.semaine.matchs, m.mois.matchs, filtrerDuels({ officiels: l, periode: "30j", maintenant: T }).duels.length], [3, 4, 4]);   // sept fois 24 h pour la semaine, comme la courbe du DRIX ; il y a 30 jours à 23 h : moins de 30 × 24 h, mais le 31e jour
   assert.deepEqual([s.fermeture.meilleur, s.fermeture.meilleur30, s.fermeture.essais, s.fermeture.essais30], [120, 90, 4, 2]);
   assert.equal(m.progression30, m.mois.valeur - 30);   // les 30 jours d'avant : 40 et 20, sans le match du 61e jour
 });

@@ -42,13 +42,14 @@ export const inscrireDuel = async ({ moi, adversaire, mode, manches, type, statu
 };
 
 const entre = (a, b) => `or=(and(challenger_id.eq.${a},defie_id.eq.${b}),and(challenger_id.eq.${b},defie_id.eq.${a}))`;
+const refuserRivalite = async (a, b) => { if (rivaliteJouee(await sb(`duels?type=eq.rivalite&date=gte.${debutSemaine()}&${entre(a, b)}&order=date.desc&select=*`) || [], a, b)) throw pourJoueur("Votre rivalité de la semaine est déjà jouée."); };
 // `depuis` : l'heure d'un premier appui qui a échoué. Le duel a pu être créé, seule la réponse s'étant perdue :
 // on le reprend avec les réglages du moment, au lieu d'en ouvrir un second.
 export const creerDuel = async ({ moi, adversaire, mode, manches, type, depuis = null }) => {
   if (String(moi.id) === String(adversaire.id)) throw pourJoueur("Tu ne peux pas jouer un duel contre toi-même.");
   // La rivalité a pu être jouée sur l'autre téléphone pendant que cet écran restait ouvert : une deuxième
   // donnerait encore +50.
-  if (type === "rivalite" && rivaliteJouee(await sb(`duels?type=eq.rivalite&date=gte.${debutSemaine()}&${entre(moi.id, adversaire.id)}&order=date.desc&select=*`) || [], moi.id, adversaire.id)) throw pourJoueur("Votre rivalité de la semaine est déjà jouée.");
+  if (type === "rivalite") await refuserRivalite(moi.id, adversaire.id);
   const perdu = depuis && (await sb(`duels?statut=eq.accepte&challenger_id=eq.${moi.id}&defie_id=eq.${adversaire.id}&date=gte.${depuis}&order=date.desc&limit=1&select=*`))?.[0];
   if (perdu) return modifierDuel({ duel: perdu, mode, manches, type });
   const drix = mode === "Cricket" ? await lireDrix(moi.id, adversaire.id) : null;   // avant de créer : si ça échoue, rien n'est parti
@@ -79,6 +80,7 @@ export const annulerDuel = async (id) => {
 export const reprendreDuel = async (duel) => {
   const d = (await sb(`duels?id=eq.${duel.id}&select=statut,gagnant_id`))?.[0];
   if (d?.statut !== "accepte" || d.gagnant_id) throw pourJoueur(DEJA_FINI);
+  if (duel.type === "rivalite") await refuserRivalite(duel.challenger_id, duel.defie_id);   // deux ont pu être lancées au même instant
   if (duel.mode === "Cricket") memoriserCricket(duel, await lireDrix(duel.challenger_id, duel.defie_id));
   return pageDuDuel(duel);
 };

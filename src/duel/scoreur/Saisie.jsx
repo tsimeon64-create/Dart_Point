@@ -21,7 +21,7 @@ const Rapides = ({ favoris, nom, onDirect, fige }) => {
   }, [ouvert]);
   const touche = (v) => <Touche key={v} className="sc-touche court" inactive={fige} onAppui={() => onDirect(v)}>{v}</Touche>;
   // Dans la bulle, on attend le clic : si elle se fermait dès l'appui, le doigt qui se lève toucherait ce qu'il y a dessous.
-  const choix = (v) => <button type="button" key={v} className="sc-touche court" disabled={fige} onClick={() => { setOuvert(false); onDirect(v); }}>{v}</button>;
+  const choix = (v) => <button type="button" key={v} className="sc-touche court" disabled={fige} onClick={() => { setOuvert(false); onDirect(v, true); }}>{v}</button>;
   return (<>
     <div className="sc-communs" role="group" aria-label="Saisie directe : une touche enregistre la volée">
       <span className="sc-legende" aria-hidden="true">Saisie directe</span>

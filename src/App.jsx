@@ -5214,7 +5214,8 @@ const AdminDuels = ({ addLog }) => {
                   </button>
                 </>
               )}
-              {!editing && d.statut !== "annule_admin" && (
+              {/* Même déjà annulé : une annulation coupée en route se relance d'ici, rien n'est rendu deux fois. */}
+              {!editing && (
                 <button onClick={()=>annulerDuel(d)} disabled={working[d.id]}
                   style={{background:"#1a0000",color:C.red,border:`1px solid ${C.red}55`,borderRadius:6,padding:"6px 12px",cursor:"pointer",fontSize:12,fontWeight:600}}>
                   <EmoIcon e="🛡" size={12} style={{verticalAlign:"-2px",marginRight:4}}/>Annuler & rollback DRIX

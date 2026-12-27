@@ -86,12 +86,15 @@ const FaceAFace = ({ lecture, moi, adversaire, onVoirProfil }) => {
   );
 };
 
+// L'heure d'une création dont la réponse s'est perdue, par paire de joueurs : fermer puis rouvrir le panneau de
+// revanche doit retrouver ce duel, pas en ouvrir un second. Au-delà de dix minutes, c'est une autre envie de jouer.
+const essais = {}, OUBLI = 600000;
 // `duel` : seulement avec action="modifier". `onEnLigne` : proposé si les joueurs ne sont pas au même endroit.
 export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel = null, rivalite = false, onPret, onFermer, onVoirProfil = null, onEnLigne = null }) => {
   const enRivalite = rivalite || initial?.type === "rivalite", textes = ACTIONS[action], panneau = action !== "creer";
   const [f, setF] = useState(() => ({ mode: "501", manches: 1, type: "drix", ...initial, ...(enRivalite && { type: "rivalite" }) }));
   const [enCours, envoyer] = useEnvoi(), [erreur, setErreur] = useState(null), [quandMeme, setQuandMeme] = useState(false);
-  const vivant = useVivant(), ouvertA = useRef(0), premierEssai = useRef(null), titre = useRef(null), fermer = useRef(onFermer);
+  const vivant = useVivant(), ouvertA = useRef(0), titre = useRef(null), fermer = useRef(onFermer);
   const [venu] = useState(() => document.activeElement);   // le bouton touché, retenu avant que l'écran du dessous se fige
   const communs = useLecture(cleDe(moi, adversaire.id, "communs"), () => lireDuelsCommuns(moi.id, adversaire.id));
   // Après un match, les DRIX reçus datent d'AVANT ce match : on les relit pour la revanche.
@@ -120,9 +123,10 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
       setErreur(null);
       try {
         if (action === "creer" && !quandMeme && await dejaOuvert(moi.id, adversaire.id)) { communs.relire(); return; }
-        const depuis = premierEssai.current;
-        premierEssai.current ??= Date.now();
+        const cle = `${moi.id}|${adversaire.id}`, depuis = Date.now() - essais[cle] < OUBLI ? essais[cle] : null;
+        if (action !== "modifier") essais[cle] = depuis ?? Date.now();
         const r = await (action === "modifier" ? modifierDuel({ duel, ...f }) : creerDuel({ moi, adversaire, depuis, ...f }));
+        if (action !== "modifier") delete essais[cle];
         if (!panneau || !vivant.current) window.dpToast?.(vivant.current ? `Match créé contre ${adversaire.pseudo}` : `Match créé contre ${adversaire.pseudo} : retrouve-le dans Rivalité`, "success");
         // Parti ailleurs pendant la création : le prochain Cricket ouvert depuis les jeux ne doit pas repartir sur ce duel.
         if (vivant.current) onPret(r); else oublierDefiCricket(r.duel.id);
