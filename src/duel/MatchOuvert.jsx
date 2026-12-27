@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useEnvoi, useVivant } from "../profil/Composants";
 import { delai } from "../profil/formats.js";
+import { oublierDefiCricket } from "../profil/memoire.js";
 import { NOM_TYPE, formatEcrit } from "./preparer.js";
 import { annulerDuel, motif, reprendreDuel } from "./creerDuel.js";
 
@@ -13,7 +14,7 @@ export const MatchOuvert = ({ duel: d, titre = "Un match est déjà ouvert entre
     try { await f(); }
     catch (e) { window.dpToast?.(motif(e, sinon), e.pourJoueur ? "info" : "error"); if (e.pourJoueur) onFini(); }
   });
-  const reprendre = () => agir(async () => { const page = await reprendreDuel(d); if (vivant.current) setPage(page); }, "Impossible de reprendre pour l'instant. Vérifie ta connexion et réessaie.");
+  const reprendre = () => agir(async () => { const page = await reprendreDuel(d); if (vivant.current) setPage(page); else oublierDefiCricket(d.id); }, "Impossible de reprendre pour l'instant. Vérifie ta connexion et réessaie.");
   const abandonner = () => agir(async () => { await annulerDuel(d.id); onFini(); }, "Impossible d'abandonner pour l'instant. Réessaie.");
   return (
     <div className="pf-carte" style={{ borderColor: "var(--rf-violet)" }}>

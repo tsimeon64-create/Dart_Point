@@ -69,6 +69,7 @@ const Resultat = ({ d, joueur, onFait }) => {
 
 export const NouveauDuel = ({ page, joueur, setPage, onAide, choisirAmi = false }) => {
   const [onglet, setOnglet] = useEtatEcran(page, "onglet", "seul"), [q, setQ] = useEtatEcran(page, "q", ""), [n, setN] = useEtatEcran(page, "n", PAR_PAGE);
+  const [vu, setVu] = useState(false), [faits, setFaits] = useState([]);
   const amis = useAmis(joueur), matchs = useLecture(cleDe(joueur, joueur.id, "mes-matchs"), () => lireMesMatchs(joueur.id));
   const duels = matchs.valeur?.duels, monDrix = matchs.valeur?.drix ?? joueur.drix ?? null;
   const bilans = useMemo(() => bilansContre(duels, joueur.id), [duels, joueur.id]), derniers = useMemo(() => recents(duels, joueur.id), [duels, joueur.id]);
@@ -88,6 +89,8 @@ export const NouveauDuel = ({ page, joueur, setPage, onAide, choisirAmi = false 
 
   // Un match abandonné ou terminé sur l'autre téléphone quitte la liste tout seul.
   const ouverts = useMemo(() => (duels || []).filter((d) => d.statut === "accepte"), [duels]), relireMatchs = matchs.relire;
+  // Une carte traitée s'en va tout de suite, sans attendre la relecture, qui dira ensuite le vrai état.
+  const fini = (id) => { setFaits((l) => [...l, id]); relireMatchs(); }, reste = (d) => matchs.frais || !faits.includes(d.id);
   useEffect(() => {
     if (!ouverts.length) return undefined;
     const t = setInterval(() => {
@@ -100,23 +103,26 @@ export const NouveauDuel = ({ page, joueur, setPage, onAide, choisirAmi = false 
   const titre = <div className="pr-tete"><h1 tabIndex={-1} style={{ outline: "none" }}>{choisirAmi ? "Défier un ami" : "Nouveau duel"}</h1>
     <button type="button" className="rf-icone" aria-label="Aide" onClick={onAide}><CircleHelp size={26} strokeWidth={1.8} aria-hidden="true"/></button></div>;
   if (amis.etat === "erreur" || matchs.etat === "erreur") return <div className="rf pf pr-page">{titre}<Panne texte="Impossible de charger tes amis et tes matchs." onReessayer={() => { amis.relire(); matchs.relire(); }}/></div>;
-  // On attend la relecture : un match tout juste fini serait encore « ouvert », et la liste bougerait sous le doigt.
-  if (!estRelu(amis) || !estRelu(matchs)) return <div className="rf pf pr-page">{titre}<Attente hauteurs={[46, 50, 96, 76, 76, 76]} texte="Chargement de tes amis et de tes matchs…"/></div>;
+  // On attend la PREMIÈRE relecture : un match tout juste fini serait encore « ouvert », et la liste bougerait sous
+  // le doigt. Les suivantes se font sans vider la page : on perdrait sa place, et le clavier en pleine recherche.
+  const relus = estRelu(amis) && estRelu(matchs);
+  if (relus && !vu) setVu(true);
+  if (!relus && !vu) return <div className="rf pf pr-page">{titre}<Attente hauteurs={[46, 50, 96, 76, 76, 76]} texte="Chargement de tes amis et de tes matchs…"/></div>;
 
-  const contests = matchs.frais ? aContester(duels, joueur.id) : [], contre = new Map(bilans.map((b) => [String(b.id), b]));
+  const contests = matchs.ancien ? [] : aContester(duels, joueur.id).filter(reste), aReprendre = matchs.ancien ? [] : ouverts.filter(reste), contre = new Map(bilans.map((b) => [String(b.id), b]));
   // `lu` : la fiche telle que la base la donne. Un ami dont la fiche n'est pas revenue n'a pas « 1 000 DRIX ».
   const lu = (p) => profils.get(String(p.id));
   const ligne = (p, extra) => <Ligne key={p.id} p={{ ...p, photo: p.photo || lu(p)?.photo, drix: (amisIds.has(String(p.id)) ? lu(p)?.drix : p.drix) ?? null }} monDrix={monDrix} bilan={bilanEcrit(contre.get(String(p.id)), p.pseudo)} setPage={setPage} {...extra}/>;
   const ligneAmi = (a) => ligne(a, { rival: a === rival, children: <Etoile ami={a} favori={favori}/> });
   const favoris = mesAmis.filter((a) => a.fav), sansFavoris = mesAmis.filter((a) => !a.fav), visibles = derniers.filter((r) => !profils.get(String(r.id))?.anonymise);
 
-  const enCours = !cherche && ouverts.length > 0 && matchs.frais && (
-    <section className="pf-col" key="ouverts"><h2 className="pf-h2">{ouverts.length > 1 ? "Matchs à reprendre" : "Match à reprendre"}</h2>
-      {ouverts.map((d) => <MatchOuvert key={d.id} duel={d} titre={`Contre ${(memeId(d.challenger_id, joueur.id) ? d.defie_pseudo : d.challenger_pseudo) || "un joueur"}`} setPage={setPage} onFini={matchs.relire}/>)}</section>
+  const enCours = !cherche && aReprendre.length > 0 && (
+    <section className="pf-col" key="ouverts"><h2 className="pf-h2">{aReprendre.length > 1 ? "Matchs à reprendre" : "Match à reprendre"}</h2>
+      {aReprendre.map((d) => <MatchOuvert key={d.id} duel={d} titre={`Contre ${(memeId(d.challenger_id, joueur.id) ? d.defie_pseudo : d.challenger_pseudo) || "un joueur"}`} setPage={setPage} onFini={() => fini(d.id)}/>)}</section>
   );
   const aVoir = !cherche && contests.length > 0 && (
     <section className="pf-col" key="contests"><h2 className="pf-h2">{contests.length > 1 ? "Résultats à vérifier" : "Résultat à vérifier"}</h2>
-      {contests.map((d) => <Resultat key={d.id} d={d} joueur={joueur} onFait={matchs.relire}/>)}</section>
+      {contests.map((d) => <Resultat key={d.id} d={d} joueur={joueur} onFait={() => fini(d.id)}/>)}</section>
   );
   const rivalite = !cherche && <Rivalite key="rivalite" page={page} joueur={joueur} monDrix={monDrix} duels={duels} setPage={setPage}/>;
   const recherche = (

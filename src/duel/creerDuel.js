@@ -4,6 +4,7 @@
 // l'appelant (useEnvoi). Une erreur `pourJoueur` porte un message à afficher tel quel.
 import { sb } from "../base.js";
 import { oublierDefiCricket } from "../profil/memoire.js";
+import { debutSemaine, rivaliteJouee } from "./preparer.js";
 
 const pourJoueur = (message) => Object.assign(new Error(message), { pourJoueur: true });
 export const DEJA_PARTI = "Ce match a déjà commencé ou est terminé.", DEJA_FINI = "Ce match est déjà terminé ou abandonné.";
@@ -40,8 +41,16 @@ export const inscrireDuel = async ({ moi, adversaire, mode, manches, type, statu
   return d;
 };
 
-export const creerDuel = async ({ moi, adversaire, mode, manches, type }) => {
+const entre = (a, b) => `or=(and(challenger_id.eq.${a},defie_id.eq.${b}),and(challenger_id.eq.${b},defie_id.eq.${a}))`;
+// `depuis` : l'heure d'un premier appui qui a échoué. Le duel a pu être créé, seule la réponse s'étant perdue :
+// on le reprend avec les réglages du moment, au lieu d'en ouvrir un second.
+export const creerDuel = async ({ moi, adversaire, mode, manches, type, depuis = null }) => {
   if (String(moi.id) === String(adversaire.id)) throw pourJoueur("Tu ne peux pas jouer un duel contre toi-même.");
+  // La rivalité a pu être jouée sur l'autre téléphone pendant que cet écran restait ouvert : une deuxième
+  // donnerait encore +50.
+  if (type === "rivalite" && rivaliteJouee(await sb(`duels?type=eq.rivalite&date=gte.${debutSemaine()}&${entre(moi.id, adversaire.id)}&order=date.desc&select=*`) || [], moi.id, adversaire.id)) throw pourJoueur("Votre rivalité de la semaine est déjà jouée.");
+  const perdu = depuis && (await sb(`duels?statut=eq.accepte&challenger_id=eq.${moi.id}&defie_id=eq.${adversaire.id}&date=gte.${depuis}&order=date.desc&limit=1&select=*`))?.[0];
+  if (perdu) return modifierDuel({ duel: perdu, mode, manches, type });
   const drix = mode === "Cricket" ? await lireDrix(moi.id, adversaire.id) : null;   // avant de créer : si ça échoue, rien n'est parti
   const duel = await inscrireDuel({ moi, adversaire, mode, manches, type });
   if (drix) memoriserCricket(duel, drix);
@@ -75,4 +84,4 @@ export const reprendreDuel = async (duel) => {
 };
 // Y a-t-il déjà un match ouvert entre ces deux joueurs ? Demandé à la base juste avant d'en créer un : une
 // création dont la réponse s'est perdue en route ne doit pas donner deux matchs au second essai.
-export const dejaOuvert = async (a, b) => (await sb(`duels?statut=eq.accepte&or=(and(challenger_id.eq.${a},defie_id.eq.${b}),and(challenger_id.eq.${b},defie_id.eq.${a}))&select=id&limit=1`) || []).length > 0;
+export const dejaOuvert = async (a, b) => (await sb(`duels?statut=eq.accepte&${entre(a, b)}&select=id&limit=1`) || []).length > 0;
