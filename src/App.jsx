@@ -25,7 +25,7 @@ import { DoubleDown } from "./AppDoubleDown";
 import { Arcade } from "./AppArcade";
 import { ConfettiBurst } from "./DPLottie";
 import confettiData from "./lottie/confetti.json";
-import { TournoiPotesPage, TournoiPotesDetail, ScoreurPotesWrapper, TournoiRevoir } from "./AppTournoiPotes";
+import { TournoiPotesPage, TournoiPotesDetail, ScoreurPotesWrapper, TournoiDirect, TournoiRevoir } from "./AppTournoiPotes";
 import { EntrainementFinish } from "./AppEntrainementFinish";
 import { checkYesterdayReward, checkYesterdayScoreurReward } from "./speedrun/veille.js";
 import { speedrunEnCours } from "./speedrun/enCours.js";
@@ -1287,60 +1287,6 @@ const FeedAvatar = ({ photo, pseudo, size=40, onClick, status }) => {
       {ringColor && (
         <div style={{ position:"absolute", bottom:-1, right:-1, width:Math.max(8,size*0.22), height:Math.max(8,size*0.22), borderRadius:"50%", background:ringColor, border:`2px solid #0a0a0f`, zIndex:2 }}/>
       )}
-    </div>
-  );
-};
-
-// Vue LIVE d'un TOURNOI : les matchs du tournoi en cours (réutilise le live du comptoir)
-const TournoiLiveView = ({ tournoiId, joueur, setPage }) => {
-  const [rowIds, setRowIds] = useState([]);
-  const [tournoiNom, setTournoiNom] = useState("");
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    sb(`tournois_potes_joueurs?tournoi_id=eq.${tournoiId}&select=id`).then(r => setRowIds((r||[]).map(x=>String(x.id)))).catch(()=>{});
-    sb(`tournois_potes?id=eq.${tournoiId}&select=nom`).then(r => setTournoiNom(r?.[0]?.nom||"")).catch(()=>{});
-  }, [tournoiId]);
-
-  useEffect(() => {
-    if (!rowIds.length) { setLoading(false); return; }
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const inList = rowIds.join(",");
-        const data = await sb(`live_sessions?statut=eq.en_cours&or=(joueur1_id.in.(${inList}),joueur2_id.in.(${inList}))&order=debut.desc`).catch(()=>[]);
-        const now = Date.now();
-        const fresh = (data||[]).filter(s => (now-(s.debut||now)) < 2*60*60*1000);
-        const volees = fresh.length ? await lireVoleesDe(fresh.map(s => s.id)).catch(() => null) : null;   // ratées : la carte reste, sans dire qui joue
-        if (!cancelled) { setSessions(fresh.map(s => ({ ...s, volees: volees && volees.filter(v => v.session_id === s.id) }))); setLoading(false); }
-      } catch(e) { if (!cancelled) setLoading(false); }
-    };
-    load();
-    const iv = setInterval(load, 8000);
-    return () => { cancelled = true; clearInterval(iv); };
-  }, [rowIds]);
-
-  return (
-    <div style={{ maxWidth:700, margin:"0 auto", padding:"24px 16px" }}>
-      <style>{`@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(1.5)}}`}</style>
-      <button onClick={()=>setPage("tournoi-potes-"+tournoiId)} style={{ background:"none", border:"none", color:"#94a3b8", cursor:"pointer", fontSize:14, padding:0, marginBottom:14 }}>← Retour au tournoi</button>
-      <h1 style={{ fontWeight:800, fontSize:22, marginBottom:4, display:"flex", alignItems:"center", gap:9 }}>
-        <span style={{ width:10,height:10,borderRadius:"50%",background:"#ef4444",boxShadow:"0 0 10px #ef4444",animation:"livePulse 1.4s infinite",display:"inline-block",flexShrink:0 }}/>
-        Live {tournoiNom?`— ${tournoiNom}`:""}
-      </h1>
-      <p style={{ color:"#94a3b8", fontSize:13, marginBottom:20 }}>Suis les matchs du tournoi en direct 🎯</p>
-      {loading ? <p style={{ color:"#64748b", textAlign:"center", padding:30 }}>Chargement…</p>
-        : sessions.length === 0
-          ? <div style={{ textAlign:"center", padding:"48px 16px", color:"#64748b" }}>
-              <div style={{ fontSize:44, marginBottom:12 }}>📺</div>
-              <div style={{ fontWeight:700, fontSize:15, color:"#94a3b8" }}>Aucun match en direct pour l'instant</div>
-              <div style={{ fontSize:13, marginTop:6, lineHeight:1.5 }}>Les matchs apparaîtront ici<br/>dès que les joueurs les lanceront.</div>
-            </div>
-          : <>
-              <div style={{ fontSize:12, color:"#ef4444", fontWeight:700, marginBottom:12 }}>🔴 {sessions.length} match{sessions.length>1?"s":""} en direct</div>
-              <div className="rf pf" style={{ padding:0 }}>{sessions.map(s => <CarteDirect key={s.id} session={s} joueur={joueur} setPage={setPage} tournoi/>)}</div>
-            </>}
     </div>
   );
 };
@@ -8140,6 +8086,8 @@ export default function App() {
     p === "scoreur-501" || p === "scoreur-301" || p === "scoreur-rejouer" || p === "cricket-rejouer" || p === "capital-rejouer" ||
     p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-") || p.startsWith("scoreur-bot-") || p.startsWith("scoreur-online-play-");
 
+  // Dans les écrans du mode, le raccourci « Reprendre : … » vers un autre tournoi gêne plus qu'il n'aide.
+  const pageTournoiPotes = (p) => p === "tournois-potes" || p.startsWith("tournoi-potes-") || p.startsWith("tournoi-live-") || p.startsWith("tournoi-revoir-");
   const seReprend = (p) => p.startsWith("scoreur-duel-") || p.startsWith("scoreur-potes-");
 
   // Une partie est-elle en cours ? Les pages des speedruns n'en sont pas toujours une : règles, bilan et classement s'y
@@ -8163,7 +8111,9 @@ export default function App() {
     const profil = estPageProfil(avant) && ["home", "defi", "mon-profil", "jeux", "jeux-sans", "jeux-flechettes"].includes(p);
     // Parti de « Défier un ami » ou de « Nouveau duel », même après une revanche : on y revient, sans l'empiler deux fois.
     const duel = p === "defi" && (avant === "defi" || avant === "defi-ami");
-    if (!profil && !duel) { nav(p); return; }
+    // Un match de tournoi ramène au tournoi tel qu'on l'a laissé : même liste, mêmes filtres, même hauteur.
+    const tournoi = p.startsWith("tournoi-potes-") && avant === p;
+    if (!profil && !duel && !tournoi) { nav(p); return; }
     ouvrirPage(h);
   };
   const navSafe = (targetPage) => {
@@ -8277,7 +8227,7 @@ export default function App() {
   const ficheJoueur = page === "mon-profil" || idDePage(page) != null;
   const direct = idDirect(page);   // match regardé : plein cadre, sans en-tête ni barre du bas
   const reglageDuel = estPageDuel(page);   // « Préparer le duel » : le bas de l'écran est à son bouton
-  const sansPied = ecranRefonte || reglageDuel || page === "defi" || page === "defi-ami" || estPageProfil(page) || estComptoir(page) || page === "drix" || page.startsWith("scoreur-duel-") || page === "scoreur-doublette" || !!direct;
+  const sansPied = ecranRefonte || reglageDuel || page === "defi" || page === "defi-ami" || estPageProfil(page) || estComptoir(page) || page === "drix" || page.startsWith("scoreur-duel-") || page === "scoreur-doublette" || pageTournoiPotes(page) || page.startsWith("scoreur-potes-") || !!direct;
   useZoneSure(!isGamePage(page), sansPied);
   const visiteurRefuse = !joueur && pageReservee(page);
   const profil = { bars, associations, setPage:nav, ouvrirBar:(s)=>{ setBarSlug(s); nav("bar"); }, ouvrirAsso:(s)=>{ setAssoSlug(s); nav("asso"); } };
@@ -8649,12 +8599,12 @@ export default function App() {
         {/* Un seul double, choisi dans Stats : horloge-double-16. 25 = bull simple, 50 = double bull. */}
         {page.startsWith("horloge-double-") && <HorlogeDouble key={page} setPage={sortirDuJeu} joueur={joueur} cible={Number(page.replace("horloge-double-",""))}/>}
         {page==="rush-mode"             && <RushMode setPage={nav} joueur={joueur} setJoueur={setJoueur}/>}
-        {page==="tournois-potes"   && <TournoiPotesPage joueur={joueur} setPage={nav}/>}
-        {page.startsWith("tournoi-potes-") && <TournoiPotesDetail tournoiId={page.replace("tournoi-potes-","")} joueurConnecte={joueur} setPage={nav}/>}
+        {page==="tournois-potes"   && <TournoiPotesPage joueur={joueur} setPage={nav} onRetour={retour}/>}
+        {page.startsWith("tournoi-potes-") && <TournoiPotesDetail tournoiId={page.replace("tournoi-potes-","")} joueurConnecte={joueur} setPage={nav} onRetour={retour}/>}
         {/* Revoir un tournoi déjà joué depuis son profil (lecture seule, aucun bouton de modif) */}
         {page.startsWith("tournoi-revoir-") && <TournoiRevoir tournoiId={page.replace("tournoi-revoir-","")} joueurConnecte={joueur} setPage={nav} onRetour={retour}/>}
-        {page.startsWith("tournoi-live-") && <TournoiLiveView tournoiId={page.replace("tournoi-live-","")} joueur={joueur} setPage={nav}/>}
-        {page.startsWith("scoreur-potes-") && <ScoreurPotesWrapper matchId={page.replace("scoreur-potes-","")} joueurConnecte={joueur} setPage={nav}/>}
+        {page.startsWith("tournoi-live-") && <TournoiDirect tournoiId={page.replace("tournoi-live-","")} joueur={joueur} setPage={nav} onRetour={retour}/>}
+        {page.startsWith("scoreur-potes-") && <ScoreurPotesWrapper matchId={page.replace("scoreur-potes-","")} setPage={sortirDuJeu}/>}
         {page==="messagerie"       && <MessagesPage page={page} joueur={joueur} setPage={nav}/>}
         {page.startsWith("messages-") && (()=>{
           // Nouveau format : "messages-<id>|<encodedPseudo>" (le | est encodé par encodeURIComponent donc safe)
@@ -8689,7 +8639,7 @@ export default function App() {
       {!sansPied && <Footer setPage={nav} onOpenHelp={HELP_CONTENT[page] ? ()=>setHelpOpen(true) : null}/>}
 
       {/* ── Bouton flottant : reprendre le tournoi en cours ── */}
-      {activeTournoi && !isGamePage(page) && !direct && !reglageDuel && page !== "tournoi-potes-"+activeTournoi.id && page !== "tournoi-live-"+activeTournoi.id && (
+      {activeTournoi && !isGamePage(page) && !direct && !reglageDuel && !pageTournoiPotes(page) && (
         <div style={{ position:"fixed", left:"50%", transform:"translateX(-50%)", bottom: joueur ? "calc(62px + env(safe-area-inset-bottom) + 12px)" : "calc(env(safe-area-inset-bottom) + 16px)", zIndex:250, display:"flex", alignItems:"stretch", maxWidth:"calc(100% - 24px)", boxShadow:"0 8px 28px #000000bb", borderRadius:26, overflow:"hidden", border:"1px solid #f9731566" }}>
           <button onClick={()=>nav("tournoi-potes-"+activeTournoi.id)} style={{ background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", border:"none", padding:"11px 18px", fontWeight:800, fontSize:14, cursor:"pointer", display:"inline-flex", alignItems:"center", gap:8, touchAction:"manipulation", overflow:"hidden" }}>
             <span style={{ fontSize:16, flexShrink:0 }}>🏆</span>

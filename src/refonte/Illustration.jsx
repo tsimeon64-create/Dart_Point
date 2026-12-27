@@ -15,6 +15,9 @@ const PETITES = {
   // Speedruns du jour (V8)
   "sr-calculatrice": [440, 390], "sr-chrono": [439, 464], "sr-cible": [445, 424], "sr-coupe": [449, 447],
   "sr-flechettes": [480, 409], "sr-medaille": [326, 458],
+  // Tournois entre potes (V9)
+  "tp-cibles": [396, 361], "tp-coupe": [395, 392], "tp-doublette": [395, 359], "tp-duel": [396, 363], "tp-mvp": [256, 381],
+  "tp-podium": [392, 256], "tp-scan": [395, 396], "tp-simple": [396, 374], "tp-tableau": [396, 396], "tp-tirage": [396, 369],
 };
 
 // Toujours décorative (alt vide) : le nom est porté par le bouton qui la contient.
