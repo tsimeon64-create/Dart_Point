@@ -193,11 +193,14 @@ export const EcranFin = ({ partie, duel = null, nature = null, mode, aGagner = 1
       <div className="fi-bas">
         {deux ? <Comparer stats={bilan.stats} noms={noms} ordre={ordre}/> : <Classer stats={bilan.stats} noms={noms} photos={photos} scores={scores} ordre={classer(bilan.stats, scores, g)}/>}
         {sortie && <p className="fi-sortie"><span>{sortie.derniere ? "Dernière sortie" : "Sortie"} à {sortie.points}{sortie.double && ` · ${nomDouble(sortie.double)}`}</span></p>}
-        {r && <div role="status"><Etat r={r} onReessayer={onReessayer && (() => { titre.current?.focus({ preventScroll: true }); onReessayer(); })}/></div>}
-        <div className="fi-actions">
-          {onRejouer && <button type="button" className="du-action" onClick={onRejouer}><RotateCw size={26} aria-hidden="true"/>{libelleRejouer}</button>}
-          {deux && bilan.manches.length > 0 && <button type="button" className="du-contour" onClick={() => setStats(true)}><ChartColumn size={22} aria-hidden="true"/>Stats du match</button>}
-          <button type="button" className="du-contour" disabled={part} onClick={() => envoyer(async () => { await onTerminer(); })}><Flag size={22} aria-hidden="true"/>Terminer</button>
+        {/* Sur un grand téléphone, ce bloc reste en bas de l'écran : l'état d'enregistrement n'est jamais dessous. */}
+        <div className="fi-pied">
+          {r && <div role="status"><Etat r={r} onReessayer={onReessayer && (() => { titre.current?.focus({ preventScroll: true }); onReessayer(); })}/></div>}
+          <div className="fi-actions">
+            {onRejouer && <button type="button" className="du-action" onClick={onRejouer}><RotateCw size={26} aria-hidden="true"/>{libelleRejouer}</button>}
+            {deux && bilan.manches.length > 0 && <button type="button" className="du-contour" onClick={() => setStats(true)}><ChartColumn size={22} aria-hidden="true"/>Stats du match</button>}
+            <button type="button" className="du-contour" disabled={part} onClick={() => envoyer(async () => { await onTerminer(); })}><Flag size={22} aria-hidden="true"/>Terminer</button>
+          </div>
         </div>
         {r && <Xp r={r} noms={noms} ordre={ordre}/>}
         {children}
