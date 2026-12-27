@@ -53,6 +53,14 @@ button.rf-carte:active { transform: scale(.985); }
   position: sticky; top: 0; z-index: 200; background: var(--rf-fond);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
+/* Le jeu et la revanche couvrent tout l'écran : l'en-tête et le pied de page, dessous, ne doivent plus prendre le
+   clavier. Le jeu dit lui-même qu'il est hors connexion (sc-coupe) : le bandeau commun, stylé dans App.jsx, cachait
+   les scores. */
+html:has(.sc-jeu, .du-plein) :is(.rf-entete, footer) { visibility: hidden; }
+html:has(.sc-jeu) .rf-coupure { display: none !important; }
+/* La revanche commence sous le bandeau : il la barrait en travers, à la hauteur de l'en-tête caché. */
+html:has(.du-plein) .rf-coupure { position: fixed !important; right: 0; left: 0; box-sizing: border-box; height: calc(46px + env(safe-area-inset-top)); }
+html:has(.rf-coupure) .rf.du-plein { top: calc(46px + env(safe-area-inset-top)); padding-top: 0; }
 .rf-entete-rang { position: relative; display: flex; align-items: center; gap: 2px; max-width: 1040px; height: 58px; margin: 0 auto; padding: 0 6px 0 16px; }
 .rf-entete-jeux .rf-entete-rang { padding: 0 6px; justify-content: space-between; }
 .rf-entete button.rf-lien-logo { display: flex; align-items: center; min-width: 0; min-height: 44px; padding: 0; margin-right: auto; background: none; border: 0; border-radius: 8px; cursor: pointer; }

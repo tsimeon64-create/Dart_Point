@@ -8525,7 +8525,7 @@ export default function App() {
         onAide={aideDe(page) ? ()=>setHelpOpen(true) : null}
         onDeconnexion={deconnecter}/>}
       {isOffline && !direct && (
-        <div style={{
+        <div className="rf-coupure" style={{
           position:"sticky", top:0, zIndex:1500,
           background:"linear-gradient(135deg,#7f1d1d,#991b1b)",
           color:"#fff", textAlign:"center",

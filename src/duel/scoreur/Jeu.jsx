@@ -1,8 +1,8 @@
 // ── L'ÉCRAN DE JEU : scores, tour, dernière volée. La saisie arrive en `children` ─
 // Même écran pour un duel, une doublette, un tournoi, une partie libre (2 à 6 joueurs) et le bot.
 // Chaque joueur garde sa place et sa couleur du début à la fin : seul le contour dit à qui c'est le tour.
-import { useEffect, useRef } from "react";
-import { ChevronDown, ListOrdered, X } from "lucide-react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { ChevronDown, ListOrdered, WifiOff, X } from "lucide-react";
 import { formatDuel } from "../../profil/statsJoueur.js";
 import { couleurPlace } from "../places.js";
 import { Flechette, Rond, Touche } from "./Touche";
@@ -21,11 +21,14 @@ const Carte = ({ joueur, place, actif, but, moyenne, refCarte }) => (
   </li>
 );
 
+const suivreReseau = (f) => { for (const e of ["online", "offline"]) window.addEventListener(e, f); return () => { for (const e of ["online", "offline"]) window.removeEventListener(e, f); }; };
+const sansReseau = () => navigator.onLine === false;
+
 export const Jeu = ({
   format, joueurs, ordre, actifIdx, botJoue, moyennes, flechettesManche, route, entre, message, derniere, changerDepart, annuler,
   enjeux, volees, mode, quitter, aide, fermerAide, clavier, children,
 }) => {
-  const grille = useRef(null), carteActive = useRef(null), actif = joueurs[actifIdx];
+  const grille = useRef(null), carteActive = useRef(null), actif = joueurs[actifIdx], coupe = useSyncExternalStore(suivreReseau, sansReseau);
 
   // De trois à six joueurs, les cartes défilent : celle du joueur qui joue revient toujours à l'écran,
   // aussi quand le téléphone tourne.
@@ -47,7 +50,12 @@ export const Jeu = ({
       if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("[role=dialog]:not([inert]), [role=alertdialog]")) return;
       // Clavier français : les chiffres du haut sont sous Maj, on lit donc aussi la touche elle-même.
       const chiffre = /^\d$/.test(e.key) ? e.key : e.key.length === 1 ? /^Digit(\d)$/.exec(e.code)?.[1] : null;
-      if (chiffre) { e.preventDefault(); if (!e.repeat) clavier.chiffre?.(chiffre); }
+      if (chiffre) {
+        e.preventDefault();
+        // On tape un score : le bouton touché avant (« Volées », « Saisie »…) rend la main, sinon Entrée le relançait au
+        // lieu d'enregistrer la volée.
+        if (!e.repeat && clavier.chiffre) { if (document.activeElement?.tagName === "BUTTON") document.activeElement.blur(); clavier.chiffre(chiffre); }
+      }
       else if (e.key === "Backspace") { e.preventDefault(); clavier.effacer(); }
       else if (e.key === "Enter" && document.activeElement?.tagName !== "BUTTON") { e.preventDefault(); if (!e.repeat) clavier.valider?.(); }
     };
@@ -60,6 +68,8 @@ export const Jeu = ({
     <div className={`rf sc-jeu${joueurs.length > 2 ? " plusieurs" : ""}${aide ? " aide" : ""}`}>
       <div className="sc-corps">
         <div className="sc-gauche">
+          {/* Le bandeau rouge de l'appli se posait sur les noms et les scores : ici la ligne prend sa place dans la page. */}
+          {coupe && <p className="sc-coupe" role="status"><WifiOff size={16} aria-hidden="true"/>Hors connexion, la partie continue</p>}
           <header className="sc-haut">
             <button type="button" className="sc-outil" aria-label="Quitter la partie" onClick={quitter}><X size={24} aria-hidden="true"/></button>
             {enjeux ? <button type="button" className="sc-outil sc-regles" aria-label={`${formatDuel(format)}. Voir les enjeux DRIX`} onClick={enjeux}>{regles}<ChevronDown size={16} aria-hidden="true"/></button>
