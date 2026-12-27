@@ -55,7 +55,9 @@ export const Speedrun = ({ cle, joueur, aller, auxDefis, onDrix }) => {
     return sortir;
   }, [nom]); // eslint-disable-line react-hooks/exhaustive-deps
   const score = fin?.e.drix.fait ? fin.e.drix.apres : null;
-  useEffect(() => { if (score) onDrix?.(score); }, [score]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Le nouveau total ne vaut qu'au moment où les +5 arrivent : rouvrir le bilan plus tard ne doit pas remettre l'ancien.
+  const attendus = useRef(!!fin && !fin.e.drix.fait);
+  useEffect(() => { if (score && attendus.current) { attendus.current = false; onDrix?.(score); } }, [score]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Le jour a changé : la préparation suit toute seule ; un bilan reste affiché et propose le nouveau défi.
   useEffect(() => {
@@ -63,7 +65,7 @@ export const Speedrun = ({ cle, joueur, aller, auxDefis, onDrix }) => {
     const t = setInterval(voir, 20000); document.addEventListener("visibilitychange", voir);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", voir); };
   }, [J]);
-  const changerDeJour = useCallback((j) => { const e = id && resultatLocal(cle, id, j); setAujourdhui(j); setJour(j); setFin(e ? etatLocal(e) : null); setLu({ etat: "charge" }); setSouci(null); }, [cle, id]);
+  const changerDeJour = useCallback((j) => { const e = id && resultatLocal(cle, id, j); attendus.current = !!e && !e.drix.fait; setAujourdhui(j); setJour(j); setFin(e ? etatLocal(e) : null); setLu({ etat: "charge" }); setSouci(null); }, [cle, id]);
   const ouvert = !course && !fin && lu.etat === "ok" && !lu.ligne;
   useEffect(() => { if (ouvert && !envoi && aujourdhui !== jour) changerDeJour(aujourdhui); }, [ouvert, envoi, aujourdhui, jour, changerDeJour]);
 
@@ -89,6 +91,7 @@ export const Speedrun = ({ cle, joueur, aller, auxDefis, onDrix }) => {
   });
   const finir = (resultat) => {
     const { e } = terminer(cle, joueur, course.jour, course.ligne, resultat);
+    attendus.current = true;
     noterCourse(false);
     // Un instant pour voir la dernière réponse juste : ce temps est déjà compté au Finish.
     setTimeout(() => { if (!vivant.current) return; window.scrollTo(0, 0); setFin(etatLocal(resultatLocal(cle, id, course.jour) || e)); setCourse(null); }, cle === "finish" ? PASSAGE : 350);
