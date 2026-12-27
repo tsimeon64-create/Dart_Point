@@ -2,6 +2,8 @@
 // Fichier PUR, sans React ni réseau : node tests/speedrun-regles.test.mjs
 // ⚠️ Le tirage du jour est calculé par CHAQUE téléphone à partir de la date. Changer une table, l'ordre d'une
 // table ou le tirage donnerait des sorties différentes à deux joueurs du même classement.
+import { hasardDe, nouveauTirage, premierDuJour } from "../tirageDuJour.js";
+
 // Une solution de référence par score. Il en existe souvent d'autres, tout aussi bonnes.
 export const SOLUTIONS = {
   170:"T20 T20 Bull", 167:"T20 T19 Bull", 164:"T20 T18 Bull", 161:"T20 T17 Bull",
@@ -54,20 +56,22 @@ const UNE = TOUTES.filter((f) => parties(f).length === 1);                      
 const DEUX = TOUTES.filter((f) => parties(f).length === 2 && parties(f)[0].startsWith("T"));   // un triple, puis un double
 const TROIS = TOUTES.filter((f) => parties(f).length === 3);
 
-const hasardDuJour = (jour) => {
+// Jusqu'au 27/12/2026. Gardé pour les bilans des jours passés.
+const ancienHasard = (jour) => {
   const graine = jour.replace(/-/g, "").split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0);
   let s = (graine ^ 0xdeadbeef) >>> 0;
   return () => { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 0x100000000; };
 };
 // Cinq sorties différentes : une à 1 fléchette, une à 2, trois à 3. `sauf` : à ne pas montrer (entraînement libre).
-const tirer = (hasard, sauf = []) => {
+const tirer = (hasard, sauf = [], premiere = null) => {
   const pris = new Set(sauf);
-  return [UNE, DEUX, TROIS, TROIS, TROIS].map((table) => {
+  return [UNE, DEUX, TROIS, TROIS, TROIS].map((table, i) => {
+    if (!i && premiere) { pris.add(premiere); return premiere; }
     const libres = table.filter((f) => !pris.has(f)), f = libres[Math.floor(hasard() * libres.length)];
     pris.add(f); return f;
   });
 };
-export const sortiesDuJour = (jour) => tirer(hasardDuJour(jour));
+export const sortiesDuJour = (jour) => (nouveauTirage(jour) ? tirer(hasardDe(`finish ${jour}`), [], premierDuJour(UNE, "sortie du jour", jour)) : tirer(ancienHasard(jour)));
 export const sortiesLibres = (jours, hasard = Math.random) => tirer(hasard, jours.flatMap(sortiesDuJour));
 export const NB_SORTIES = 5;
 

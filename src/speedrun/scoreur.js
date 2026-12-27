@@ -2,6 +2,7 @@
 // Fichier PUR, sans React ni réseau : node tests/speedrun-regles.test.mjs
 // ⚠️ Les volées du jour sont calculées par CHAQUE téléphone à partir de la date. Changer une table, l'ordre d'une
 // table ou le tirage donnerait des calculs différents à deux joueurs du même classement.
+import { hasardDe, nouveauTirage, premierDuJour } from "../tirageDuJour.js";
 
 // Des volées réalistes (joueur moyen, 50 à 65 points). `weight` : la chance de sortir.
 const VOLEES = [
@@ -111,7 +112,8 @@ const SORTIES = {
   4:"D2",      2:"D1",
 };
 
-const hasardDuJour = (jour) => {
+// Jusqu'au 27/12/2026. Gardé pour les bilans des jours passés.
+const ancienHasard = (jour) => {
   const [a, m, j] = jour.split("-").map(Number);
   let s = (a * 10000 + m * 100 + j) % 2147483647;
   if (s <= 0) s += 2147483646;
@@ -124,9 +126,9 @@ const choisir = (volees, hasard) => {
 };
 export const DEPART = 501;
 // De 501 à 0. Une volée ne laisse jamais 1, ni un score de fin impossible.
-const tirer = (hasard) => {
-  const volees = [];
-  let reste = DEPART;
+const tirer = (hasard, premiere = null) => {
+  const volees = premiere ? [{ score: premiere.score, label: premiere.label }] : [];
+  let reste = DEPART - (premiere?.score || 0);
   while (reste > 0 && volees.length < 25) {
     if (reste <= 170 && SORTIES[reste]) { volees.push({ score: reste, label: SORTIES[reste] }); break; }
     const sures = VOLEES.filter(({ score }) => { const r = reste - score; return r >= 0 && r !== 1 && !(r > 0 && r <= 170 && !SORTIES[r]); });
@@ -137,7 +139,7 @@ const tirer = (hasard) => {
   }
   return volees;
 };
-export const voleesDuJour = (jour) => tirer(hasardDuJour(jour));
+export const voleesDuJour = (jour) => (nouveauTirage(jour) ? tirer(hasardDe(`scoreur ${jour}`), premierDuJour(VOLEES, "scoreur", jour)) : tirer(ancienHasard(jour)));
 // L'entraînement libre ne tombe jamais sur la suite d'un jour classé (`jours`).
 export const voleesLibres = (jours, hasard = Math.random) => {
   const suite = (l) => l.map((v) => v.label).join(), interdites = jours.map((j) => suite(voleesDuJour(j)));
