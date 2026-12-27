@@ -1,14 +1,14 @@
 // ── LES CARTES DU FIL ──────────────────────────────────────────────────────────
 // Premier regard : l'essentiel. Le reste se déplie. Aucun nombre n'est dessiné dans une image.
-import { useEffect, useState } from "react";
-import { ChevronRight, Dumbbell, Gem, Handshake, Bot, MapPin, Swords, Trash2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ChevronDown, ChevronRight, Dumbbell, Gem, Handshake, Bot, MapPin, Swords, Trash2 } from "lucide-react";
 import { ALL_BADGES, BadgeVisual } from "../AppJoueurs";
 import { Blason } from "../classement/Blason";
 import { gradeDe } from "../classement/grades.js";
 import { PanneauStatsMatch } from "../StatsMatchPanel";
 import { sbToutes } from "../base.js";
 import { trierClassement } from "../classementSpeedrun.js";
-import { Deplier, Fenetre } from "../profil/Composants";
+import { Fenetre } from "../profil/Composants";
 import { compte, nombre, signe } from "../profil/formats.js";
 import { useEtatEcran } from "../profil/memoire.js";
 import { texteTemps } from "../refonte/defisJour.js";
@@ -21,9 +21,18 @@ import { Photo } from "./Photo";
 import { Reactions } from "./Reactions";
 
 // Au retour d'un profil, ce qui était déplié l'est encore : sinon on arriverait plusieurs cartes trop bas.
-const Details = ({ id, titre, children }) => {
-  const { page } = useFil(), [ouvert, setOuvert] = useEtatEcran(page, `details-${id}`, false);
-  return <Deplier titre={titre} ouvert={ouvert} onBascule={setOuvert}>{children}</Deplier>;
+// Fermés au départ ; un onglet touché une deuxième fois se referme. volets : [{ cle, titre, contenu() }], les vides sont sautés.
+const Volets = ({ id, volets }) => {
+  const { page } = useFil(), [actif, setActif] = useEtatEcran(page, `details-${id}`, null), zone = useId();
+  const liste = volets.filter(Boolean), vu = liste.find((v) => v.cle === actif);
+  return liste.length > 0 && (
+    <div className="cp-volets">
+      <div className="cp-volets-choix" role="group" aria-label="Voir le match de plus près">
+        {liste.map(({ cle, titre }) => <button key={cle} type="button" aria-expanded={cle === actif} aria-controls={zone} onClick={() => setActif(cle === actif ? null : cle)}><span>{titre}</span><ChevronDown size={18} aria-hidden="true"/></button>)}
+      </div>
+      <div id={zone}>{vu?.contenu()}</div>
+    </div>
+  );
 };
 
 // ── Un message, avec ou sans photo ─────────────────────────────────────────────
@@ -82,7 +91,9 @@ const Match = ({ e }) => {
   // identifiant le retrouve même s'il a changé de pseudo depuis.
   const m = modeleDuel(e.carte.d), auteur = e.data.joueur_id, [idG, idP] = e.carte.ids || [auteur, m.type === "bot" ? auteur : null], { gagnant: g, perdant: p } = m, I = ICONES[m.type], conteste = !!e.conteste;
   const camp = (j, id, gagne) => ({ ...j, id: j.bot ? null : id, gagne: gagne && !conteste });
-  const moy = (j) => (j.moyenne ? `moy.\u00a0${nombre(j.moyenne, Number.isInteger(j.moyenne) ? 0 : 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), detail = [g, p].filter((j) => !m.sansEnjeu && j.detail.length > 1);
+  const moy = (j) => (j.moyenne ? `moy.\u00a0${nombre(j.moyenne, Number.isInteger(j.moyenne) ? 0 : 1)}` : null), xp = [g, p].filter((j) => j.xp > 0 && !j.bot), drix = [g, p].filter((j) => !conteste && !m.sansEnjeu && j.detail.length > 1), xpEcrits = xp.filter((j) => j.xpLignes.length);
+  // Le Cricket n'a pas ces statistiques : ses manches se lisent en liste.
+  const stats = m.manches.length > 0 && !m.cricket ? { manches: m.manches, stats: m.stats, nomA: g.nom, nomB: p.nom } : null;
   return (
     <article className={`pf-carte cp-carte cp-match ${m.type}`} aria-label={`Match : ${g.nom} contre ${p.nom}`}>
       <p className="cp-genre"><I size={18} aria-hidden="true"/><b>{NOM_MATCH[m.type]}</b><span>{[m.mode, m.enLigne && "en ligne", m.format].filter(Boolean).map((x) => ` · ${x}`).join("")}</span><Quand date={e.date}/></p>
@@ -90,15 +101,15 @@ const Match = ({ e }) => {
       {conteste ? <p className="cp-conteste">{e.conteste.statut === "annule_admin" ? "Match annulé" : "Résultat contesté"} : ce match ne compte plus{e.conteste.rendus && !m.sansEnjeu ? " et les DRIX ont été rendus" : ""}.</p> : (
         <div className="cp-gains"><Gains m={m} j={g} gagne/>{m.sansEnjeu && <span className="cp-gain">{["Sans enjeu DRIX", ...xp.map((j) => `+${nombre(j.xp)} XP${xp.length > 1 ? ` ${j.nom}` : ""}`)].join(" · ")}</span>}<Gains m={m} j={p}/></div>)}
       <Faits faits={[m.sortie && `Meilleure sortie ${m.sortie}`, m.n180 > 0 && `${m.n180} × 180`, m.type === "bot" && m.botNom && `${m.botNom} est joué par l'ordinateur`]}/>
-      {(m.manches.length > 0 || detail.length > 0 || xp.some((j) => j.xpLignes.length)) && (
-        <Details id={e.id} titre="Détails du match">
+      <Volets id={e.id} volets={[
+        (stats || drix.length > 0 || xpEcrits.length > 0) && { cle: "match", titre: "Détails du match", contenu: () => (<>
           {m.type === "bot" && m.botNom && <p className="pf-leg">L'ordinateur a joué à la place de {m.botNom}, en imitant son vrai niveau.</p>}
-          {!conteste && detail.map((j) => <div key={j.nom} className="cp-detail"><h3>DRIX de {j.nom}</h3><dl className="pf-lignes">{j.detail.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{signe(v)}</dd></div>)}<div><dt>Total</dt><dd>{signe(j.drix)}</dd></div></dl></div>)}
-          {xp.filter((j) => j.xpLignes.length).map((j) => <div key={j.nom} className="cp-detail"><h3>XP de {j.nom}</h3><dl className="pf-lignes">{j.xpLignes.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>+{nombre(Number(l.xp))}</dd></div>)}{j.xpLignes.length > 1 && <div><dt>Total</dt><dd>+{nombre(j.xp)}</dd></div>}</dl></div>)}
-          {m.manches.length > 0 && <Manches manches={m.manches}/>}
-          {m.manches.length > 0 && !m.cricket && <div className="cp-detail"><h3>Statistiques</h3><PanneauStatsMatch manches={m.manches} stats={m.stats} nomA={g.nom} nomB={p.nom} profil/></div>}
-        </Details>
-      )}
+          {drix.map((j) => <div key={j.nom} className="cp-detail"><h3>DRIX de {j.nom}</h3><dl className="pf-lignes">{j.detail.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{signe(v)}</dd></div>)}<div><dt>Total</dt><dd>{signe(j.drix)}</dd></div></dl></div>)}
+          {xpEcrits.map((j) => <div key={j.nom} className="cp-detail"><h3>XP de {j.nom}</h3><dl className="pf-lignes">{j.xpLignes.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>+{nombre(Number(l.xp))}</dd></div>)}{j.xpLignes.length > 1 && <div><dt>Total</dt><dd>+{nombre(j.xp)}</dd></div>}</dl></div>)}
+          {stats && <div className="cp-detail"><h3>Statistiques</h3><PanneauStatsMatch vue="match" {...stats}/></div>}
+        </>) },
+        m.manches.length > 0 && { cle: "manches", titre: "Manche par manche", contenu: () => (stats ? <PanneauStatsMatch vue="manches" {...stats}/> : <Manches manches={m.manches}/>) },
+      ]}/>
       <Reactions id={e.id} quoi={`le match ${g.nom} contre ${p.nom}`}/>
     </article>
   );
@@ -119,7 +130,7 @@ const Partie = ({ e }) => {
         {m.joueurs.map((j, i) => <li key={i} className={j.gagnant && !m.solo ? "or" : ""}><span>{j.nom}{j.gagnant && !m.solo && <small>{m.egalite ? "à égalité" : "vainqueur"}</small>}{j.detail && <small>{j.detail}</small>}</span><b>{j.score}{j.unite && ` ${j.unite}`}</b></li>)}
       </ol>
       <Faits faits={m.faits.map(([n, v]) => (n ? `${n} : ${v}` : v))}/>
-      {m.stats && <Details id={e.id} titre="Statistiques de la partie"><PanneauStatsMatch manches={m.stats.manches} stats={m.stats.stats} nomA={m.stats.noms[0]} nomB={m.stats.noms[1]} profil/></Details>}
+      {m.stats && <Volets id={e.id} volets={[["match", "Détails du match"], ["manches", "Manche par manche"]].map(([cle, titre]) => ({ cle, titre, contenu: () => <PanneauStatsMatch vue={cle} manches={m.stats.manches} stats={m.stats.stats} nomA={m.stats.noms[0]} nomB={m.stats.noms[1]}/> }))}/>}
       <Reactions id={e.id} quoi={`la partie de ${p.joueur_pseudo}`}/>
     </article>
   );

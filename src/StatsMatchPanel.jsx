@@ -13,6 +13,7 @@ import { BANDES, statsDepuisManches, statsParMancheDepuisDetail, first9DepuisMan
 //   ses vraies volées. Les chiffres « statsManches » rangés avec les cartes publiées jusqu'en
 //   novembre 2026 étaient souvent décalés d'une manche à l'autre (volées redécoupées au mauvais
 //   endroit) : on ne les lit plus, la carte se corrige donc toute seule.
+//   vue : "match" ou "manches" quand l'écran a déjà ses propres onglets (cartes du Comptoir) ; sans elle, les deux onglets sont ici.
 // couleurA / couleurB : la couleur des noms, celle des places à la fin d'un match.
 const GRIS = "#C9C6C1", COLONNES = { display: "grid", gridTemplateColumns: "1fr 118px 1fr" };
 // Les petites volées d'abord, qui parlent à tout le monde ; puis les tranches, avec les mots de statsMatch.js.
@@ -36,8 +37,8 @@ const EnTete = ({ nomA, nomB, couleurA, couleurB }) => (
   </div>
 );
 
-export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, couleurA = "#FFF3D9", couleurB = GRIS }) => {
-  const [onglet, setOnglet] = useState("match");
+export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, couleurA = "#FFF3D9", couleurB = GRIS, vue = null }) => {
+  const [choisi, setOnglet] = useState("match"), onglet = vue || choisi;
   const [mancheSel, setMancheSel] = useState(0);
   if (!Array.isArray(manches) || manches.length === 0) return null;
 
@@ -64,8 +65,8 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
   const incomplet = sa.first9 === null || sa.first9 === undefined;
 
   return (
-    <div style={{ marginTop: 10, background: "#0b0b12", border: "1px solid #ffffff12", borderRadius: 12, padding: "12px 14px" }}>
-      <div style={{ display: "flex", gap: 6, marginBottom: 12, background: "#15151c", borderRadius: 10, padding: 4, border: "1px solid #ffffff10" }}>
+    <div style={{ marginTop: vue ? 0 : 10, background: "#0b0b12", border: "1px solid #ffffff12", borderRadius: 12, padding: "12px 14px" }}>
+      {!vue && <div style={{ display: "flex", gap: 6, marginBottom: 12, background: "#15151c", borderRadius: 10, padding: 4, border: "1px solid #ffffff10" }}>
         {[["match", "Match"], ["manches", "Manche par manche"]].map(([cle, libelle]) => {
           const actif = onglet === cle;
           return (
@@ -74,7 +75,7 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
               border: "none", borderRadius: 8, padding: "7px 4px", fontWeight: 800, fontSize: 14, cursor: "pointer", touchAction: "manipulation" }}>{libelle}</button>
           );
         })}
-      </div>
+      </div>}
 
       {onglet === "match" ? (<>
         <div role="table" aria-label="Chiffres du match">

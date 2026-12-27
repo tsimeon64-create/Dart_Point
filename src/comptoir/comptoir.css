@@ -147,7 +147,19 @@ html:has(.rf.cp) { scroll-padding-top: calc(116px + env(safe-area-inset-top)); }
 .rf .cp-conteste { padding: 8px 12px; background: #2A1D12; border-radius: 10px; font-size: 14px; }
 .rf .cp-faits { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rf .cp-faits li { padding: 4px 10px; background: #202029; border-radius: 10px; font-size: 14px; overflow-wrap: anywhere; }
-.rf .cp-carte details.pf-plus { border-top: 1px solid var(--rf-bord); }
+/* « Détails du match » | « Manche par manche » : deux onglets fermés au départ, séparés comme « J'aime | Commenter ». */
+.rf .cp-volets { border-top: 1px solid var(--rf-bord); }
+.rf .cp-volets-choix { display: flex; margin: 0 -6px; }
+.rf .cp-volets-choix button { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 6px; background: none; border: 0; color: var(--rf-texte); font-size: clamp(13px, 3.8vw, 15px); font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.rf .cp-volets-choix button + button { border-left: 1px solid var(--rf-bord); }
+.rf .cp-volets-choix button:only-child { justify-content: space-between; }
+.rf .cp-volets-choix button:focus-visible { outline: 3px solid var(--rf-texte); outline-offset: -3px; border-radius: 8px; }
+.rf .cp-volets-choix svg { flex: none; transition: transform .15s; }
+.rf .cp-volets-choix button[aria-expanded="true"] { color: var(--rf-action); }
+.rf .cp-volets-choix button[aria-expanded="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 3px; border-radius: 2px; background: var(--rf-action); }
+.rf .cp-volets-choix button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.rf .cp-volets-choix + div:not(:empty) { padding: 10px 0 12px; }
+@media (max-width: 345px) { .rf .cp-volets-choix button { gap: 1px; padding: 0 3px; } .rf .cp-volets-choix svg { width: 15px; } }
 .rf .cp-detail { padding-bottom: 12px; }
 .rf .cp-detail h3 { margin: 6px 0 2px; font-size: 15px; font-weight: 800; }
 .rf .cp-manches { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
