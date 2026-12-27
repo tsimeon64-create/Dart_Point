@@ -5075,7 +5075,7 @@ const AdminDuels = ({ addLog }) => {
                `Duel annulé — ${d.challenger_pseudo} vs ${d.defie_pseudo}`, "danger");
       if (r.echecs && r.echecs.length) {
         await alerter("⚠️ L'annulation est passée, mais pas complètement :\n" + r.echecs.map(e => "• " + e).join("\n") +
-          "\n\nUne trace manquante veut dire que ce duel pourrait être remboursé une 2e fois. Ne le ré-annule pas.");
+          "\n\nTu peux relancer l'annulation : rien ne sera rendu deux fois.");
       }
       await fetchDuels();
     } catch(e) {
