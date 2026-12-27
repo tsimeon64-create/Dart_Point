@@ -3,85 +3,13 @@
 // être identiques, ligne par ligne.
 import assert from "node:assert/strict";
 import { calculerXP, sansHomonymes, variationsDuel } from "../src/duel/calculs.js";
+import { scorePasse } from "../src/duel/rendre.js";
+import { C, D, DUEL, JOUR, T, copie, de, faireBase, partie, reglages, repondre, reseau, serrure, telephone, uuid } from "./fausse-base.mjs";
 let version = 0;
 const module = () => import(`../src/duel/finDuel.js?v=${++version}`);   // un module neuf = l'appli rechargée
-const { finsEnAttente, preparerFin, scorePasse } = await module();
+const { finsEnAttente, preparerFin } = await module();
 let n = 0; const test = async (nom, f) => { await f(); n++; console.log("  ✓", nom); };
 const muet = console.error; console.error = () => {};
-const copie = (x) => JSON.parse(JSON.stringify(x));
-
-const T = Date.UTC(2026, 11, 26, 20), JOUR = 86400000, C = "c-thomas", D = "d-maeva", DUEL = "duel-1";
-const uuid = () => { let i = 0; return () => `n${++i}`; };   // des numéros prévisibles, pour comparer deux bases
-
-// ── Une petite base qui répond comme la vraie (PostgREST) ──
-const faireBase = (retouche = () => {}) => {
-  const t = {
-    joueurs: [{ id: C, pseudo: "Thomas", drix: 1146, xp: 500, photo: "t.jpg", stats_reset_at: null }, { id: D, pseudo: "Maéva", drix: 997, xp: null, photo: "m.jpg", stats_reset_at: null }],
-    duels: [{ id: DUEL, statut: "accepte", type: "drix", mode: "501", manches: 1, challenger_id: C, defie_id: D, challenger_pseudo: "Thomas", defie_pseudo: "Maéva", bulle_xp_joueur: null, date: T - JOUR, gagnant_id: null }],
-    // Un historique avec un trou, comme en vrai (les anciennes doublettes n'écrivaient pas de ligne).
-    drix_mouvements: [{ id: "ancien", joueur_id: C, duel_id: "loin", resultat: "defaite", variation: -20, drix_avant: 960, drix_apres: 940, date: T - 9 * JOUR }, { id: "vieux", joueur_id: C, duel_id: "autre", resultat: "victoire", variation: 146, drix_avant: 1000, drix_apres: 1146, date: T - 5 * JOUR }],
-    stats_joueurs: [{ id: 1, joueur_id: C, parties: 10, victoires: 6, defaites: 4 }],   // Maéva n'a pas encore de ligne
-    wall_posts: [], tournois_potes_matchs: [], tournois_potes_joueurs: [],
-  };
-  retouche(t);
-  return t;
-};
-const valeur = (v) => (v === null || v === undefined ? null : String(v));
-const passe = (l, col, cond) => {
-  const v = valeur(l[col]);
-  if (cond.startsWith("not.")) return !passe(l, col, cond.slice(4));
-  if (cond === "is.null") return v === null;
-  const [, op, x] = cond.match(/^(\w+)\.(.*)$/s);
-  if (op === "eq") return v === x; if (op === "neq") return v !== null && v !== x;
-  if (op === "in") return x.slice(1, -1).split(",").includes(v);
-  if (op === "gte") return v !== null && Number(v) >= Number(x); if (op === "lt") return v !== null && Number(v) < Number(x);
-  throw new Error(`filtre inconnu : ${cond}`);
-};
-const erreur = (status, code) => Object.assign(new Error(JSON.stringify({ code })), { status });
-const repondre = (t, chemin, o = {}) => {
-  const [table, q = ""] = chemin.split("?"), p = [...new URLSearchParams(q)], f = p.filter(([k]) => !["select", "order", "limit"].includes(k)), de = (k) => p.find(([x]) => x === k)?.[1];
-  assert.ok(t[table], `table inconnue : ${table}`);
-  const garde = (l) => f.every(([k, c]) => (k === "or" ? c.slice(1, -1).split(",").some((x) => { const [, col, r] = x.match(/^(\w+)\.(.*)$/); return passe(l, col, r); }) : passe(l, k, c)));
-  const choisir = (l) => { const s = de("select"); if (!s || s === "*") return copie(l); return Object.fromEntries(s.split(",").map((k) => [k, copie(l[k] ?? null)])); };
-  const corps = o.body && JSON.parse(o.body);
-  if (o.method === "POST") {
-    if (t.numerique === table && corps.id !== undefined) throw erreur(400, "22P02");
-    if (corps.id !== undefined && t[table].some((l) => l.id === corps.id)) throw erreur(409, "23505");
-    const l = { id: `auto-${table}-${t[table].length}`, ...corps }; t[table].push(l); return o.prefer?.includes("minimal") ? null : [choisir(l)];
-  }
-  let l = t[table].filter(garde);
-  if (o.method === "PATCH") { l.forEach((x) => Object.assign(x, corps)); return o.prefer?.includes("minimal") ? null : l.map(choisir); }
-  assert.ok(!o.method || o.method === "GET", "jamais d'effacement");
-  const ordre = (de("order") || "").split(",").filter(Boolean).map((x) => x.split("."));
-  l = [...l].sort((a, b) => { for (const [c, sens] of ordre) { if (a[c] !== b[c]) return (a[c] > b[c] ? 1 : -1) * (sens === "desc" ? -1 : 1); } return 0; });
-  return l.slice(0, Number(de("limit")) || 1000).map(choisir);
-};
-// panne(rang, chemin, opts) : false, "avant" (rien n'arrive), "apres" (écrit, mais la réponse se perd).
-const reseau = (t, panne = () => false) => {
-  const r = { appels: [], panne };
-  r.appel = async (chemin, o) => {
-    r.appels.push(`${o?.method || "GET"} ${chemin}`);
-    const p = await r.panne(r.appels.length, chemin, o || {}, t);
-    if (p === "avant") throw new Error("coupure");
-    const x = repondre(t, chemin, o);
-    if (p === "apres") throw new Error("coupure");
-    return x;
-  };
-  return r;
-};
-const telephone = () => { const m = new Map(); return { m, fige: false, lire: (c) => m.get(c) ?? null, ecrire(c, v) { if (!this.fige) m.set(c, v); }, effacer(c) { if (!this.fige) m.delete(c); }, cles: () => [...m.keys()] }; };
-// Un vrai verrou, commun à tous les « onglets » du téléphone.
-const serrure = () => { const file = {}; return { request: (nom, _o, f) => { const fait = (file[nom] || Promise.resolve()).then(() => f()); file[nom] = fait.catch(() => {}); return fait; } }; };
-
-const manche = (g = 0) => { const [w, l] = g ? ["Maéva", "Thomas"] : ["Thomas", "Maéva"]; return { winner: w, loser: l, winner_finish: 121, winner_volees: 6, loser_volees: 5, winner_flech: 18, loser_flech: 15, winner_max: 121, loser_max: 80, winner_moy: 83.5, loser_moy: 80 }; };
-const partie = (o = {}) => {
-  const g = o.gagnantIdx ?? 0, t = [[100, 60, 80, 60, 80, 121], [80, 80, 80, 80, 80]], j = (i) => ({ nom: ["Thomas", "Maéva"][i], manchesGagnees: i === g ? 1 : 0, tours: t[i === g ? 0 : 1], flechettes: i === g ? 18 : 15, totalPoints: i === g ? 501 : 400 });
-  return {
-    duel: { id: DUEL, type: "drix", mode: "501", manches: 1, challenger_id: C, defie_id: D, challenger_pseudo: "Thomas", defie_pseudo: "Maéva", ...o.duel },
-    gagnantIdx: g, scores: g ? [0, 1] : [1, 0], moyennes: g ? [80, 83.5] : [83.5, 80], manches: o.manches || [manche(g)], joueurs: o.joueurs || [j(0), j(1)], premierALaBulle: o.premierALaBulle ?? 1,
-  };
-};
-const reglages = (r, tel, plus = {}) => ({ appel: r.appel, stockage: tel, verrous: serrure(), pause: 1, delai: 400, horloge: () => T, numero: uuid(), ...plus });
 // Le déroulé sans panne, qui sert de modèle.
 const modele = async (p = partie(), retouche) => {
   const t = faireBase(retouche), r = reseau(t), tel = telephone(), m = await module();
@@ -89,7 +17,6 @@ const modele = async (p = partie(), retouche) => {
   assert.equal(res.etat, "ok"); assert.deepEqual(tel.cles().filter((c) => c.startsWith("dp_fin")), [], "plus rien en attente");
   return { t, r, res };
 };
-const de = (t, id) => t.joueurs.find((j) => j.id === id);
 
 // ── Le calcul ──
 await test("même calcul de DRIX qu'avant : ELO, plancher de 7 par manche, rivalité +50 / 0", () => {
@@ -318,6 +245,28 @@ await test("mémoire du téléphone indisponible : le résultat part quand même
   let coupe = true; const r = reseau(t, (i) => coupe && i > 5 && "avant"), m = await module(), o = reglages(r, tel);
   const e = await m.demarrerFin(partie(), o); assert.deepEqual([e.etat, e.fragile], ["echec", true], "l'écran doit pouvoir dire de laisser l'appli ouverte");
   coupe = false; assert.equal((await m.enregistrerFin(DUEL, o)).etat, "ok"); pareil(t, bon.t);
+});
+await test("mémoire pleine, puis de la place : le résultat est rangé, et survit à une fermeture de l'appli", async () => {
+  const bon = await modele(), t = faireBase(), tel = telephone(), garde = tel.ecrire; let plein = true, coupe = true;
+  tel.ecrire = function (c, v) { if (plein) throw new Error("QuotaExceededError"); garde.call(this, c, v); };
+  const r = reseau(t, () => coupe && "avant"), m = await module(), o = reglages(r, tel); assert.deepEqual([(await m.demarrerFin(partie(), o)).fragile, tel.cles().length], [true, 0]);
+  plein = false; const e = await m.enregistrerFin(DUEL, o); assert.deepEqual([e.etat, e.fragile, finsEnAttente({ stockage: tel }).length], ["echec", false, 1], "rangé dès le premier « Réessayer », même sans réseau");
+  coupe = false; await (await module()).reprendreFins(o); pareil(t, bon.t); assert.deepEqual(finsEnAttente({ stockage: tel }), []);
+});
+await test("réglages changés sur l'autre téléphone pendant le match : la base raconte le match joué", async () => {
+  for (const [joue, change] of [["drix", { type: "amical" }], ["amical", { type: "drix" }], ["drix", { mode: "Cricket", manches: 1 }], ["rivalite", { type: "amical", mode: "301", manches: 4 }]]) {
+    const { t, res } = await modele(partie({ duel: { type: joue } }), (b) => Object.assign(b.duels[0], change)), d = t.duels[0], lu = await (await module()).lireResultat(DUEL, { appel: reseau(t).appel });
+    assert.deepEqual([d.type, d.mode, d.manches], [joue, "501", 1]); assert.deepEqual(lu.drix, res.drix, "le téléphone et la base disent pareil"); assert.equal(lu.type, joue);
+  }
+});
+await test("contesté pendant l'envoi : l'écran le dit, et rien ne part au Comptoir", async () => {
+  const bon = await modele(), N = bon.r.appels.length; let vus = 0;
+  for (let k = 2; k <= N; k++) {
+    const t = faireBase(), r = reseau(t, (i) => { if (i === k) t.duels[0].statut = "conteste"; return false; }), res = await (await module()).demarrerFin(partie(), reglages(r, telephone()));
+    assert.equal(res.etat, "ok"); if (!res.conteste) continue;
+    vus++; assert.equal(t.wall_posts.length, 0); assert.equal(res.drix, null); assert.deepEqual([de(t, C).drix, de(t, D).drix], [1146, 997], `demande ${k}`);
+  }
+  assert.ok(vus >= 15, String(vus));
 });
 await test("plusieurs résultats en attente partent dans l'ordre joué", async () => {
   const t = faireBase((b) => b.duels.push({ ...b.duels[0], id: "duel-2" })), tel = telephone(), r = reseau(t, () => "avant"), m = await module(), numero = uuid();

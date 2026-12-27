@@ -63,7 +63,10 @@ button.pr-visage { cursor: pointer; touch-action: manipulation; }
 .pr-face-suite { display: grid; gap: 6px; padding: 0 14px 14px; overflow-wrap: anywhere; }
 .rf .pr-enligne { justify-self: center; }
 
-/* Le grand bouton reste sous le pouce, au-dessus de la barre de navigation. */
+/* Le grand bouton reste sous le pouce, au-dessus de la barre de navigation. Il recouvre le bas de l'écran :
+   au clavier, le réglage choisi doit s'arrêter au-dessus. */
+html:has(.pr-bas) { scroll-padding-bottom: calc(var(--rf-barre) + env(safe-area-inset-bottom) + 160px); }
+.rf.du-plein:has(.pr-bas) { scroll-padding-bottom: 160px; }
 .pr-bas { position: sticky; bottom: var(--bas-fixe, 0px); z-index: 5; display: grid; gap: 6px; margin: 0 -16px; padding: 12px 16px 8px; background: linear-gradient(transparent, var(--rf-fond) 12px); }
 .pr-recap { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.3; color: var(--rf-second); text-align: center; } .pr-recap b { color: var(--rf-texte); font-size: 15px; } .pr-recap span { text-wrap: balance; }
 

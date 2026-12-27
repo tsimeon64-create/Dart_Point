@@ -16,6 +16,7 @@ import { XP_BULLE, bonusDejaVerseCeJour, debutDuJour } from "../bulleXp.js";
 import { aLaSuite, attendre, borner, identifiant } from "../classement/ecrireDoublette.js";
 import { calculerStatsMatch, statsParManche } from "../statsMatch.js";
 import { PLANCHER_DRIX, calculerXP, sansHomonymes, variationsDuel } from "./calculs.js";
+import { codeDe, egal, refus, rendreA, scorePasse } from "./rendre.js";
 
 const CLE = "dp_fin_", VERROU = "dp_verrou_fin_";
 const CLOS = ["termine", "conteste", "annule_admin"];
@@ -92,21 +93,6 @@ export const lireResultat = async (duelId, { appel = sb, delai = 12000 } = {}) =
   };
 };
 
-// ── La réponse d'un score s'est perdue : est-il passé ? ────────────────────────
-// Le score ne suffit pas à le dire : entre-temps, le joueur a pu gagner ou perdre un autre match. Mais
-// chaque changement de score laisse sa ligne (avant → après) dans drix_mouvements. `pas` : les lignes
-// apparues depuis notre lecture. En remontant depuis le score actuel, une seule histoire tient debout :
-// avec notre changement, ou sans lui. Rend true (passé), false (pas passé), null (on ne sait pas).
-const remonter = (ici, pas, bon) => (pas.length ? pas.some(([de, a], i) => a === ici && remonter(de, pas.filter((_, k) => k !== i), bon)) : bon(ici));
-const remonterPar = (ici, pas, par) => ici === par || pas.some(([de, a], i) => a === ici && remonterPar(de, pas.filter((_, k) => k !== i), par));
-export const scorePasse = ({ avant, apres, actuel, pas }) => {
-  const depuisAvant = (x) => x === avant, avec = [...pas, [avant, apres]];
-  let oui = remonter(actuel, avec, depuisAvant), non = remonter(actuel, pas, depuisAvant);
-  // Une ligne plus vieille que notre lecture a pu arriver après elle : l'histoire commence alors plus tôt.
-  if (oui === non) { oui = remonter(actuel, avec, () => true); non = remonter(actuel, pas, () => true) && remonterPar(actuel, pas, avant); }
-  return oui === non ? null : oui;
-};
-
 // ── La carte du Comptoir ───────────────────────────────────────────────────────
 // ⚠️ Les clés sont lues par src/comptoir/modeles.js, y compris sur les cartes déjà publiées : ne rien renommer.
 const carteDuel = (e) => {
@@ -128,12 +114,7 @@ const carteDuel = (e) => {
 };
 
 // ── Le déroulé ─────────────────────────────────────────────────────────────────
-const egal = (colonne, v) => `${colonne}=${v === null || v === undefined ? "is.null" : `eq.${v}`}`;
-const codeDe = (x) => essayer(() => JSON.parse(x.message).code);
-// La base a répondu « non » : rien n'est écrit. Une coupure ou une erreur du serveur, elle, ne dit rien.
-const refus = (x) => x?.status >= 400 && x.status < 500 && x.status !== 408;
-
-const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur, dire }) => {
+const derouler = async (e, { appel, stockage, pause, delai, horloge, sur, dire }) => {
   const noter = () => garder(e, stockage);
   const demander = (chemin, opts) => borner(appel(chemin, opts), delai);
   const insister = async (f) => { for (let n = 1; ; n++) { try { return await f(); } catch (x) { if (n === 3) throw x; await attendre(pause * n); } } };
@@ -160,13 +141,16 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
     op.fait = true; noter();
   };
 
-  // a) Fermer le duel. La date, choisie une fois pour toutes, dit si c'est bien NOTRE écriture.
+  // a) Fermer le duel. La date, choisie une fois pour toutes, dit si c'est bien NOTRE écriture. Le type, le jeu
+  // et les manches repartent avec : modifiés sur l'autre téléphone pendant le match, ils raconteraient un match
+  // qui n'a pas été joué, et une contestation ne rendrait pas les DRIX d'un match devenu « amical ».
   const fermer = async () => {
     const { duel, gagnantIdx: g, scores, moyennes } = e;
     if (!e.ferme) {
       const pris = await demander(`duels?id=eq.${duel.id}&statut=not.in.(${CLOS.join(",")})&select=id`, { method: "PATCH", body: JSON.stringify({
         statut: "termine", gagnant_id: duel.ids[g], gagnant_pseudo: duel.noms[g], score_manches_challenger: scores[0], score_manches_defie: scores[1],
         score_challenger: moyennes[0], score_defie: moyennes[1], manches_detail: e.manches, valide_challenger: g === 0, valide_defie: g === 1, date: e.date,
+        type: duel.type, mode: duel.mode, manches: duel.manches,
       }) });
       if (pris?.length) { e.ferme = true; noter(); return "ferme"; }
     }
@@ -188,7 +172,7 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
     return { ...j, lignes: await demander(`drix_mouvements?joueur_id=eq.${op.id}&select=id,duel_id,resultat,drix_avant,drix_apres,date&order=date.desc,id.desc&limit=${VUES}`) || [] };
   };
   const partirDe = (op, { drix, lignes }) => Object.assign(op, {
-    avant: drix ?? null, apres: Math.max(op.retour ? 0 : PLANCHER_DRIX, (drix || 1000) + op.gain),
+    avant: drix ?? null, apres: Math.max(PLANCHER_DRIX, (drix || 1000) + op.gain),
     vues: lignes.map((m) => m.id), borne: lignes.length === VUES ? Number(lignes[VUES - 1].date) : 0,
   });
   const relireScore = async (op) => {
@@ -210,7 +194,7 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
     if (op.ecrite) return;
     const avant = op.avant ?? 1000, l = {
       id: op.ligne, joueur_id: op.id, joueur_pseudo: op.pseudo, adversaire_pseudo: op.contre, variation: op.apres - avant, drix_avant: avant, drix_apres: op.apres,
-      resultat: op.resultat, duel_id: e.duel.id, date: op.date ?? e.date,
+      resultat: op.resultat, duel_id: e.duel.id, date: e.date,
     };
     // Si la base refuse qu'on choisisse le numéro, la preuve devient « ce joueur a déjà sa ligne pour ce duel ».
     if (e.sansNumero) { delete l.id; if (!(await sienne(op))?.length) await poster("drix_mouvements", l); }
@@ -226,16 +210,14 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
     [[c, d], [d, c]].forEach(([lui, autre], i) => partirDe(Object.assign(e.drix[i], { gain: gains[i], pseudo: lui.pseudo, contre: autre.pseudo + marque, lu: true }), lui));
     noter();
   };
-  // Contesté avant la fin des écritures : la contestation n'a rendu que ce qui avait sa ligne. Un score
-  // passé SANS sa ligne est donc à rendre ici, avec les deux lignes qui le racontent.
+  // Contesté avant la fin des écritures : la contestation n'a pu rendre que ce qui avait déjà sa ligne. On
+  // écrit donc la ligne d'un score passé sans elle, puis on rend ce qui reste, comme elle (voir rendre.js).
   const defaire = async (op) => {
     if (op.lu && !op.fait) { if (await insister(() => relireScore(op))) op.fait = true; else op.lu = false; noter(); }
     if (!op.fait || op.apres === (op.avant ?? 1000)) return;
-    if (!op.ecrite && !op.rendu) {
-      if ((await insister(() => sienne(op)))?.length) { op.ecrite = true; noter(); return; }
-      op.rendu = { id: op.id, ligne: numero(), resultat: "annule", gain: (op.avant ?? 1000) - op.apres, retour: true, pseudo: op.pseudo, contre: "Contestation (annulation)", date: horloge() }; noter();
-    }
-    if (op.rendu) { await insister(() => ecrireLigne(op)); await mouvement(op.rendu); }
+    await insister(() => ecrireLigne(op));
+    const r = await rendreA(e.duel.id, op.id, { appel, parQui: "Contestation", memoire: op.rendu ??= {}, noter, pause, delai, horloge });
+    if (r.trace === false) throw new Error("trace de l'annulation non écrite");
   };
 
   // c) Victoires, défaites, parties. Un match amical compte aussi, comme avant.
@@ -293,7 +275,7 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
   };
 
   // Tout ce qui était commencé avant une fermeture est douteux : la demande est peut-être partie.
-  [...e.drix, ...e.drix.map((op) => op.rendu), ...e.stats, ...e.xp, e.bulle.op].forEach((op) => { if (op?.lu && !op.fait) op.doute = true; });
+  [...e.drix, ...e.stats, ...e.xp, e.bulle.op].forEach((op) => { if (op?.lu && !op.fait) op.doute = true; });
   const reste = [], tenter = (nom, f) => f().catch((x) => { reste.push(nom); console.error(`Fin du duel (${nom}) :`, x); });
 
   let etat = null;
@@ -308,6 +290,9 @@ const derouler = async (e, { appel, stockage, pause, delai, horloge, numero, sur
   }
   await Promise.all([...e.stats.map((op) => tenter("stats", () => insister(() => changer(op, relireStats, statsA)))), ...e.xp.map((op) => tenter("xp", () => insister(() => changer(op, relireXp, xpA))))]);
   const compte = !reste.length;
+  // Contesté PENDANT l'envoi : la contestation change l'état du duel puis lit les lignes, nous écrivons les
+  // lignes puis relisons l'état. Dans tous les ordres, l'un des deux voit l'autre, et les DRIX sont rendus.
+  if (compte && !e.annule && classe(e)) await tenter("contestation", async () => { await insister(fermer); if (e.annule) for (const op of e.drix) await defaire(op); });
   dire();
   // Le bonus et la carte viennent après : s'ils manquent, le résultat est quand même enregistré, et ils
   // partiront à la prochaine reprise. Un match contesté ne va pas au Comptoir.
@@ -367,6 +352,9 @@ export const enregistrerFin = (duelId, options = {}) => (enCours[duelId] ??= (as
   try {
     r = await aLaSuite(() => sousVerrou(duelId, o, async (sur) => {
       const e = lireFin(duelId, o);
+      // La mémoire du téléphone était pleine : la place a pu se libérer depuis. Tant que rien n'est rangé,
+      // une fermeture de l'appli perdrait le résultat.
+      if (enMemoire[duelId]) garder(e, o.stockage);
       const fait = e && await derouler(e, { ...o, sur, dire: () => encours(e) });
       // Rien à écrire (un autre onglet l'a fait) ou déjà fermé par un autre téléphone : on montre la base.
       if (fait) return fait;

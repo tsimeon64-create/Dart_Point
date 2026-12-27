@@ -238,7 +238,7 @@ export const ConfigCricket = ({ joueur, setPage, configInitiale = null }) => {
         </button>
         <div>
           <h1 style={{ fontWeight:900, fontSize:20, margin:0, display:"flex", alignItems:"center", gap:8 }}><Target size={20} color={C.accent}/> Cricket</h1>
-          <div style={{ fontSize:12, color:C.muted }}>{defiData ? "Défi DRIX — Configuration" : "Configuration de la partie"}</div>
+          <div style={{ fontSize:12, color:C.muted }}>{defiData ? `${{ amical: "Match amical", rivalite: "Rivalité de la semaine" }[defiData.type] || "Défi DRIX"} — Configuration` : "Configuration de la partie"}</div>
         </div>
       </div>
 
@@ -249,9 +249,11 @@ export const ConfigCricket = ({ joueur, setPage, configInitiale = null }) => {
           <div style={{ background:"#1a1a2e", border:"1px solid #7c3aed44", borderRadius:14, padding:14, display:"flex", gap:12, alignItems:"flex-start" }}>
             <div style={{ flexShrink:0, display:"flex", alignItems:"center" }}><Swords size={22} color="#a78bfa"/></div>
             <div>
-              <div style={{ fontWeight:800, fontSize:14, color:"#a78bfa", marginBottom:4 }}>Match DRIX Cricket</div>
+              <div style={{ fontWeight:800, fontSize:14, color:"#a78bfa", marginBottom:4 }}>{{ amical: "Match amical", rivalite: "Rivalité de la semaine" }[defiData.type] || "Match DRIX Cricket"}</div>
               <div style={{ fontSize:12, color:C.muted, lineHeight:1.6 }}>
-                Les <strong style={{ color:"#f97316" }}>DRIX sont en jeu</strong> — même formule que le 501.<br/>
+                {defiData.type === "amical" ? "Aucun DRIX en jeu."
+                  : defiData.type === "rivalite" ? "Le gagnant prend 50 DRIX, le perdant n'en perd aucun."
+                  : <>Les <strong style={{ color:"#f97316" }}>DRIX sont en jeu</strong> — même formule que le 501.</>}<br/>
                 <EmoIcon e="⚠️" size={13} color={C.yellow} style={{verticalAlign:"-2px",marginRight:4}}/>Ce match <strong>ne compte pas</strong> pour tes stats de fléchettes (moyennes, matchs gagnés, finishes…).
               </div>
             </div>

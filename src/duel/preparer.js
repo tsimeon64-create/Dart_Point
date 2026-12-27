@@ -73,14 +73,18 @@ export const resteEcrit = (d, maintenant = Date.now()) => {
 };
 
 // Ce qui s'est vraiment passé, dit au joueur. Ne jamais annoncer « rien à rendre » quand c'est un échec.
+// Ce qui manque repart tout seul (terminerContestations, dans contester.js) : on le dit aussi.
 export const bilanContestation = (r) => {
-  const soucis = r.echecs?.length ? `\n\nUn souci est survenu :\n${r.echecs.map((e) => "• " + e).join("\n")}\nPréviens Thomas avec une capture de ce message.` : "";
-  if (!r.ok) return `Le match est bien contesté, mais les DRIX n'ont pas pu être rendus.\n\nRaison : ${r.raison}\n\nPréviens Thomas, il peut le faire depuis l'admin.`;
-  if (r.sansEnjeu) return `Match contesté\n\nC'était un match amical : aucun DRIX n'était en jeu, il n'y avait donc rien à rendre.${r.statsFaites ? "\n\nLe match a été retiré de vos statistiques." : ""}`;
-  if (r.aucunMouvement) return "Match contesté\n\nAucun mouvement de DRIX n'a été retrouvé pour ce match. Si tu penses que des points sont en jeu, préviens Thomas.";
-  if (!r.rendus?.length) return `Match contesté\n\nMais aucun DRIX n'a pu être rendu.${soucis || "\n\nPréviens Thomas."}`;
-  const detail = r.rendus.map((x) => `• ${x.pseudo} : ${x.delta > 0 ? "−" : "+"}${nombre(Math.abs(x.delta))}, soit ${nombre(x.apres)} DRIX`).join("\n");
-  return `Match contesté\n\nLes DRIX ont été rendus :\n${detail}\n\nCe match ne compte plus au classement.${soucis}`;
+  const suite = "L'appli réessaiera toute seule dès que le réseau revient.";
+  const soucis = r.echecs?.length ? `\n\nUn souci est survenu :\n${r.echecs.map((e) => "• " + e).join("\n")}\n${suite} Préviens Thomas avec une capture de ce message si rien n'a changé demain.` : "";
+  if (!r.ok) return `Le match est bien contesté, mais les DRIX n'ont pas pu être rendus.\n\nRaison : ${r.raison}\n\n${suite} Préviens Thomas si rien n'a changé demain, il peut le faire depuis l'admin.`;
+  if (r.sansEnjeu) return `Match contesté\n\nC'était un match amical : aucun DRIX n'était en jeu, il n'y avait donc rien à rendre.${r.statsFaites ? "\n\nLe match a été retiré de vos statistiques." : ""}${soucis}`;
+  if (r.aucunMouvement) return `Match contesté\n\nAucun mouvement de DRIX n'a été retrouvé pour ce match. Si tu penses que des points sont en jeu, préviens Thomas.${soucis}`;
+  // Rendus à l'instant par un autre téléphone (celui qui finissait d'enregistrer, l'administrateur) : ils le sont quand même.
+  const tous = [...(r.rendus || []), ...(r.dejaRendus || [])];
+  if (!tous.length) return `Match contesté\n\nMais aucun DRIX n'a pu être rendu.${soucis || "\n\nPréviens Thomas."}`;
+  const detail = tous.map((x) => `• ${x.pseudo} : ${x.delta > 0 ? "−" : "+"}${nombre(Math.abs(x.delta))}, soit ${nombre(x.apres)} DRIX`).join("\n");
+  return `Match contesté\n\nLes DRIX ont été rendus :\n${detail}${r.unSeul ? "\nAucun mouvement de DRIX n'a été retrouvé pour l'autre joueur." : ""}\n\nCe match ne compte plus au classement.${soucis}`;
 };
 
 // ── Rivalité de la semaine ─────────────────────────────────────────────────────

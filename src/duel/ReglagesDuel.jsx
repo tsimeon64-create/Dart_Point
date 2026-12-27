@@ -12,9 +12,10 @@ import { useEnvoi, useVivant } from "../profil/Composants";
 import { cleDe, lireDuelsCommuns, lireRang, useLecture } from "../profil/donnees.js";
 import { defisEnCours, faceAFace, texteRang } from "../profil/statsJoueur.js";
 import { compte, delai, nombre, signe } from "../profil/formats.js";
-import { inscrireFenetre } from "../profil/memoire.js";
+import { inscrireFenetre, oublierDefiCricket } from "../profil/memoire.js";
 import { JoueurRond, Plaque } from "./JoueurRond";
 import { MatchOuvert } from "./MatchOuvert";
+import { placeDe } from "./places.js";
 import { MANCHES, MODES, NOM_TYPE, effets, enjeux, faceEcrite, formatEcrit } from "./preparer.js";
 import { creerDuel, dejaOuvert, modifierDuel, motif } from "./creerDuel.js";
 import "./preparer.css";
@@ -51,14 +52,14 @@ const Choix = ({ nom, liste, actif, onChange }) => (
   </div>
 );
 
-const Enjeux = ({ e, attente, moi, adversaire }) => (
+const Enjeux = ({ e, attente, lignes }) => (
   <div className="pr-enjeux du-cadre bois">
     {e.inconnu ? (<><p className="du-titre">Enjeux DRIX</p>
       <p className="pr-note" role="status">{attente ? "Calcul en cours…" : "Enjeu indisponible : vos DRIX n'ont pas pu être lus. Le match compte quand même, avec vos vrais DRIX à la fin."}</p></>) : (
       <table>
         <caption><span className="du-titre">Enjeux DRIX</span></caption>
         <thead><tr><td/><th scope="col">Victoire</th><th scope="col">Défaite</th></tr></thead>
-        <tbody>{[[adversaire, 0, e.lui], [moi, 1, e.moi]].map(([j, place, x]) => (
+        <tbody>{lignes.map(([j, place, x]) => (
           <tr key={place}><th scope="row"><Plaque nom={j.pseudo} place={place}/></th><td className={x.gain ? "plus" : undefined}>{signe(x.gain)}</td><td className={x.perte ? "moins" : undefined}>{signe(-x.perte)}</td></tr>
         ))}</tbody>
       </table>
@@ -90,12 +91,15 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
   const enRivalite = rivalite || initial?.type === "rivalite", textes = ACTIONS[action], panneau = action !== "creer";
   const [f, setF] = useState(() => ({ mode: "501", manches: 1, type: "drix", ...initial, ...(enRivalite && { type: "rivalite" }) }));
   const [enCours, envoyer] = useEnvoi(), [erreur, setErreur] = useState(null), [quandMeme, setQuandMeme] = useState(false);
-  const vivant = useVivant(), ouvertA = useRef(0), titre = useRef(null), fermer = useRef(onFermer);
+  const vivant = useVivant(), ouvertA = useRef(0), premierEssai = useRef(null), titre = useRef(null), fermer = useRef(onFermer);
+  const [venu] = useState(() => document.activeElement);   // le bouton touché, retenu avant que l'écran du dessous se fige
   const communs = useLecture(cleDe(moi, adversaire.id, "communs"), () => lireDuelsCommuns(moi.id, adversaire.id));
   // Après un match, les DRIX reçus datent d'AVANT ce match : on les relit pour la revanche.
   const duo = useLecture(cleDe(moi, adversaire.id, "drix-duo"), () => lireDrixDes([moi.id, adversaire.id]), action === "revanche");
   const attente = action === "revanche" && duo.etat !== "erreur" && !duo.frais && !duo.ancien, aJour = (j) => (action === "revanche" ? { ...j, drix: duo.frais ? duo.valeur[j.id] ?? null : null } : j);
   const M = aJour(moi), A = aJour(adversaire);
+  // Celui qui lance est à droite. En modifiant un match que l'AUTRE a lancé, je garde ma place du match : à gauche.
+  const maPlace = action === "modifier" && duel ? placeDe(duel, String(duel.defie_id) === String(moi.id) ? 1 : 0) : 1;
 
   useEffect(() => { fermer.current = () => { if (!enCours) onFermer?.(); }; });
   useEffect(() => { ouvertA.current = performance.now(); }, []);
@@ -106,8 +110,9 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
     const touche = (e) => { if (e.key === "Escape" && !document.querySelector("[role=alertdialog]")) { e.preventDefault(); fermer.current(); } };
     const sortir = inscrireFenetre(() => fermer.current());
     document.addEventListener("keydown", touche);
-    return () => { sortir(); document.removeEventListener("keydown", touche); };
-  }, [panneau]);
+    // Le clavier retrouve le bouton d'où il venait. Les réglages, eux, remplacent l'écran : ce bouton n'existe plus.
+    return () => { sortir(); document.removeEventListener("keydown", touche); requestAnimationFrame(() => { if (venu?.isConnected && document.activeElement === document.body) venu.focus({ preventScroll: true }); }); };
+  }, [panneau, venu]);
 
   const lancer = () => {
     if (performance.now() - ouvertA.current < 400) return;   // le deuxième coup d'un double appui sur l'écran d'avant
@@ -115,9 +120,12 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
       setErreur(null);
       try {
         if (action === "creer" && !quandMeme && await dejaOuvert(moi.id, adversaire.id)) { communs.relire(); return; }
-        const r = await (action === "modifier" ? modifierDuel({ duel, moi, adversaire, ...f }) : creerDuel({ moi, adversaire, ...f }));
+        const depuis = premierEssai.current;
+        premierEssai.current ??= Date.now();
+        const r = await (action === "modifier" ? modifierDuel({ duel, ...f }) : creerDuel({ moi, adversaire, depuis, ...f }));
         if (!panneau || !vivant.current) window.dpToast?.(vivant.current ? `Match créé contre ${adversaire.pseudo}` : `Match créé contre ${adversaire.pseudo} : retrouve-le dans Rivalité`, "success");
-        if (vivant.current) onPret(r);
+        // Parti ailleurs pendant la création : le prochain Cricket ouvert depuis les jeux ne doit pas repartir sur ce duel.
+        if (vivant.current) onPret(r); else oublierDefiCricket(r.duel.id);
       } catch (e) { setErreur(motif(e, textes.echec)); }
     });
   };
@@ -131,9 +139,10 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
         <h1 className="du-titre" ref={titre} tabIndex={-1}>{textes.titre}</h1>
       </div>
       <div className="pr-duel">
-        <Cote joueur={A} place={0} attente={attente} onVoirProfil={onVoirProfil}/>
+        {maPlace === 0 && <Cote joueur={M} place={0} attente={attente}/>}
+        <Cote joueur={A} place={1 - maPlace} attente={attente} onVoirProfil={onVoirProfil}/>
         <Illustration nom="choc" className="pr-choc" sizes="140px" prioritaire/>
-        <Cote joueur={M} place={1} attente={attente}/>
+        {maPlace === 1 && <Cote joueur={M} place={1} attente={attente}/>}
       </div>
       {ouverts.length ? (
         <div className="pr-pile">
@@ -152,7 +161,7 @@ export const ReglagesDuel = ({ action = "creer", moi, adversaire, initial, duel 
               <ChevronDown size={22} aria-hidden="true"/></label>
             <p className="pr-ligne du-cadre"><Target size={24} aria-hidden="true"/><span>Sortie en double</span></p>
           </>)}
-          {e && <Enjeux e={e} attente={attente} moi={M} adversaire={A}/>}
+          {e && <Enjeux e={e} attente={attente} lignes={[[A, 1 - maPlace, e.lui], [M, maPlace, e.moi]].sort((a, b) => a[1] - b[1])}/>}
           {note && <p className="pr-note">{note}</p>}
           <FaceAFace lecture={communs} moi={moi} adversaire={adversaire} onVoirProfil={onVoirProfil}/>
           {onEnLigne && <button type="button" className="pf-lien pr-enligne" onClick={onEnLigne}><Wifi size={20} aria-hidden="true"/>À distance ? Jouer en ligne</button>}
