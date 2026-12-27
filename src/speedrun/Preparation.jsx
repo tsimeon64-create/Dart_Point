@@ -13,15 +13,15 @@ const REGLES = {
   finish: {
     but: "Termine chaque score sur un double.",
     points: [
-      ["Le jeu", "3 fléchettes au plus. Toute combinaison juste compte, et le bull est un double."],
-      ["Le chrono", "De GO à la 5ᵉ sortie juste, 0,6 s d'affichage après chaque sortie comprises."],
+      ["Le jeu", "3 fléchettes au plus, toute sortie juste compte. Le bull est un double."],
+      ["Le chrono", "De GO à la 5ᵉ sortie. Les 0,6 s entre deux sorties comptent."],
       ["Une erreur", "Touches bloquées 0,9 s. Le chrono continue."],
     ],
   },
   scoreur: {
     but: "Une volée s'affiche : tape le score restant.",
     points: [
-      ["Le jeu", "Pars de 501. Compte les 3 fléchettes, enlève-les, et tape le reste, jusqu'à 0."],
+      ["Le jeu", "Pars de 501, enlève la volée et tape le reste, jusqu'à 0."],
       ["Le chrono", "De GO jusqu'au dernier 0."],
       ["Une erreur", "3 secondes de plus, et la même question reste."],
     ],

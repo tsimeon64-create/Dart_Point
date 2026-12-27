@@ -4,11 +4,10 @@
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Illustration } from "../refonte/Illustration";
-import { texteDuree } from "../refonte/defisJour.js";
 import { compte } from "../profil/formats.js";
 import { Course } from "./Course";
 import { Details, Temps3 } from "./Details";
-import { Action, Ecran, RetourDefis } from "./Pieces";
+import { Action, Ecran, GrosTemps, RetourDefis } from "./Pieces";
 import { bilanDe } from "./resume.js";
 import { sortiesLibres } from "./finish.js";
 import { JEUX, decaler } from "./jeux.js";
@@ -27,7 +26,7 @@ export const Libre = ({ auxDefis }) => {
       <div className="sr-bilan-haut">
         <p className="sr-banniere">Entraînement libre</p>
         <h1 className="sr-termine" tabIndex={-1}>{JEUX[b.cle].nom}</h1>
-        <p className="sr-gros">{texteDuree(b.officiel)}</p>
+        <GrosTemps ms={b.officiel}/>
         <p className="sr-sous">{compte(b.nb, b.cle === "finish" ? "sortie" : "volée")} · {compte(b.erreurs, "erreur")}</p>
         <p className="sr-sous">Rien n'est enregistré, tu peux recommencer autant que tu veux.</p>
       </div>

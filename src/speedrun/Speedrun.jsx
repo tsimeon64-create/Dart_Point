@@ -42,13 +42,15 @@ export const Speedrun = ({ cle, joueur, aller, auxDefis, onDrix }) => {
       sinon(lireTentative(autre.cle, id, autre.jour())).then((l) => garder(() => setLu((x) => ({ ...x, autreLibre: l === null }))));
     }
   }, [cle, id, jour, J]);
-  useEffect(() => { lire(); }, [lire]);
+  // Relu aussi dès que mon temps est enregistré : ma place au classement en dépend.
+  const range = fin?.etat === "ok";
+  useEffect(() => { lire(); }, [lire, range]);
 
   // Le résultat encore sur ce téléphone : on suit son envoi, et on le relance s'il attendait.
   const nom = fin?.e.nom ?? null;
   useEffect(() => {
     if (!nom) return undefined;
-    const sortir = suivre(nom, (r) => { setFin({ etat: r.etat, e: r.e }); if (r.etat === "ok") lire(); });
+    const sortir = suivre(nom, (r) => setFin({ etat: r.etat, e: r.e }));
     if (!resultatLocal(cle, id, jour)?.fini) enregistrer(nom);
     return sortir;
   }, [nom]); // eslint-disable-line react-hooks/exhaustive-deps

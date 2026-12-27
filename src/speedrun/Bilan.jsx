@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Illustration } from "../refonte/Illustration";
-import { texteDuree, texteTemps } from "../refonte/defisJour.js";
+import { texteTemps } from "../refonte/defisJour.js";
 import { compte, rangEcrit } from "../profil/formats.js";
 import { recordDe } from "./resume.js";
 import { Details, Temps3 } from "./Details";
-import { Action, Ecran, JouerA, RetourDefis, VoirClassement } from "./Pieces";
+import { Action, Ecran, GrosTemps, JouerA, RetourDefis, VoirClassement } from "./Pieces";
 import { JEUX, heureDeFin, jourFini } from "./jeux.js";
 
 // L'état de l'envoi et les +5, toujours à la même place : rien ne vient couvrir le titre.
@@ -34,7 +34,7 @@ export const Bilan = ({ b, joueur, envoi, vu, onVu, autreTemps, inscrit, classem
         <p className="sr-banniere">{J.nom}</p>
         <Illustration nom="sr-coupe" className="sr-coupe" sizes="(min-width: 768px) 260px, 170px" prioritaire/>
         <h1 className="sr-termine" tabIndex={-1} ref={titre}>Défi terminé</h1>
-        <p className="sr-gros">{texteDuree(b.officiel)}</p>
+        <GrosTemps ms={b.officiel}/>
         <p className="sr-sous">{compte(b.nb, unite)} · {compte(b.erreurs, "erreur")}</p>
         {moi && <p className="sr-rang"><b>{rangEcrit(moi.rang)}</b> sur {total}, classement {jourFini(b.cle, b.jour) ? "définitif" : "provisoire"}</p>}
         {r?.battu && <p className="sr-record"><Illustration nom="sr-medaille" sizes="40px"/><span><b>Record personnel battu !</b><small>Avant : {texteTemps(r.avant)}{b.cle === "scoreur" && `, en ${b.nb} volées`}</small></span></p>}
