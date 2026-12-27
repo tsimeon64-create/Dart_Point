@@ -201,6 +201,9 @@ export const Indicateurs = ({ s }) => {
 
 export const Pastille = ({ gagne }) => <span className={`pf-vd ${gagne ? "v" : "d"}`} aria-hidden="true">{gagne ? "V" : "D"}</span>;
 
+// L'issue d'un match, avec le blason de victoire. Muette : « Victoire » ou « Défaite » est écrit à côté.
+export const Issue = ({ gagne }) => <span className="pf-issue"><Pastille gagne={gagne}/>{gagne && <Illustration nom="blason-victoire" sizes="24px"/>}</span>;
+
 // « Du 3 nov. au 14 nov. 2026 » : les pastilles se lisent dans cet ordre, de gauche à droite.
 const periodeEcrite = (de, a) => {
   if (!de || !a) return "Le plus récent à droite";

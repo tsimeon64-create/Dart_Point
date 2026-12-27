@@ -23,8 +23,9 @@ export const rangEcrit = (position) => (position === 1 ? "1ᵉʳ" : `${nombre(po
 export const dateCourte = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "date inconnue");
 export const dateLongue = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "date inconnue");
 
-const minuit = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-export const joursDepuis = (t, maintenant = Date.now()) => Math.max(0, Math.round((minuit(maintenant) - minuit(t)) / JOUR));
+// Le début du jour, `n` jours avant : « 30 jours » = aujourd'hui et les 29 jours d'avant, en entier.
+export const debutJour = (t, n = 0) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d.getTime(); };
+export const joursDepuis = (t, maintenant = Date.now()) => Math.max(0, Math.round((debutJour(maintenant) - debutJour(t)) / JOUR));
 
 // Le vrai délai : « aujourd'hui », « hier », « il y a 40 jours », « il y a 3 mois ».
 export const delai = (t, maintenant = Date.now()) => {

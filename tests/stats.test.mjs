@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { calculerStats, moyennePossible, sortiesFrequentes, vueDuel } from "../src/profil/statsJoueur.js";
 import { JOUR, dateCourte } from "../src/profil/formats.js";
 import * as C from "../src/stats/calculs.js";
+import { bilanMatch } from "../src/duel/bilan.js";
 
 let n = 0;
 const test = (nom, f) => { f(); n++; console.log("ok -", nom); };
@@ -124,10 +125,63 @@ test("9 premières fléchettes : on additionne, on ne fait pas une moyenne de mo
   const m = C.neufPremieres(vues([duel({ manches: [manche(true, { moi: { f9_pts: 180, f9_flech: 9 } }), manche(true, { moi: { f9_pts: 100, f9_flech: 6 } }), manche(true)] })]), "Moi"); assert.deepEqual(m, { valeur: 56, manches: 2 });
 });
 test("tranches : exclusives, « 0 à 59 » par différence, manche mal mesurée laissée de côté", () => {
-  const enLigne = manche(true, { moi: { "80plus": undefined, "60plus": undefined } }), t = C.tranches(vues([duel({ manches: [manche(true), manche(false, { moi: { 180: 2, volees: 12 } }), enLigne] })]), "Moi");
+  const enLigne = manche(true, { moi: { "80plus": undefined, "60plus": undefined } }), t = C.tranches(vues([duel({ manches: [manche(true), manche(false, { moi: { 180: 2, volees: 12, flech: 36 } }), enLigne] })]), "Moi");
   assert.deepEqual(t.liste.map((x) => x.n), [6 + 6, 4, 2, 2, 0, 2]); assert.deepEqual([t.volees, t.manches, t.sans], [22, 2, 1]); assert.equal(t.liste.reduce((a, x) => a + x.n, 0), t.volees);
   assert.equal(C.tranches(vues([duel({ manches: [enLigne] })]), "Moi"), null);
-  assert.equal(C.tranches(vues([duel({ manches: [manche(true, { moi: { volees: 3 } })] })]), "Moi").liste[0].n, 0, "jamais négatif");
+  assert.equal(C.tranches(vues([duel({ manches: [manche(true, { moi: { volees: 3, flech: 9 } })] })]), "Moi").liste[0].n, 0, "jamais négatif");
+});
+// ── Un même match, trois écrans : la fin du match, sa fiche, « Mes statistiques » ──
+// Volées jouées à la suite, joueur contre joueur : 60 = une volée de 3 fléchettes, [40, 1] = une sortie dès la
+// 1re, [0, 2, "bust"] = une volée perdue. Même détail de manche que buildMancheDetail (AppJeux.jsx).
+const jouer = (volees, { premier = 1, passages = true, depart = 501 } = {}) => {
+  const j = ["Moi", "Rival"].map((nom) => ({ nom, tours: [], flechettes: 0, totalPoints: 0, busts: 0, manchesGagnees: 0 })), manches = []; let gagnantIdx = null, actif = 0, ici = [];
+  const neuve = () => { ici = j.map(() => ({ tours: [], fl: 0, busts: 0, reste: depart })); }; neuve();
+  for (const x of volees) {
+    assert.equal(gagnantIdx, null, "le match est déjà fini"); const [v, fl = 3, bust] = [x].flat(), p = ici[actif], g = j[actif]; p.fl += fl; g.flechettes += fl;
+    if (bust) { p.busts++; g.busts++; } else { p.tours.push(v); g.tours.push(v); g.totalPoints += v; p.reste -= v; }
+    if (p.reste) { actif = 1 - actif; continue; }
+    const m = { winner: g.nom, loser: j[1 - actif].nom, reste_loser: ici[1 - actif].reste, winner_finish: v, winner_dbl: null };
+    [[p, "winner"], [ici[1 - actif], "loser"]].forEach(([c, cote]) => {
+      const nb = (a, b) => c.tours.filter((t) => t >= a && t <= b).length, pts = c.tours.reduce((a, b) => a + b, 0);
+      const champs = { volees: Math.round(c.fl / 3), flech: c.fl, moy: c.fl ? Math.round((pts / c.fl) * 300) / 100 : 0, 180: nb(180, 180), "140plus": nb(140, 179), "100plus": nb(100, 139), "80plus": nb(80, 99), "60plus": nb(60, 79), 26: nb(26, 26), max: Math.max(0, ...c.tours), checkout_attempts: 0, ...(passages ? { passages: c.tours.length + c.busts } : {}) };
+      Object.entries(champs).forEach(([k, x2]) => { m[`${cote}_${k}`] = x2; });
+    });
+    manches.push(m); g.manchesGagnees++; neuve(); if (g.manchesGagnees === premier) gagnantIdx = actif; else actif = manches.length % 2;
+  }
+  return { noms: ["Moi", "Rival"], joueurs: j, manches, gagnantIdx, scores: j.map((x) => x.manchesGagnees), moyennes: j.map((x) => (3 * x.totalPoints) / x.flechettes) };
+};
+const totaux = (m) => [0, 1].map((i) => {
+  const d = duel({ gagne: m.gagnantIdx === 0, manches: m.manches, score_challenger: m.moyennes[0], score_defie: m.moyennes[1], score_manches_challenger: m.scores[0], score_manches_defie: m.scores[1] });
+  const s = calculerStats({ duels: [d], id: [MOI, RIVAL][i], pseudo: m.noms[i], maintenant: T }), t = C.tranches(s.vues, m.noms[i]), x = C.moyenneExacte(s.vues, m.noms[i]);
+  const de = (f) => [f.volees, f.flechettes, Math.round(f.points)];
+  return { fin: de(bilanMatch(m).stats[i]), relu: de(bilanMatch({ ...m, joueurs: null }).stats[i]), stats: de(s.scoring), exact: [t.volees, x.flechettes, x.points], tranches: t.liste.map((l) => l.n), somme: t.liste.reduce((a, l) => a + l.n, 0), bas: m.joueurs[i].tours.filter((v) => v < 60).length + m.joueurs[i].busts, s };
+});
+const NUL = [0, 3], RATE = [0, 3, "bust"];
+const MATCHS = {
+  "sortie dès la 1re fléchette": [[100, 60, 100, 60, 81, 60, 100, 60, 80, 60, [40, 1]]],
+  "sortie à la 2e": [[100, 60, 100, 60, 81, 60, 100, 60, 80, 60, [40, 2]]],
+  "sortie à la 3e": [[100, 60, 100, 60, 81, 60, 100, 60, 80, 60, 40]],
+  "volée nulle et bust de 3 fléchettes": [[180, 60, 180, 26, NUL, 100, 101, RATE, RATE, 140, [40, 2]]],
+  "gagné par l'autre": [[60, 180, 60, 180, 45, 101, RATE, [40, 1]]],
+  "premier à 2, quatre sorties courtes": [[180, 60, 180, 60, 101, 60, [40, 1], /* 2 */ 140, 60, 140, 60, 140, 60, 41, 60, [40, 2], /* 3 */ 180, 26, 180, 26, 101, 26, [40, 1]], { premier: 2 }],
+};
+test("même match : volées, fléchettes et points identiques à la fin du match, dans sa fiche et dans les stats", () => {
+  for (const passages of [true, false]) for (const [nom, [volees, o]] of Object.entries(MATCHS)) totaux(jouer(volees, { ...o, passages })).forEach((x, i) => {
+    const ou = `${nom}, joueur ${i}, passages ${passages}`;
+    assert.deepEqual(x.stats, x.fin, `calculerStats : ${ou}`); assert.deepEqual(x.relu, x.fin, `match relu : ${ou}`); assert.deepEqual(x.exact, x.fin, `tranches et moyenne exacte : ${ou}`);
+    assert.deepEqual([x.somme, x.tranches[0]], [x.fin[0], x.bas], `somme des tranches, « 0 à 59 » : ${ou}`);
+  });
+});
+test("un bust en 1 ou 2 fléchettes : exact avec « passages » ; sans ce champ, la fiche et les stats disent encore la même chose", () => {
+  const volees = [180, 60, 180, 60, 101, 60, [0, 1, "bust"], 60, [0, 2, "bust"], 60, [0, 1, "bust"], 60, [40, 1]];
+  const [avec] = totaux(jouer(volees)), [sans] = totaux(jouer(volees, { passages: false }));
+  assert.deepEqual([avec.fin, avec.relu, avec.stats, avec.exact, avec.somme, avec.tranches[0]], [[7, 14, 501], [7, 14, 501], [7, 14, 501], [7, 14, 501], 7, 4]);
+  assert.deepEqual([sans.relu, sans.stats, sans.exact, sans.somme], [[5, 14, 501], [5, 14, 501], [5, 14, 501], 5]);   // un vieux match : 14 fléchettes = 5 volées au moins
+});
+test("compter les vraies volées ne change pas les points par volée : mêmes poids que la vue SQL des bots", () => {
+  const m = jouer(...[MATCHS["premier à 2, quatre sorties courtes"]][0]), [{ s }] = totaux(m); let points = 0, poids = 0;
+  m.manches.forEach((x) => { const c = x.winner === "Moi" ? "winner" : "loser"; points += x[`${c}_moy`] * x[`${c}_volees`]; poids += x[`${c}_volees`]; });
+  assert.equal(s.moyVolee.valeur, points / poids); assert.notEqual(s.scoring.volees, poids);
 });
 test("records : mêmes valeurs que calculerStats, avec le bon match, et la première fois en cas d'égalité", () => {
   const l = [duel({ jours: 1, score_challenger: 50 }), duel({ jours: 5, score_challenger: 62, manches: [manche(false), manche(true, { moi: { moy: 71, 180: 2 } }), manche(true)] }), duel({ jours: 9, score_challenger: 62 }), duel({ jours: 9, score_challenger: 30, gagne: false })];

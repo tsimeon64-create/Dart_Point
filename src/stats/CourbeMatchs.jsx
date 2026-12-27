@@ -56,7 +56,7 @@ const Trace = ({ mesure, points, nb, largeur, choisi, survol }) => {
 
 export const Progression = ({ page, mode, vues, avant, mouvements, pseudo, periode, onOuvrir, versDrix }) => {
   const [voulue, setVoulue] = useEtatEcran(page, "mesure", "drix"), [match, setMatch] = useEtatEcran(page, "point", null), [tableau, setTableau] = useEtatEcran(page, "tableau", false);
-  const [cadre, poser, largeur] = useLargeur(), [survol, setSurvol] = useState(null);
+  const [cadre, poser, largeur] = useLargeur(), [survol, setSurvol] = useState(null), [curseur, setCurseur] = useState(false);
   const possibles = Object.entries(MESURES).filter(([m]) => !estCricket(mode) || m === "drix" || m === "victoires"), mesure = possibles.some(([m]) => m === voulue) ? voulue : "drix";
   const points = useMemo(() => pointsCourbe(mesure, { vues, avant, mouvements: mouvements.valeur?.mouvements, pseudo }), [mesure, vues, avant, mouvements.valeur, pseudo]);
   const trouve = points.findIndex((p) => p.vue.id === match), i = trouve >= 0 ? trouve : points.length - 1, p = points[i], m = MESURES[mesure];
@@ -73,7 +73,7 @@ export const Progression = ({ page, mode, vues, avant, mouvements, pseudo, perio
   };
   const attend = mesure === "drix" && mouvements.etat !== "ok", manquants = vues.length - points.length;
   const valeurDe = (x) => `${ecrire(mesure, x.v)}${m.unite === "%" ? "" : ` ${m.unite}`}`;
-  const precision = (x) => (mesure === "drix" ? `${signe(x.variation)} DRIX dans ce match` : mesure === "victoires" ? `${compte(x.bons, "victoire")} sur ${compte(x.sur, "match")}` : mesure === "sortie" ? `${compte(x.bons, "sortie réussie", "sorties réussies")} sur ${nombre(x.sur)} volées à portée` : mesure === "neuf" ? `sur ${compte(x.sur, "manche mesurée", "manches mesurées")}` : null);
+  const precision = (x) => (mesure === "drix" ? `${signe(x.variation)} DRIX dans ce match` : mesure === "victoires" ? `${compte(x.bons, "victoire")} sur ${compte(x.sur, "match")}` : mesure === "sortie" ? `${compte(x.bons, "sortie réussie", "sorties réussies")} sur ${compte(x.sur, "volée")} à portée` : mesure === "neuf" ? `sur ${compte(x.sur, "manche mesurée", "manches mesurées")}` : null);
   return (
     <Carte titre="Progression" icone={TrendingUp} coin={
       <select className="pf-saisie st-mesure" aria-label="Mesure affichée sur la courbe" value={mesure} onChange={(e) => setVoulue(e.target.value)}>{possibles.map(([cle, x]) => <option key={cle} value={cle}>{x.nom}</option>)}</select>}>
@@ -83,13 +83,14 @@ export const Progression = ({ page, mode, vues, avant, mouvements, pseudo, perio
         : !p ? <p className="pf-leg st-rien">{mesure === "drix" ? "Aucun match classé sur cette période." : mesure === "neuf" ? "Les 9 premières fléchettes ne sont pas encore mesurées sur ces matchs." : "Cette mesure n'existe pas sur ces matchs."}</p>
           : (<>
             <div ref={poser} className="st-courbe" role="slider" tabIndex={0} aria-label={`${m.nom}, ${periode} : choisir un match`} aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={i + 1}
-              aria-valuetext={`Match ${p.n}, ${dateCourte(p.vue.date)}, ${resultat(p.vue)}, ${valeurDe(p)}`} onKeyDown={clavier} onClick={(e) => aller(proche(e))}
+              aria-valuetext={`Match ${p.n}, ${dateCourte(p.vue.date)}, ${resultat(p.vue)}, ${valeurDe(p)}${precision(p) ? `, ${precision(p)}` : ""}`} onKeyDown={clavier} onClick={(e) => aller(proche(e))} onFocus={() => setCurseur(true)} onBlur={() => setCurseur(false)}
               onPointerMove={(e) => { if (e.pointerType === "mouse") setSurvol(proche(e)); }} onPointerLeave={() => setSurvol(null)}>
               <Trace mesure={mesure} points={points} nb={vues.length} largeur={largeur} choisi={i} survol={survol}/>
             </div>
             <div className="st-point">
               <button type="button" className="rf-icone" aria-label="Match précédent" disabled={i === 0} onClick={() => aller(i - 1)}><ChevronLeft size={24} aria-hidden="true"/></button>
-              <p aria-live="polite"><b>{valeurDe(p)}</b><span>M{p.n} · {dateCourte(p.vue.date)}</span><span>{resultat(p.vue)}</span>{precision(p) && <small>{precision(p)}</small>}</p>
+              {/* Au curseur, aria-valuetext dit déjà tout ; les deux boutons, eux, n'ont que cette annonce. */}
+              <p aria-live={curseur ? "off" : "polite"}><b>{valeurDe(p)}</b><span>M{p.n} · {dateCourte(p.vue.date)}</span><span>{resultat(p.vue)}</span>{precision(p) && <small>{precision(p)}</small>}</p>
               <button type="button" className="rf-icone" aria-label="Match suivant" disabled={i === points.length - 1} onClick={() => aller(i + 1)}><ChevronRight size={24} aria-hidden="true"/></button>
             </div>
             <button type="button" className="rf-bouton contour plein" onClick={() => onOuvrir(p.vue)}>Voir le match</button>

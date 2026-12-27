@@ -19,7 +19,7 @@ export const Objectif = ({ objectif, f }) => {
   return (
     <div className="st-objectif">
       <p><b>{propose ? "Objectif proposé" : "Mon objectif"} : {pourcent(valeur)}</b>
-        <small>{f.essais > 0 ? (atteint ? "Atteint sur ces matchs." : `Sur ces ${nombre(f.essais)} volées, il faudrait ${compte(Math.ceil((valeur * f.essais) / 100), "sortie", "sorties")}.`) : "Il se comptera dès tes prochaines volées à portée de sortie."}</small></p>
+        <small>{f.essais > 0 ? (atteint ? "Atteint sur ces matchs." : `${f.essais === 1 ? "Sur cette volée" : `Sur ces ${nombre(f.essais)} volées`}, il faudrait ${compte(Math.ceil((valeur * f.essais) / 100), "sortie", "sorties")}.`) : "Il se comptera dès tes prochaines volées à portée de sortie."}</small></p>
       <button type="button" className="rf-icone" aria-label={`Baisser l'objectif, ${pourcent(valeur)} maintenant`} disabled={valeur <= 1} onClick={() => changer(valeur - 1)}><Minus size={20} aria-hidden="true"/></button>
       <button type="button" className="rf-icone" aria-label={`Monter l'objectif, ${pourcent(valeur)} maintenant`} disabled={valeur >= 100} onClick={() => changer(valeur + 1)}><Plus size={20} aria-hidden="true"/></button>
     </div>

@@ -3,10 +3,10 @@ import { ChevronRight, CircleDot, Flag, Target, Trophy } from "lucide-react";
 import { Blason } from "../classement/Blason";
 import { GRADE_MAX, gradeDe, progressionDe } from "../classement/grades.js";
 import { VIDE, compte, nombre, pourcent, rangEcrit } from "../profil/formats.js";
-import { entre, estCricket } from "./calculs.js";
+import { estCricket } from "./calculs.js";
 import { Coach } from "./Coach";
 import { Progression } from "./CourbeMatchs";
-import { Ecart } from "./Pieces";
+import { Avant, Ecart } from "./Pieces";
 
 // Ce qui est vrai AUJOURD'HUI, quelle que soit la période : c'est écrit, et la carte est à part.
 const CarteDrix = ({ joueur, rang, saison, setPage }) => {
@@ -42,7 +42,7 @@ const QuatreChiffres = ({ s, e, precedents, mode, aller }) => {
         <Chiffre icone={Flag} valeur={pourcent(f.taux)} nom="Finitions" sur={f.essais ? `${nombre(f.conclues)} sur ${compte(f.essais, "volée")}` : rien} ecart={<Ecart v={e?.sortie} unite="pts"/>} onClick={() => aller("finitions")}/>
         <Chiffre icone={CircleDot} valeur={nombre(f.meilleur)} nom="Meilleure sortie" sur={f.meilleur ? `sur ${compte(f.total, "sortie")}` : rien} onClick={() => aller("finitions")}/>
       </div>
-      {precedents && <p className="pf-mini st-sous">Écarts comparés {`aux ${compte(precedents.duels.length, "match")} d'avant, ${entre(precedents.debut, precedents.fin)}`}.</p>}
+      <Avant precedents={precedents} ecarts={Object.values(e || {})} classe="st-sous"/>
     </div>
   );
 };

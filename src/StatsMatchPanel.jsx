@@ -20,18 +20,19 @@ const TRANCHES = [["Moins de 30", (o) => o.moins30], ["26 exactement", (o) => o.
 const val = (o, f) => { const v = f(o || {}); return v === null || v === undefined || v === "" ? "—" : v; };
 const moyenne = (n) => (n ? nombre(n, 1) : null);
 const pourcent = (o) => (o && o.total ? `${Math.round(o.pct)} % (${o.gagnes}/${o.total})` : null);
+// Les rôles font lire ces lignes comme un tableau : chaque chiffre est annoncé avec son joueur et sa mesure.
 const Ligne = ({ label, lire, a, b }) => (
-  <div style={{ ...COLONNES, alignItems: "center", padding: "6px 0", borderBottom: "1px solid #ffffff0d" }}>
-    <div style={{ textAlign: "right", fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>{val(a, lire)}</div>
-    <div style={{ textAlign: "center", fontSize: 13, color: GRIS }}>{label}</div>
-    <div style={{ textAlign: "left", fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>{val(b, lire)}</div>
+  <div role="row" style={{ ...COLONNES, alignItems: "center", padding: "6px 0", borderBottom: "1px solid #ffffff0d" }}>
+    <div role="cell" style={{ textAlign: "right", fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>{val(a, lire)}</div>
+    <div role="rowheader" style={{ textAlign: "center", fontSize: 13, color: GRIS }}>{label}</div>
+    <div role="cell" style={{ textAlign: "left", fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>{val(b, lire)}</div>
   </div>
 );
 const EnTete = ({ nomA, nomB, couleurA, couleurB }) => (
-  <div style={{ ...COLONNES, marginBottom: 5 }}>
-    <div style={{ textAlign: "right", fontWeight: 800, fontSize: 14, overflowWrap: "anywhere", color: couleurA }}>{nomA}</div>
-    <div />
-    <div style={{ textAlign: "left", fontWeight: 800, fontSize: 14, overflowWrap: "anywhere", color: couleurB }}>{nomB}</div>
+  <div role="row" style={{ ...COLONNES, marginBottom: 5 }}>
+    <div role="columnheader" style={{ textAlign: "right", fontWeight: 800, fontSize: 14, overflowWrap: "anywhere", color: couleurA }}>{nomA}</div>
+    <div role="cell" />
+    <div role="columnheader" style={{ textAlign: "left", fontWeight: 800, fontSize: 14, overflowWrap: "anywhere", color: couleurB }}>{nomB}</div>
   </div>
 );
 
@@ -76,21 +77,23 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
       </div>
 
       {onglet === "match" ? (<>
-        {enTete}
-        <Ligne label="Manches" lire={(o) => o.manchesGagnees} a={sa} b={sb2} />
-        <Ligne label="Moyenne" lire={(o) => moyenne(o.moyenne)} a={sa} b={sb2} />
-        <Ligne label="Moyenne des 9 premières fléchettes" lire={(o) => moyenne(o.first9)} a={sa} b={sb2} />
-        <Ligne label="Fléchettes" lire={(o) => o.flechettes || null} a={sa} b={sb2} />
-        <Ligne label="Volées" lire={(o) => o.volees || null} a={sa} b={sb2} />
-        <Ligne label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={sa} b={sb2} />
-        {TRANCHES.map(([label, lire]) => <Ligne key={label} label={label} lire={lire} a={sa} b={sb2} />)}
-        <Ligne label="Plus grosse sortie" lire={(o) => o.highFinish || null} a={sa} b={sb2} />
-        <Ligne label="Sorties à 100 et plus" lire={(o) => o.finishs100} a={sa} b={sb2} />
-        <Ligne label="Meilleure manche" lire={(o) => (o.meilleureManche ? `${o.meilleureManche} fléch.` : null)} a={sa} b={sb2} />
-        <Ligne label="Pire manche" lire={(o) => (o.pireManche ? `${o.pireManche} fléch.` : null)} a={sa} b={sb2} />
-        <Ligne label="Réussite en fermeture" lire={(o) => (o.checkout && o.checkout.tentatives ? `${Math.round(o.checkout.pct)} % (${o.checkout.reussis}/${o.checkout.tentatives})` : null)} a={sa} b={sb2} />
-        <Ligne label="Manches gagnées en commençant" lire={(o) => pourcent(o.keep)} a={sa} b={sb2} />
-        <Ligne label="Manches gagnées sans commencer" lire={(o) => pourcent(o.brk)} a={sa} b={sb2} />
+        <div role="table" aria-label="Chiffres du match">
+          {enTete}
+          <Ligne label="Manches" lire={(o) => o.manchesGagnees} a={sa} b={sb2} />
+          <Ligne label="Moyenne" lire={(o) => moyenne(o.moyenne)} a={sa} b={sb2} />
+          <Ligne label="Moyenne des 9 premières fléchettes" lire={(o) => moyenne(o.first9)} a={sa} b={sb2} />
+          <Ligne label="Fléchettes" lire={(o) => o.flechettes || null} a={sa} b={sb2} />
+          <Ligne label="Volées" lire={(o) => o.volees || null} a={sa} b={sb2} />
+          <Ligne label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={sa} b={sb2} />
+          {TRANCHES.map(([label, lire]) => <Ligne key={label} label={label} lire={lire} a={sa} b={sb2} />)}
+          <Ligne label="Meilleure sortie" lire={(o) => o.highFinish || null} a={sa} b={sb2} />
+          <Ligne label="Sorties à 100 et plus" lire={(o) => o.finishs100} a={sa} b={sb2} />
+          <Ligne label="Meilleure manche" lire={(o) => (o.meilleureManche ? `${o.meilleureManche} fléch.` : null)} a={sa} b={sb2} />
+          <Ligne label="Pire manche" lire={(o) => (o.pireManche ? `${o.pireManche} fléch.` : null)} a={sa} b={sb2} />
+          <Ligne label="Réussite en fermeture" lire={(o) => (o.checkout && o.checkout.tentatives ? `${Math.round(o.checkout.pct)} % (${o.checkout.reussis}/${o.checkout.tentatives})` : null)} a={sa} b={sb2} />
+          <Ligne label="Manches gagnées en commençant" lire={(o) => pourcent(o.keep)} a={sa} b={sb2} />
+          <Ligne label="Manches gagnées sans commencer" lire={(o) => pourcent(o.brk)} a={sa} b={sb2} />
+        </div>
         {incomplet && (
           <div style={{ fontSize: 13, color: GRIS, marginTop: 9, lineHeight: 1.5 }}>
             La moyenne des 9 premières fléchettes, les volées de 120 à 139 et de 170 à 179, et qui commençait chaque manche n&apos;étaient pas enregistrés pour cette partie :
@@ -123,15 +126,17 @@ export const PanneauStatsMatch = ({ manches = [], stats = null, nomA, nomB, coul
               <div style={{ fontSize: 14, fontWeight: 800, color: "#fbbf24", marginBottom: 7, textAlign: "center" }}>
                 Manche {idxSel + 1} — gagnée par {m.winner || "?"}
               </div>
-              {enTete}
-              <Ligne label="Moyenne" lire={(o) => moyenne(o.moyenne)} a={ma} b={mb} />
-              <Ligne label="Moyenne des 9 premières fléchettes" lire={(o) => moyenne(o.first9)} a={ma} b={mb} />
-              <Ligne label="Fléchettes" lire={(o) => o.flechettes || null} a={ma} b={mb} />
-              <Ligne label="Volées" lire={(o) => o.volees || null} a={ma} b={mb} />
-              <Ligne label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={ma} b={mb} />
-              {TRANCHES.map(([label, lire]) => <Ligne key={label} label={label} lire={lire} a={ma} b={mb} />)}
-              <Ligne label="Réussite en fermeture" lire={(o) => (o.checkout && o.checkout.tentatives ? `${o.checkout.reussis}/${o.checkout.tentatives}` : null)} a={ma} b={mb} />
-              <Ligne label="Fin de manche" lire={(o) => (o.finish ? `sortie ${o.finish}` : (o.reste ? `reste ${o.reste}` : null))} a={ma} b={mb} />
+              <div role="table" aria-label={`Chiffres de la manche ${idxSel + 1}`}>
+                {enTete}
+                <Ligne label="Moyenne" lire={(o) => moyenne(o.moyenne)} a={ma} b={mb} />
+                <Ligne label="Moyenne des 9 premières fléchettes" lire={(o) => moyenne(o.first9)} a={ma} b={mb} />
+                <Ligne label="Fléchettes" lire={(o) => o.flechettes || null} a={ma} b={mb} />
+                <Ligne label="Volées" lire={(o) => o.volees || null} a={ma} b={mb} />
+                <Ligne label="Meilleure volée" lire={(o) => o.meilleureVolee || null} a={ma} b={mb} />
+                {TRANCHES.map(([label, lire]) => <Ligne key={label} label={label} lire={lire} a={ma} b={mb} />)}
+                <Ligne label="Réussite en fermeture" lire={(o) => (o.checkout && o.checkout.tentatives ? `${o.checkout.reussis}/${o.checkout.tentatives}` : null)} a={ma} b={mb} />
+                <Ligne label="Fin de manche" lire={(o) => (o.finish ? `sortie ${o.finish}` : (o.reste ? `reste ${o.reste}` : null))} a={ma} b={mb} />
+              </div>
             </div>
           );
         })()}
