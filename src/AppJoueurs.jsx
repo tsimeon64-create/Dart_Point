@@ -236,8 +236,8 @@ export const validerPseudo = (pseudo) => {
 // NB : email/nom/prénom volontairement EXCLUS (PII non exposée à la clé publique). Le joueur
 // récupère SES propres infos au login (fonction `auth`) ; l'admin les lit via `admin-ops`.
 // NB : finishs_doubles n'est PAS dans JOUEUR_COLS exprès — la colonne peut ne pas
-// encore exister (SQL à lancer par l'utilisateur). On la lit à part via dbJ.getFinishs
-// (qui renvoie {} en cas d'erreur), pour ne JAMAIS casser login/profils/classement.
+// encore exister (SQL à lancer par l'utilisateur). On la lit à part via lireSorties
+// (profil/donnees.js), pour ne JAMAIS casser login/profils/classement.
 const JOUEUR_COLS = "id,pseudo,bar_slug,asso_slug,date_inscription,actif,drix,photo,age,ville,style_jeu,bull_balance,last_daily_reward,bull_reserved,niveau,cgu_accepte,cgu_date,anonymise,anonymise_date,xp,xp_badges_credited";
 
 export const dbJ = {
@@ -247,8 +247,6 @@ export const dbJ = {
   getJoueurByPseudoIlike: (pseudo) => sbJ(`joueurs?pseudo=ilike.${encodeURIComponent(pseudo)}&select=id,pseudo`).then(r => r?.[0]),
   addJoueur: (d) => sbJ("joueurs", { method: "POST", body: JSON.stringify(d) }),
   updateJoueur: (id, d) => sbJ(`joueurs?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(d), prefer: "return=minimal" }),
-  // Compteur des doubles de finish (stat « finish favori ») — { "1":n, ..., "20":n, "B":n }
-  getFinishs: (id) => sbJ(`joueurs?id=eq.${id}&select=finishs_doubles`).then(r => r?.[0]?.finishs_doubles || {}).catch(() => ({})),
   getJoueursByBar: (slug) => sbJ(`joueurs?bar_slug=eq.${encodeURIComponent(slug)}&select=${JOUEUR_COLS}`),
   // order=id.asc : si un joueur a deux lignes (course à l'inscription), on lit la MÊME que la vue SQL.
   getStats: (joueur_id) => sbJ(`stats_joueurs?joueur_id=eq.${joueur_id}&select=*&order=id.asc&limit=1`).then(r => r?.[0]),
